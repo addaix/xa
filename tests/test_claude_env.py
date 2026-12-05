@@ -53,3 +53,53 @@ def test_same_rules_as_crowsnest_while_it_still_has_its_own_copy() -> None:
     assert set(cenv.SESSION_VARS) >= set(cn.SESSION_VARS)
     assert tuple(cenv.ACCOUNT_VARS) == tuple(cn.ACCOUNT_VARS)
     assert set(cenv.KNOWN_MODES) == set(cn.KNOWN_MODES)
+
+
+# --------------------------------------------------------------------------- #
+# telemetry= (#31)
+# --------------------------------------------------------------------------- #
+
+
+def test_env_prefix_without_telemetry_is_unchanged():
+    from xa.claude_env import env_prefix
+
+    args = ({"CLAUDE_CONFIG_DIR": "/h/b"},)
+    kw = dict(environ={}, markers=("CLAUDECODE",))
+    assert env_prefix(*args, **kw) == env_prefix(*args, telemetry=None, **kw)
+
+
+def test_telemetry_adds_its_variables_and_never_the_headers():
+    from xa.claude_env import OtlpTraces, env_prefix
+
+    t = OtlpTraces(
+        "http://127.0.0.1:4318/v1/traces",
+        headers={"Authorization": "Basic c2VjcmV0"},
+        content=True,
+        resource={"fleet.corpus": "g ai", "k": "a,b"},
+        export_interval_ms=2000,
+    )
+    toks = env_prefix({}, environ={}, markers=(), drop=(), telemetry=t)
+    joined = " ".join(toks)
+    assert "c2VjcmV0" not in joined and "OTEL_EXPORTER_OTLP_HEADERS" not in joined
+    assert "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces" in toks
+    assert "CLAUDE_CODE_ENABLE_TELEMETRY=1" in toks  # stated, not unset as an inherited CLAUDE* name
+    assert "OTEL_LOG_TOOL_CONTENT=1" in toks
+    assert "OTEL_RESOURCE_ATTRIBUTES=fleet.corpus=g%20ai,k=a%2Cb" in toks
+    assert "OTEL_TRACES_EXPORT_INTERVAL=2000" in toks
+    assert "c2VjcmV0" not in repr(t)
+
+
+def test_telemetry_env_with_headers_is_for_process_environments():
+    from xa.claude_env import OTLP_HEADERS_VAR, OtlpTraces
+
+    t = OtlpTraces("http://h/v1/traces", headers={"Authorization": "Basic a b"})
+    assert t.env()[OTLP_HEADERS_VAR] == "Authorization=Basic%20a%20b"
+    assert OTLP_HEADERS_VAR not in t.env(with_headers=False)
+
+
+@pytest.mark.parametrize("bad", ["not a url", "http://u:p@h/v1/traces"])
+def test_telemetry_endpoint_must_be_a_url_without_credentials(bad):
+    from xa.claude_env import OtlpTraces
+
+    with pytest.raises(ValueError):
+        OtlpTraces(bad)
