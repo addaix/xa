@@ -22,9 +22,9 @@ dependencies = [
 text = "mit"
 
 [project.urls]
-Homepage = "https://github.com/thorwhalen/xa"
-Repository = "https://github.com/thorwhalen/xa"
-Documentation = "https://thorwhalen.github.io/xa"
+Homepage = "https://github.com/addaix/xa"
+Repository = "https://github.com/addaix/xa"
+Documentation = "https://addaix.github.io/xa"
 
 [project.scripts]
 xa = "xa.cli:main"
