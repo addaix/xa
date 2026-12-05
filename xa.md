@@ -1,4 +1,4 @@
-> built 2026-12-05 17:09 UTC from ef137b3 (main) · xa 0.1.19. Details: build_info.json
+> built 2026-12-05 18:04 UTC from ade1af6 (main) · xa 0.1.20. Details: build_info.json
 
 # index.html.md
 
@@ -370,6 +370,24 @@ password_env = "XA_PHONE_PW"   # secret stays in env, not TOML
 
 After editing, `xa sync` pulls SSH hosts into the local cache.
 
+### Trace export for a session (`--telemetry`)
+
+`xa spawn --telemetry lab` (and `xa resume <id> --telemetry lab`) launches claude with OpenTelemetry trace export to the profile `[telemetry.lab]`. Off unless you ask.
+
+```toml
+[telemetry.lab]
+endpoint = "https://otel.example.com/v1/traces"
+headers_file = "~/.config/xa/lab.keys"   # KEY=VALUE lines that you keep, not xa
+# content = true                         # also export prompts and tool output
+# export_interval_ms = 5000
+[telemetry.lab.resource]
+team = "fleet"
+[telemetry.lab.headers]                  # header name = template over the keys file
+Authorization = "Bearer ${LAB_TOKEN}"
+```
+
+The credentials are never on a command line, in a file xa writes, or in a log: the pane’s own shell runs `xa telemetry-headers lab` when it starts and exports the result into claude’s environment, so tmux and `ps` show the expression only. A missing key or file fails the `xa spawn` that asked, naming the key. Local sessions only (a remote host reads its own config, and `resume` of a remote session refuses the flag); `resume --since-shutdown` does not take the flag and revived sessions do not keep it. Keys come from the file only (a pane’s environment is the tmux server’s, not yours), comments are whole lines. The headers are in claude’s own environment, so a tool the agent runs (`env`) can see them: use a write-only ingest token.
+
 ## Python API
 
 Everything the CLI does is available as a library:
@@ -655,7 +673,7 @@ anything.
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])      | Why has this session no bridge URL? Returns `(verdict, hint)`.                   |
 | [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin])     | Return the PID of the claude process living in the tmux session.                 |
-| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home)        | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
+| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...]) | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
 | [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.             |
 | [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.             |
 | [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the tmux session and return without waiting for the URL.                  |
@@ -728,13 +746,17 @@ the native binary (`comm == "claude"`) and npm/bun installs.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### xa.claude_cli.launch_command(cwd, argv, , claude_home)
+### xa.claude_cli.launch_command(cwd, argv, , claude_home, telemetry=None)
 
 The shell line that runs `argv` (claude) in `cwd` under `claude_home`’s account.
 
 `cd <cwd> && exec env -u ... K=V ... claude ...`, each token quoted. Only the
 account’s own variables go on the line ([`xa.claude_env.account_env_tokens()`](_autosummary/xa.claude_env.html.md#xa.claude_env.account_env_tokens)),
 never a secret.
+
+`telemetry` (a [`xa.telemetry.TelemetryProfile`](_autosummary/xa.telemetry.html.md#xa.telemetry.TelemetryProfile), default `None`) adds its
+trace-export variables and, when it has headers, a pane-side `export` that reads
+them from their file when the pane starts: the line holds the expression, not the value.
 
 ```pycon
 >>> launch_command('/w', ['claude', '--resume', 'x'], claude_home=Path('/h/.claude'))[:12]
@@ -763,7 +785,7 @@ unrelated process. Uses `/proc` where available, `ps` otherwise.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Launch the tmux session and return without waiting for the URL.
 
@@ -781,7 +803,8 @@ warning says so rather than falling back to typing.
 `claude_home` is also the session’s *account*: the pane runs claude
 under it (`account_env_tokens()`), whatever the tmux server’s own
 environment says. `permission_mode` / `allow_bypass` are passed to
-`_claude_argv()`.
+`_claude_argv()`. `telemetry` is a [`xa.telemetry.TelemetryProfile`](_autosummary/xa.telemetry.html.md#xa.telemetry.TelemetryProfile)
+(opt-in OTLP trace export; see [`launch_command()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)).
 
 * **Return type:**
   [`PendingSpawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.PendingSpawn)
@@ -797,7 +820,7 @@ Fallback: regex-scrape `capture-pane` output for the full URL.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
 
-### xa.claude_cli.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.claude_cli.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Launch `claude --resume <id>` in a new detached tmux session.
 
@@ -808,7 +831,7 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
@@ -921,14 +944,14 @@ derivation notes it keeps; crowsnest is to import it from here.
 
 ### Functions
 
-| [`account_env_tokens`](_autosummary/xa.claude_env.html.md#xa.claude_env.account_env_tokens)(home, \*[, environ])            | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`bypass_refused`](_autosummary/xa.claude_env.html.md#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])           | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
-| [`canonical_permission_mode`](_autosummary/xa.claude_env.html.md#xa.claude_env.canonical_permission_mode)(mode)                    | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
-| [`child_env`](_autosummary/xa.claude_env.html.md#xa.claude_env.child_env)([environ, home, drop])                   | `environ` (default `os.environ`) as a new session should inherit it.             |
-| [`env_prefix`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers, ...]) | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
-| [`permission_args`](_autosummary/xa.claude_env.html.md#xa.claude_env.permission_args)(mode, \*[, allow_bypass])          | The flags that start claude in permission `mode` (`''`/`None`: none).            |
-| [`resume_permission`](_autosummary/xa.claude_env.html.md#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])    | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
+| [`account_env_tokens`](_autosummary/xa.claude_env.html.md#xa.claude_env.account_env_tokens)(home, \*[, environ, telemetry])   | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
+|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`bypass_refused`](_autosummary/xa.claude_env.html.md#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])             | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
+| [`canonical_permission_mode`](_autosummary/xa.claude_env.html.md#xa.claude_env.canonical_permission_mode)(mode)                      | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
+| [`child_env`](_autosummary/xa.claude_env.html.md#xa.claude_env.child_env)([environ, home, drop])                     | `environ` (default `os.environ`) as a new session should inherit it.             |
+| [`env_prefix`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers, ...])   | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
+| [`permission_args`](_autosummary/xa.claude_env.html.md#xa.claude_env.permission_args)(mode, \*[, allow_bypass])            | The flags that start claude in permission `mode` (`''`/`None`: none).            |
+| [`resume_permission`](_autosummary/xa.claude_env.html.md#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])      | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
 
 ### Classes
 
@@ -1015,7 +1038,7 @@ of the `claude` binary (`strings $(command -v claude) | grep -oE
 family; `test_session_vars_covers_every_marker_this_live_session_carries` is the
 tripwire. Account variables are deliberately absent: see [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS).
 
-### xa.claude_env.account_env_tokens(home, , environ=None)
+### xa.claude_env.account_env_tokens(home, , environ=None, telemetry=None)
 
 The `env` prefix that runs a command under `home`’s account, markers stripped.
 
@@ -1523,6 +1546,7 @@ Entry point: `xa` (see `[project.scripts]` in `pyproject.toml`).
 | [`serve_cmd`](_autosummary/xa.cli.html.md#xa.cli.serve_cmd)([host, port, mount, username, ...])    | Run the xa HTTP service (requires the `xa[service]` extra).                                                                                      |
 | [`spawn_cmd`](_autosummary/xa.cli.html.md#xa.cli.spawn_cmd)(cwd[, name, timeout, ...])             | Spawn a detached claude-in-tmux session and print its remote URL.                                                                                |
 | [`sync_cmd`](_autosummary/xa.cli.html.md#xa.cli.sync_cmd)([host, force])                          | Refresh remote-host caches (SSH hosts; HTTP is always fresh).                                                                                    |
+| [`telemetry_headers_cmd`](_autosummary/xa.cli.html.md#xa.cli.telemetry_headers_cmd)(profile)                   | Print a telemetry profile's `OTEL_EXPORTER_OTLP_HEADERS` value (a credential).                                                                   |
 
 ### xa.cli.archive_forensics_cmd(archive_id)
 
@@ -1653,7 +1677,7 @@ crowsnest home with `liveness = "mirror"`. Run it every minute from a scheduler.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.cli.resume_cmd(\*session_ids, name=None, cwd=None, timeout=120.0, model=None, effort=None, home=None, permission_mode=None, since_shutdown=False, apply=False, window=120.0, json_out=False)
+### xa.cli.resume_cmd(\*session_ids, name=None, cwd=None, timeout=120.0, model=None, effort=None, home=None, permission_mode=None, since_shutdown=False, apply=False, window=120.0, json_out=False, telemetry=None)
 
 Resume past sessions (`claude --resume`) in new tmux panes, as they were launched.
 
@@ -1678,6 +1702,7 @@ shutdown and lists them (a dry run); add `--apply` to resume them all.
   * **apply** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – With –since-shutdown, actually resume them (default: list only).
   * **window** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – With –since-shutdown, seconds before the shutdown record a last write may land.
   * **json_out** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Emit one JSON object per session instead of text.
+  * **telemetry** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Name of a `[telemetry.<name>]` profile in the xa config: export the resumed sessions’ OTLP traces there (off by default; local sessions only).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -1740,7 +1765,7 @@ behind an mTLS-terminating proxy).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None)
+### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None)
 
 Spawn a detached claude-in-tmux session and print its remote URL.
 
@@ -1753,6 +1778,7 @@ Spawn a detached claude-in-tmux session and print its remote URL.
   * **effort** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Per-session `claude --effort` (omitted → claude’s default).
   * **home** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
   * **permission_mode** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `claude --permission-mode` (`bypass` → `--dangerously-skip-permissions`).
+  * **telemetry** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Name of a `[telemetry.<name>]` profile in the xa config: export this session’s OTLP traces there (off by default).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -1763,6 +1789,18 @@ Refresh remote-host caches (SSH hosts; HTTP is always fresh).
 * **Parameters:**
   * **host** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Only sync this one host (default: all configured).
   * **force** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Sync even if the cache isn’t stale yet.
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### xa.cli.telemetry_headers_cmd(profile)
+
+Print a telemetry profile’s `OTEL_EXPORTER_OTLP_HEADERS` value (a credential).
+
+Run by a launched pane’s own shell, inside `$(...)`, so the value reaches claude’s
+environment and never a command line. Not for typing at a terminal.
+
+* **Parameters:**
+  **profile** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Name of a `[telemetry.<name>]` profile.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -2592,7 +2630,7 @@ its own xa reads its own transcript the same way.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Launch `claude --resume <id>` in a new detached tmux session.
 
@@ -2603,7 +2641,7 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
@@ -2671,21 +2709,22 @@ True
 
 ### Modules
 
-| [`archive`](_autosummary/xa.archive.html.md#module-xa.archive)       | Postmortem archive of Claude Code sessions spawned by `xa`.                              |
-|----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`claude_cli`](_autosummary/xa.claude_cli.html.md#module-xa.claude_cli) | Spawn, resume, and URL-resolve Claude Code sessions.                                     |
-| [`claude_env`](_autosummary/xa.claude_env.html.md#module-xa.claude_env) | The environment and flags a fresh `claude` process starts with: account and permissions. |
-| [`claude_fs`](_autosummary/xa.claude_fs.html.md#module-xa.claude_fs)   | Pure filesystem view of `~/.claude/`.                                                    |
-| [`cli`](_autosummary/xa.cli.html.md#module-xa.cli)               | Command-line interface for `xa`.                                                         |
-| [`config`](_autosummary/xa.config.html.md#module-xa.config)         | TOML config loader for `xa`.                                                             |
-| [`hosts`](_autosummary/xa.hosts.html.md#module-xa.hosts)           | Host abstraction — local, SSH, HTTP backends.                                            |
-| [`push`](_autosummary/xa.push.html.md#module-xa.push)             | `xa push`: mirror this machine's live sessions into another host's xa cache.             |
-| [`recovery`](_autosummary/xa.recovery.html.md#module-xa.recovery)     | Bring back the sessions a shutdown killed, each as it was launched.                      |
-| [`revive`](_autosummary/xa.revive.html.md#module-xa.revive)         | Detect — and reconnect — Claude Code panes whose Remote Control dropped.                 |
-| [`service`](_autosummary/xa.service.html.md#module-xa.service)       | FastAPI service for `xa`.                                                                |
-| [`sessions`](_autosummary/xa.sessions.html.md#module-xa.sessions)     | The unified `Session` domain model and multi-host discovery.                             |
-| [`store`](_autosummary/xa.store.html.md#module-xa.store)           | Minimal key-value and append-log storage.                                                |
-| [`tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux)             | Pure tmux wrappers.                                                                      |
+| [`archive`](_autosummary/xa.archive.html.md#module-xa.archive)       | Postmortem archive of Claude Code sessions spawned by `xa`.                                         |
+|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| [`claude_cli`](_autosummary/xa.claude_cli.html.md#module-xa.claude_cli) | Spawn, resume, and URL-resolve Claude Code sessions.                                                |
+| [`claude_env`](_autosummary/xa.claude_env.html.md#module-xa.claude_env) | The environment and flags a fresh `claude` process starts with: account and permissions.            |
+| [`claude_fs`](_autosummary/xa.claude_fs.html.md#module-xa.claude_fs)   | Pure filesystem view of `~/.claude/`.                                                               |
+| [`cli`](_autosummary/xa.cli.html.md#module-xa.cli)               | Command-line interface for `xa`.                                                                    |
+| [`config`](_autosummary/xa.config.html.md#module-xa.config)         | TOML config loader for `xa`.                                                                        |
+| [`hosts`](_autosummary/xa.hosts.html.md#module-xa.hosts)           | Host abstraction — local, SSH, HTTP backends.                                                       |
+| [`push`](_autosummary/xa.push.html.md#module-xa.push)             | `xa push`: mirror this machine's live sessions into another host's xa cache.                        |
+| [`recovery`](_autosummary/xa.recovery.html.md#module-xa.recovery)     | Bring back the sessions a shutdown killed, each as it was launched.                                 |
+| [`revive`](_autosummary/xa.revive.html.md#module-xa.revive)         | Detect — and reconnect — Claude Code panes whose Remote Control dropped.                            |
+| [`service`](_autosummary/xa.service.html.md#module-xa.service)       | FastAPI service for `xa`.                                                                           |
+| [`sessions`](_autosummary/xa.sessions.html.md#module-xa.sessions)     | The unified `Session` domain model and multi-host discovery.                                        |
+| [`store`](_autosummary/xa.store.html.md#module-xa.store)           | Minimal key-value and append-log storage.                                                           |
+| [`telemetry`](_autosummary/xa.telemetry.html.md#module-xa.telemetry)   | Named telemetry profiles: where a session's OTLP trace export goes, and where its credentials live. |
+| [`tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux)             | Pure tmux wrappers.                                                                                 |
 
 
 # _autosummary/xa.push.html.md
@@ -3942,6 +3981,133 @@ different process.
   [`FileStore`](_autosummary/xa.store.html.md#xa.store.FileStore)
 
 
+# _autosummary/xa.telemetry.html.md
+
+# xa.telemetry
+
+Named telemetry profiles: where a session’s OTLP trace export goes, and where its credentials live.
+
+A profile is a `[telemetry.<name>]` table of `~/.config/xa/config.toml`; `xa spawn
+--telemetry <name>` (and `resume`) turns it into an [`xa.claude_env.OtlpTraces`](_autosummary/xa.claude_env.html.md#xa.claude_env.OtlpTraces).
+
+```toml
+[telemetry.lab]
+endpoint = "https://otel.example.com/v1/traces"
+headers_file = "~/.config/xa/lab.keys"       # KEY=VALUE lines, mode 600, yours
+export_interval_ms = 5000
+content = false                              # prompts and tool output stay out
+[telemetry.lab.resource]
+team = "fleet"
+[telemetry.lab.headers]                      # header name = template over the file's keys
+Authorization = "Bearer ${LAB_TOKEN}"
+```
+
+**Credentials never leave their file.** The config holds key *names* only; the values are
+read from `headers_file` at the moment a pane starts, by the pane’s
+own shell (`_xa_h="$(xa telemetry-headers lab)" && export OTEL_EXPORTER_OTLP_HEADERS="$_xa_h"`). So the
+tmux command line, `ps`, the archive and the logs carry the expression, never the value,
+and xa writes no file of its own. A missing key is an error that names the key.
+
+### Functions
+
+| [`get_telemetry_profile`](_autosummary/xa.telemetry.html.md#xa.telemetry.get_telemetry_profile)(name[, path])   | The profile called `name`; an unknown name lists the known ones.                                      |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`load_telemetry_profiles`](_autosummary/xa.telemetry.html.md#xa.telemetry.load_telemetry_profiles)([path])       | Every `[telemetry.*]` profile of the config file (empty when there is none).                          |
+| [`profile_from_table`](_autosummary/xa.telemetry.html.md#xa.telemetry.profile_from_table)(name, raw)         | Build a profile from its `[telemetry.<name>]` table; unknown keys are an error (typos).               |
+| [`read_keys_file`](_autosummary/xa.telemetry.html.md#xa.telemetry.read_keys_file)(path)                  | The `KEY=VALUE` lines of a keys file (`export` prefix, quotes and whole-line `#` comments tolerated). |
+
+### Classes
+
+| [`TelemetryProfile`](_autosummary/xa.telemetry.html.md#xa.telemetry.TelemetryProfile)(name, endpoint[, protocol, ...])   | One named export target: its non-secret settings plus *where* its headers come from.   |
+|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+
+### *class* xa.telemetry.TelemetryProfile(name, endpoint, protocol='http/protobuf', content=False, resource=dict(), export_interval_ms=None, headers_file=None, headers=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One named export target: its non-secret settings plus *where* its headers come from.
+
+#### headers_env_value()
+
+The value of `OTEL_EXPORTER_OTLP_HEADERS` (empty when the profile has no headers).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### resolve_headers()
+
+`{header: value}` with each `${KEY}` read from `headers_file`.
+
+The keys file is the only source: a pane’s environment is the tmux server’s, not
+the caller’s, so an environment fallback would pass here and fail there.
+Raises `ValueError` naming the missing key (never a value).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### shell_export(, xa_command=None)
+
+The shell fragment that exports the headers in the pane, or `''` without headers.
+
+It holds a command substitution, never the value.
+
+```pycon
+>>> p = TelemetryProfile('lab', 'http://h/v1/traces', headers={'A': '${K}'})
+>>> export = p.shell_export(xa_command=['xa'])
+>>> export.startswith('_xa_h="$(XA_CONFIG='), 'telemetry-headers lab' in export
+(True, True)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### traces()
+
+The `OtlpTraces` for the command line: no headers, so no secret.
+
+* **Return type:**
+  [`OtlpTraces`](_autosummary/xa.claude_env.html.md#xa.claude_env.OtlpTraces)
+
+### xa.telemetry.get_telemetry_profile(name, path=None)
+
+The profile called `name`; an unknown name lists the known ones. Headers are checked now.
+
+Resolving them here means a missing key fails the `xa spawn` that asked, in the
+caller’s terminal, rather than silently in a pane that exits on start.
+
+* **Return type:**
+  [`TelemetryProfile`](_autosummary/xa.telemetry.html.md#xa.telemetry.TelemetryProfile)
+
+### xa.telemetry.load_telemetry_profiles(path=None)
+
+Every `[telemetry.*]` profile of the config file (empty when there is none).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`TelemetryProfile`](_autosummary/xa.telemetry.html.md#xa.telemetry.TelemetryProfile)]
+
+### xa.telemetry.profile_from_table(name, raw)
+
+Build a profile from its `[telemetry.<name>]` table; unknown keys are an error (typos).
+
+* **Return type:**
+  [`TelemetryProfile`](_autosummary/xa.telemetry.html.md#xa.telemetry.TelemetryProfile)
+
+### xa.telemetry.read_keys_file(path)
+
+The `KEY=VALUE` lines of a keys file (`export` prefix, quotes and whole-line `#` comments tolerated).
+
+```pycon
+>>> import tempfile
+>>> p = Path(tempfile.mkdtemp()) / 'k'
+>>> _ = p.write_text('# c\nexport A="1"\nB=two\n')
+>>> read_keys_file(p)
+{'A': '1', 'B': 'two'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
 # _autosummary/xa.tmux.html.md
 
 # xa.tmux
@@ -4164,7 +4330,7 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-12-05 17:09 UTC** from commit <a href="https://github.com/addaix/xa/commit/ef137b37ec1fddb00202b4af0799cc5c099e51f1"><code>ef137b3</code></a> on branch <code>main</code>, for **xa 0.1.19** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 18:04 UTC** from commit <a href="https://github.com/addaix/xa/commit/ade1af60e4ec48395cbd469f52287f1f17400555"><code>ade1af6</code></a> on branch <code>main</code>, for **xa 0.1.20** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4173,7 +4339,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/ef137b37ec1fddb00202b4af0799cc5c099e51f1"><code>ef137b37ec1fddb00202b4af0799cc5c099e51f1</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/ade1af60e4ec48395cbd469f52287f1f17400555"><code>ade1af60e4ec48395cbd469f52287f1f17400555</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4184,9 +4350,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47546078725">47546078725</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47551324096">47551324096</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ef137b37ec1fddb00202b4af0799cc5c099e51f1</code> (in the history of the built commit) |
+| Event commit | <code>ade1af60e4ec48395cbd469f52287f1f17400555</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4211,13 +4377,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.19/">0.1.19</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.20/">0.1.20</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout ef137b37ec1fddb00202b4af0799cc5c099e51f1
+git checkout ade1af60e4ec48395cbd469f52287f1f17400555
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

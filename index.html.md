@@ -366,6 +366,24 @@ password_env = "XA_PHONE_PW"   # secret stays in env, not TOML
 
 After editing, `xa sync` pulls SSH hosts into the local cache.
 
+### Trace export for a session (`--telemetry`)
+
+`xa spawn --telemetry lab` (and `xa resume <id> --telemetry lab`) launches claude with OpenTelemetry trace export to the profile `[telemetry.lab]`. Off unless you ask.
+
+```toml
+[telemetry.lab]
+endpoint = "https://otel.example.com/v1/traces"
+headers_file = "~/.config/xa/lab.keys"   # KEY=VALUE lines that you keep, not xa
+# content = true                         # also export prompts and tool output
+# export_interval_ms = 5000
+[telemetry.lab.resource]
+team = "fleet"
+[telemetry.lab.headers]                  # header name = template over the keys file
+Authorization = "Bearer ${LAB_TOKEN}"
+```
+
+The credentials are never on a command line, in a file xa writes, or in a log: the pane’s own shell runs `xa telemetry-headers lab` when it starts and exports the result into claude’s environment, so tmux and `ps` show the expression only. A missing key or file fails the `xa spawn` that asked, naming the key. Local sessions only (a remote host reads its own config, and `resume` of a remote session refuses the flag); `resume --since-shutdown` does not take the flag and revived sessions do not keep it. Keys come from the file only (a pane’s environment is the tmux server’s, not yours), comments are whole lines. The headers are in claude’s own environment, so a tool the agent runs (`env`) can see them: use a write-only ingest token.
+
 ## Python API
 
 Everything the CLI does is available as a library:

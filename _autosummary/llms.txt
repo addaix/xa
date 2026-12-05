@@ -22,6 +22,7 @@
 - [xa.service](xa.service.html.md): FastAPI service for &#96;xa&#96;.
 - [xa.sessions](xa.sessions.html.md): The unified &#96;Session&#96; domain model and multi-host discovery.
 - [xa.store](xa.store.html.md): Minimal key-value and append-log storage.
+- [xa.telemetry](xa.telemetry.html.md): Named telemetry profiles: where a session’s OTLP trace export goes, and where its credentials live.
 - [xa.tmux](xa.tmux.html.md): Pure tmux wrappers.
 
 ## Optional

@@ -26,4 +26,5 @@ xa.cli
       serve_cmd
       spawn_cmd
       sync_cmd
+      telemetry_headers_cmd
    

@@ -24,9 +24,10 @@
 - [xa.service](_autosummary/xa.service.html.md): FastAPI service for &#96;xa&#96;.
 - [xa.sessions](_autosummary/xa.sessions.html.md): The unified &#96;Session&#96; domain model and multi-host discovery.
 - [xa.store](_autosummary/xa.store.html.md): Minimal key-value and append-log storage.
+- [xa.telemetry](_autosummary/xa.telemetry.html.md): Named telemetry profiles: where a session’s OTLP trace export goes, and where its credentials live.
 - [xa.tmux](_autosummary/xa.tmux.html.md): Pure tmux wrappers.
 - [For AI agents](ai-agents.html.md): &#96;xa&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 17:09 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 18:04 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

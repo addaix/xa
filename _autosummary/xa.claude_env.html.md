@@ -39,14 +39,14 @@ derivation notes it keeps; crowsnest is to import it from here.
 
 ### Functions
 
-| [`account_env_tokens`](#xa.claude_env.account_env_tokens)(home, \*[, environ])            | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`bypass_refused`](#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])           | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
-| [`canonical_permission_mode`](#xa.claude_env.canonical_permission_mode)(mode)                    | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
-| [`child_env`](#xa.claude_env.child_env)([environ, home, drop])                   | `environ` (default `os.environ`) as a new session should inherit it.             |
-| [`env_prefix`](#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers, ...]) | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
-| [`permission_args`](#xa.claude_env.permission_args)(mode, \*[, allow_bypass])          | The flags that start claude in permission `mode` (`''`/`None`: none).            |
-| [`resume_permission`](#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])    | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
+| [`account_env_tokens`](#xa.claude_env.account_env_tokens)(home, \*[, environ, telemetry])   | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
+|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`bypass_refused`](#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])             | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
+| [`canonical_permission_mode`](#xa.claude_env.canonical_permission_mode)(mode)                      | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
+| [`child_env`](#xa.claude_env.child_env)([environ, home, drop])                     | `environ` (default `os.environ`) as a new session should inherit it.             |
+| [`env_prefix`](#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers, ...])   | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
+| [`permission_args`](#xa.claude_env.permission_args)(mode, \*[, allow_bypass])            | The flags that start claude in permission `mode` (`''`/`None`: none).            |
+| [`resume_permission`](#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])      | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
 
 ### Classes
 
@@ -133,7 +133,7 @@ of the `claude` binary (`strings $(command -v claude) | grep -oE
 family; `test_session_vars_covers_every_marker_this_live_session_carries` is the
 tripwire. Account variables are deliberately absent: see [`ACCOUNT_VARS`](#xa.claude_env.ACCOUNT_VARS).
 
-### xa.claude_env.account_env_tokens(home, , environ=None)
+### xa.claude_env.account_env_tokens(home, , environ=None, telemetry=None)
 
 The `env` prefix that runs a command under `home`’s account, markers stripped.
 

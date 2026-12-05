@@ -1,0 +1,21 @@
+xa.telemetry
+============
+
+.. automodule:: xa.telemetry
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      get_telemetry_profile
+      load_telemetry_profiles
+      profile_from_table
+      read_keys_file
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      TelemetryProfile
+   

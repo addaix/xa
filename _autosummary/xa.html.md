@@ -479,7 +479,7 @@ its own xa reads its own transcript the same way.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Launch `claude --resume <id>` in a new detached tmux session.
 
@@ -490,7 +490,7 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
@@ -558,18 +558,19 @@ True
 
 ### Modules
 
-| [`archive`](xa.archive.html.md#module-xa.archive)       | Postmortem archive of Claude Code sessions spawned by `xa`.                              |
-|----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`claude_cli`](xa.claude_cli.html.md#module-xa.claude_cli) | Spawn, resume, and URL-resolve Claude Code sessions.                                     |
-| [`claude_env`](xa.claude_env.html.md#module-xa.claude_env) | The environment and flags a fresh `claude` process starts with: account and permissions. |
-| [`claude_fs`](xa.claude_fs.html.md#module-xa.claude_fs)   | Pure filesystem view of `~/.claude/`.                                                    |
-| [`cli`](xa.cli.html.md#module-xa.cli)               | Command-line interface for `xa`.                                                         |
-| [`config`](xa.config.html.md#module-xa.config)         | TOML config loader for `xa`.                                                             |
-| [`hosts`](xa.hosts.html.md#module-xa.hosts)           | Host abstraction — local, SSH, HTTP backends.                                            |
-| [`push`](xa.push.html.md#module-xa.push)             | `xa push`: mirror this machine's live sessions into another host's xa cache.             |
-| [`recovery`](xa.recovery.html.md#module-xa.recovery)     | Bring back the sessions a shutdown killed, each as it was launched.                      |
-| [`revive`](xa.revive.html.md#module-xa.revive)         | Detect — and reconnect — Claude Code panes whose Remote Control dropped.                 |
-| [`service`](xa.service.html.md#module-xa.service)       | FastAPI service for `xa`.                                                                |
-| [`sessions`](xa.sessions.html.md#module-xa.sessions)     | The unified `Session` domain model and multi-host discovery.                             |
-| [`store`](xa.store.html.md#module-xa.store)           | Minimal key-value and append-log storage.                                                |
-| [`tmux`](xa.tmux.html.md#module-xa.tmux)             | Pure tmux wrappers.                                                                      |
+| [`archive`](xa.archive.html.md#module-xa.archive)       | Postmortem archive of Claude Code sessions spawned by `xa`.                                         |
+|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| [`claude_cli`](xa.claude_cli.html.md#module-xa.claude_cli) | Spawn, resume, and URL-resolve Claude Code sessions.                                                |
+| [`claude_env`](xa.claude_env.html.md#module-xa.claude_env) | The environment and flags a fresh `claude` process starts with: account and permissions.            |
+| [`claude_fs`](xa.claude_fs.html.md#module-xa.claude_fs)   | Pure filesystem view of `~/.claude/`.                                                               |
+| [`cli`](xa.cli.html.md#module-xa.cli)               | Command-line interface for `xa`.                                                                    |
+| [`config`](xa.config.html.md#module-xa.config)         | TOML config loader for `xa`.                                                                        |
+| [`hosts`](xa.hosts.html.md#module-xa.hosts)           | Host abstraction — local, SSH, HTTP backends.                                                       |
+| [`push`](xa.push.html.md#module-xa.push)             | `xa push`: mirror this machine's live sessions into another host's xa cache.                        |
+| [`recovery`](xa.recovery.html.md#module-xa.recovery)     | Bring back the sessions a shutdown killed, each as it was launched.                                 |
+| [`revive`](xa.revive.html.md#module-xa.revive)         | Detect — and reconnect — Claude Code panes whose Remote Control dropped.                            |
+| [`service`](xa.service.html.md#module-xa.service)       | FastAPI service for `xa`.                                                                           |
+| [`sessions`](xa.sessions.html.md#module-xa.sessions)     | The unified `Session` domain model and multi-host discovery.                                        |
+| [`store`](xa.store.html.md#module-xa.store)           | Minimal key-value and append-log storage.                                                           |
+| [`telemetry`](xa.telemetry.html.md#module-xa.telemetry)   | Named telemetry profiles: where a session's OTLP trace export goes, and where its credentials live. |
+| [`tmux`](xa.tmux.html.md#module-xa.tmux)             | Pure tmux wrappers.                                                                                 |

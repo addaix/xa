@@ -219,6 +219,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.service.html">xa.service</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.sessions.html">xa.sessions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.store.html">xa.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.telemetry.html">xa.telemetry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.tmux.html">xa.tmux</a></li>
 </ul>
 </li>
@@ -468,14 +469,16 @@
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.cli.html#xa.cli.gen_secret_cmd">gen_secret_cmd() (in module xa.cli)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.get_session">get_session() (in module xa)</a>
 
         <ul>
           <li><a href="_autosummary/xa.sessions.html#xa.sessions.get_session">(in module xa.sessions)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.get_telemetry_profile">get_telemetry_profile() (in module xa.telemetry)</a>
+</li>
     </ul></td>
   </tr></table>
 </section>
@@ -485,6 +488,8 @@
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.revive.html#xa.revive.has_live_claude">has_live_claude() (in module xa.revive)</a>
+</li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.TelemetryProfile.headers_env_value">headers_env_value() (xa.telemetry.TelemetryProfile method)</a>
 </li>
         <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.LaunchFacts.headless">headless (xa.claude_fs.LaunchFacts property)</a>
 </li>
@@ -654,6 +659,8 @@
         </ul></li>
         <li><a href="_autosummary/xa.config.html#xa.config.load_nav">load_nav() (in module xa.config)</a>
 </li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.load_telemetry_profiles">load_telemetry_profiles() (in module xa.telemetry)</a>
+</li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.local_panes">local_panes() (in module xa.revive)</a>
 </li>
         <li><a href="_autosummary/xa.html#xa.LocalHost">LocalHost (class in xa)</a>
@@ -719,6 +726,8 @@
           <li><a href="_autosummary/xa.sessions.html#module-xa.sessions">xa.sessions</a>
 </li>
           <li><a href="_autosummary/xa.store.html#module-xa.store">xa.store</a>
+</li>
+          <li><a href="_autosummary/xa.telemetry.html#module-xa.telemetry">xa.telemetry</a>
 </li>
           <li><a href="_autosummary/xa.tmux.html#module-xa.tmux">xa.tmux</a>
 </li>
@@ -823,6 +832,8 @@
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.proc_comm">proc_comm() (in module xa.tmux)</a>
 </li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.profile_from_table">profile_from_table() (in module xa.telemetry)</a>
+</li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.prompt_is_clear">prompt_is_clear() (in module xa.revive)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.PROMPT_LINE">PROMPT_LINE (in module xa.revive)</a>
@@ -853,6 +864,8 @@
           <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.read_ephemeral_session">(in module xa.claude_fs)</a>
 </li>
         </ul></li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.read_keys_file">read_keys_file() (in module xa.telemetry)</a>
+</li>
         <li><a href="_autosummary/xa.html#xa.reconcile">reconcile() (in module xa)</a>
 
         <ul>
@@ -889,6 +902,8 @@
           <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.resolve_bridge_url">(in module xa.claude_cli)</a>
 </li>
         </ul></li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.TelemetryProfile.resolve_headers">resolve_headers() (xa.telemetry.TelemetryProfile method)</a>
+</li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.restart_server_mode">restart_server_mode() (in module xa.revive)</a>
 </li>
         <li><a href="_autosummary/xa.html#xa.resume">resume() (in module xa)</a>
@@ -961,6 +976,8 @@
           <li><a href="_autosummary/xa.config.html#xa.config.Settings">(class in xa.config)</a>
 </li>
         </ul></li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.TelemetryProfile.shell_export">shell_export() (xa.telemetry.TelemetryProfile method)</a>
+</li>
         <li><a href="_autosummary/xa.recovery.html#xa.recovery.ShutdownScan">ShutdownScan (class in xa.recovery)</a>
 </li>
         <li><a href="_autosummary/xa.hosts.ssh.html#xa.hosts.ssh.SSHHost.spawn">spawn() (xa.hosts.ssh.SSHHost method)</a>
@@ -1033,6 +1050,10 @@
   <h2>T</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.cli.html#xa.cli.telemetry_headers_cmd">telemetry_headers_cmd() (in module xa.cli)</a>
+</li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.TelemetryProfile">TelemetryProfile (class in xa.telemetry)</a>
+</li>
         <li><a href="_autosummary/xa.recovery.html#xa.recovery.tmux_name_for">tmux_name_for() (in module xa.recovery)</a>
 </li>
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.tmux_session_dedicated_to">tmux_session_dedicated_to() (in module xa.claude_cli)</a>
@@ -1041,20 +1062,22 @@
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.TmuxSession">TmuxSession (class in xa.tmux)</a>
 </li>
+        <li><a href="_autosummary/xa.telemetry.html#xa.telemetry.TelemetryProfile.traces">traces() (xa.telemetry.TelemetryProfile method)</a>
+</li>
         <li><a href="_autosummary/xa.html#xa.transcript_forensics">transcript_forensics() (in module xa)</a>
 
         <ul>
           <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.transcript_forensics">(in module xa.claude_fs)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.transcript_metadata">transcript_metadata() (in module xa)</a>
 
         <ul>
           <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.transcript_metadata">(in module xa.claude_fs)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.transcript_path">transcript_path() (in module xa)</a>
 
         <ul>
@@ -1182,8 +1205,6 @@
           <li><a href="_autosummary/xa.hosts.http.html#module-xa.hosts.http">module</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     xa.hosts.local
 
@@ -1191,6 +1212,8 @@
           <li><a href="_autosummary/xa.hosts.local.html#module-xa.hosts.local">module</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     xa.hosts.ssh
 
@@ -1241,6 +1264,13 @@
 </li>
         </ul></li>
         <li>
+    xa.telemetry
+
+        <ul>
+          <li><a href="_autosummary/xa.telemetry.html#module-xa.telemetry">module</a>
+</li>
+        </ul></li>
+        <li>
     xa.tmux
 
         <ul>
@@ -1279,7 +1309,7 @@
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=d979bd5c"></script>
+</div><script src="_static/documentation_options.js?v=0d95f3a7"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

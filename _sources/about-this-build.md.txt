@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-05 17:09 UTC** from commit <a href="https://github.com/addaix/xa/commit/ef137b37ec1fddb00202b4af0799cc5c099e51f1"><code>ef137b3</code></a> on branch <code>main</code>, for **xa 0.1.19** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 18:04 UTC** from commit <a href="https://github.com/addaix/xa/commit/ade1af60e4ec48395cbd469f52287f1f17400555"><code>ade1af6</code></a> on branch <code>main</code>, for **xa 0.1.20** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/xa/commit/ef137b37ec1fddb00202b4af0799cc5c099e51f1"><code>ef137b37ec1fddb00202b4af0799cc5c099e51f1</code></a> |
+| Commit | <a href="https://github.com/addaix/xa/commit/ade1af60e4ec48395cbd469f52287f1f17400555"><code>ade1af60e4ec48395cbd469f52287f1f17400555</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/xa</code> |
-| Run | <a href="https://github.com/addaix/xa/actions/runs/47546078725">47546078725</a> |
+| Run | <a href="https://github.com/addaix/xa/actions/runs/47551324096">47551324096</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>ef137b37ec1fddb00202b4af0799cc5c099e51f1</code> (in the history of the built commit) |
+| Event commit | <code>ade1af60e4ec48395cbd469f52287f1f17400555</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.19/">0.1.19</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.20/">0.1.20</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout ef137b37ec1fddb00202b4af0799cc5c099e51f1
+git checkout ade1af60e4ec48395cbd469f52287f1f17400555
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

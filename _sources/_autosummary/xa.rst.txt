@@ -80,4 +80,5 @@
    service
    sessions
    store
+   telemetry
    tmux

@@ -223,6 +223,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.service.html">xa.service</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.sessions.html">xa.sessions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.store.html">xa.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.telemetry.html">xa.telemetry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.tmux.html">xa.tmux</a></li>
 </ul>
 </li>
@@ -658,6 +659,22 @@ override with <code class="docutils literal notranslate"><span class="pre">$XA_C
 </pre></div>
 </div>
 <p>After editing, <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code> pulls SSH hosts into the local cache.</p>
+<section id="trace-export-for-a-session-telemetry">
+<span id="trace-export-for-a-session---telemetry"></span><h3>Trace export for a session (<code class="docutils literal notranslate"><span class="pre">--telemetry</span></code>)<a class="headerlink" href="#trace-export-for-a-session-telemetry" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">spawn</span> <span class="pre">--telemetry</span> <span class="pre">lab</span></code> (and <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">resume</span> <span class="pre">&lt;id&gt;</span> <span class="pre">--telemetry</span> <span class="pre">lab</span></code>) launches claude with OpenTelemetry trace export to the profile <code class="docutils literal notranslate"><span class="pre">[telemetry.lab]</span></code>. Off unless you ask.</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[telemetry.lab]</span>
+<span class="n">endpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://otel.example.com/v1/traces"</span>
+<span class="n">headers_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"~/.config/xa/lab.keys"</span><span class="w">   </span><span class="c1"># KEY=VALUE lines that you keep, not xa</span>
+<span class="c1"># content = true                         # also export prompts and tool output</span>
+<span class="c1"># export_interval_ms = 5000</span>
+<span class="k">[telemetry.lab.resource]</span>
+<span class="n">team</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"fleet"</span>
+<span class="k">[telemetry.lab.headers]</span><span class="w">                  </span><span class="c1"># header name = template over the keys file</span>
+<span class="n">Authorization</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Bearer ${LAB_TOKEN}"</span>
+</pre></div>
+</div>
+<p>The credentials are never on a command line, in a file xa writes, or in a log: the pane’s own shell runs <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">telemetry-headers</span> <span class="pre">lab</span></code> when it starts and exports the result into claude’s environment, so tmux and <code class="docutils literal notranslate"><span class="pre">ps</span></code> show the expression only. A missing key or file fails the <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">spawn</span></code> that asked, naming the key. Local sessions only (a remote host reads its own config, and <code class="docutils literal notranslate"><span class="pre">resume</span></code> of a remote session refuses the flag); <code class="docutils literal notranslate"><span class="pre">resume</span> <span class="pre">--since-shutdown</span></code> does not take the flag and revived sessions do not keep it. Keys come from the file only (a pane’s environment is the tmux server’s, not yours), comments are whole lines. The headers are in claude’s own environment, so a tool the agent runs (<code class="docutils literal notranslate"><span class="pre">env</span></code>) can see them: use a write-only ingest token.</p>
+</section>
 </section>
 <section id="python-api">
 <h2>Python API<a class="headerlink" href="#python-api" title="Link to this heading">¶</a></h2>
@@ -869,7 +886,7 @@ testing conventions, known pitfalls).</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 17:09 UTC from <a href="https://github.com/addaix/xa/commit/ef137b37ec1fddb00202b4af0799cc5c099e51f1">ef137b3</a> (main) · xa 0.1.19 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 18:04 UTC from <a href="https://github.com/addaix/xa/commit/ade1af60e4ec48395cbd469f52287f1f17400555">ade1af6</a> (main) · xa 0.1.20 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -930,7 +947,10 @@ testing conventions, known pitfalls).</p>
 <li><a class="reference internal" href="#commands">Commands</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#configuration">Configuration</a></li>
+<li><a class="reference internal" href="#configuration">Configuration</a><ul>
+<li><a class="reference internal" href="#trace-export-for-a-session-telemetry">Trace export for a session (<code class="docutils literal notranslate"><span class="pre">--telemetry</span></code>)</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#python-api">Python API</a></li>
 <li><a class="reference internal" href="#http-api-surface">HTTP API surface</a></li>
 <li><a class="reference internal" href="#how-it-compares">How it compares</a></li>
@@ -948,7 +968,7 @@ testing conventions, known pitfalls).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=d979bd5c"></script>
+</div><script src="_static/documentation_options.js?v=0d95f3a7"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

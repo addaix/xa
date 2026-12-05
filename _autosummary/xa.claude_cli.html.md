@@ -22,7 +22,7 @@ anything.
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`diagnose_bridgeless`](#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])      | Why has this session no bridge URL? Returns `(verdict, hint)`.                   |
 | [`find_claude_pid`](#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin])     | Return the PID of the claude process living in the tmux session.                 |
-| [`launch_command`](#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home)        | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
+| [`launch_command`](#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...]) | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
 | [`new_archive_id`](#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.             |
 | [`pid_is_claude`](#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.             |
 | [`prepare_spawn`](#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the tmux session and return without waiting for the URL.                  |
@@ -95,13 +95,17 @@ the native binary (`comm == "claude"`) and npm/bun installs.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### xa.claude_cli.launch_command(cwd, argv, , claude_home)
+### xa.claude_cli.launch_command(cwd, argv, , claude_home, telemetry=None)
 
 The shell line that runs `argv` (claude) in `cwd` under `claude_home`’s account.
 
 `cd <cwd> && exec env -u ... K=V ... claude ...`, each token quoted. Only the
 account’s own variables go on the line ([`xa.claude_env.account_env_tokens()`](xa.claude_env.html.md#xa.claude_env.account_env_tokens)),
 never a secret.
+
+`telemetry` (a [`xa.telemetry.TelemetryProfile`](xa.telemetry.html.md#xa.telemetry.TelemetryProfile), default `None`) adds its
+trace-export variables and, when it has headers, a pane-side `export` that reads
+them from their file when the pane starts: the line holds the expression, not the value.
 
 ```pycon
 >>> launch_command('/w', ['claude', '--resume', 'x'], claude_home=Path('/h/.claude'))[:12]
@@ -130,7 +134,7 @@ unrelated process. Uses `/proc` where available, `ps` otherwise.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Launch the tmux session and return without waiting for the URL.
 
@@ -148,7 +152,8 @@ warning says so rather than falling back to typing.
 `claude_home` is also the session’s *account*: the pane runs claude
 under it (`account_env_tokens()`), whatever the tmux server’s own
 environment says. `permission_mode` / `allow_bypass` are passed to
-`_claude_argv()`.
+`_claude_argv()`. `telemetry` is a [`xa.telemetry.TelemetryProfile`](xa.telemetry.html.md#xa.telemetry.TelemetryProfile)
+(opt-in OTLP trace export; see [`launch_command()`](#xa.claude_cli.launch_command)).
 
 * **Return type:**
   [`PendingSpawn`](#xa.claude_cli.PendingSpawn)
@@ -164,7 +169,7 @@ Fallback: regex-scrape `capture-pane` output for the full URL.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
 
-### xa.claude_cli.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.claude_cli.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Launch `claude --resume <id>` in a new detached tmux session.
 
@@ -175,7 +180,7 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None)
+### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
