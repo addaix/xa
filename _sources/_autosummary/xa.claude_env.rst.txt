@@ -15,6 +15,7 @@ xa.claude\_env
       SANDBOX_VAR
       BYPASS_MODE
       KNOWN_MODES
+      OTLP_HEADERS_VAR
    
    .. rubric:: Functions
 
@@ -27,4 +28,10 @@ xa.claude\_env
       env_prefix
       permission_args
       resume_permission
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      OtlpTraces
    

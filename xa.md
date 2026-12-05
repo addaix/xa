@@ -1,4 +1,4 @@
-> built 2026-12-05 17:05 UTC from ce431c9 (main) · xa 0.1.17. Details: build_info.json
+> built 2026-12-05 17:07 UTC from 2573c7a (main) · xa 0.1.18. Details: build_info.json
 
 # index.html.md
 
@@ -909,25 +909,31 @@ derivation notes it keeps; crowsnest is to import it from here.
 
 ### Module Attributes
 
-| [`HOME_ENV_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.HOME_ENV_VAR)   | Claude Code's account variable, and the home it means when unset.                                                                                                                                                                                                                                                                                                    |
-|-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS)   | The variables that select which account a session runs under.                                                                                                                                                                                                                                                                                                        |
-| [`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS)   | they would override the account the home selects (an API key that bills elsewhere).                                                                                                                                                                                                                                                                                  |
-| [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS)   | The `CLAUDE*` variables that identify *one running session* -- who it is, what started it, how to talk to it -- named so that [`env_prefix()`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix) can unset them whether or not *this* process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards). |
-| [`SANDBOX_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.SANDBOX_VAR)    | Under this variable (`"1"`) Claude Code accepts the bypass flag from root.                                                                                                                                                                                                                                                                                           |
-| [`BYPASS_MODE`](_autosummary/xa.claude_env.html.md#xa.claude_env.BYPASS_MODE)    | Claude Code's name for "skip every permission check", and its aliases.                                                                                                                                                                                                                                                                                               |
-| [`KNOWN_MODES`](_autosummary/xa.claude_env.html.md#xa.claude_env.KNOWN_MODES)    | The modes `claude --permission-mode` accepts (`default` is the older name of `manual`).                                                                                                                                                                                                                                                                              |
+| [`HOME_ENV_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.HOME_ENV_VAR)     | Claude Code's account variable, and the home it means when unset.                                                                                                                                                                                                                                                                                                    |
+|-------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS)     | The variables that select which account a session runs under.                                                                                                                                                                                                                                                                                                        |
+| [`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS)     | they would override the account the home selects (an API key that bills elsewhere).                                                                                                                                                                                                                                                                                  |
+| [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS)     | The `CLAUDE*` variables that identify *one running session* -- who it is, what started it, how to talk to it -- named so that [`env_prefix()`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix) can unset them whether or not *this* process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards). |
+| [`SANDBOX_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.SANDBOX_VAR)      | Under this variable (`"1"`) Claude Code accepts the bypass flag from root.                                                                                                                                                                                                                                                                                           |
+| [`BYPASS_MODE`](_autosummary/xa.claude_env.html.md#xa.claude_env.BYPASS_MODE)      | Claude Code's name for "skip every permission check", and its aliases.                                                                                                                                                                                                                                                                                               |
+| [`KNOWN_MODES`](_autosummary/xa.claude_env.html.md#xa.claude_env.KNOWN_MODES)      | The modes `claude --permission-mode` accepts (`default` is the older name of `manual`).                                                                                                                                                                                                                                                                              |
+| [`OTLP_HEADERS_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.OTLP_HEADERS_VAR) | The variable that carries OTLP request headers (credentials).                                                                                                                                                                                                                                                                                                        |
 
 ### Functions
 
-| [`account_env_tokens`](_autosummary/xa.claude_env.html.md#xa.claude_env.account_env_tokens)(home, \*[, environ])         | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
-|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`bypass_refused`](_autosummary/xa.claude_env.html.md#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])        | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
-| [`canonical_permission_mode`](_autosummary/xa.claude_env.html.md#xa.claude_env.canonical_permission_mode)(mode)                 | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
-| [`child_env`](_autosummary/xa.claude_env.html.md#xa.claude_env.child_env)([environ, home, drop])                | `environ` (default `os.environ`) as a new session should inherit it.             |
-| [`env_prefix`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers])   | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
-| [`permission_args`](_autosummary/xa.claude_env.html.md#xa.claude_env.permission_args)(mode, \*[, allow_bypass])       | The flags that start claude in permission `mode` (`''`/`None`: none).            |
-| [`resume_permission`](_autosummary/xa.claude_env.html.md#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...]) | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
+| [`account_env_tokens`](_autosummary/xa.claude_env.html.md#xa.claude_env.account_env_tokens)(home, \*[, environ])            | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`bypass_refused`](_autosummary/xa.claude_env.html.md#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])           | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
+| [`canonical_permission_mode`](_autosummary/xa.claude_env.html.md#xa.claude_env.canonical_permission_mode)(mode)                    | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
+| [`child_env`](_autosummary/xa.claude_env.html.md#xa.claude_env.child_env)([environ, home, drop])                   | `environ` (default `os.environ`) as a new session should inherit it.             |
+| [`env_prefix`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers, ...]) | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
+| [`permission_args`](_autosummary/xa.claude_env.html.md#xa.claude_env.permission_args)(mode, \*[, allow_bypass])          | The flags that start claude in permission `mode` (`''`/`None`: none).            |
+| [`resume_permission`](_autosummary/xa.claude_env.html.md#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])    | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
+
+### Classes
+
+| [`OtlpTraces`](_autosummary/xa.claude_env.html.md#xa.claude_env.OtlpTraces)(endpoint[, protocol, headers, ...])   | An opt-in, per-launch OpenTelemetry trace export for one Claude Code session.   |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 
 ### xa.claude_env.ACCOUNT_VARS *= ('CLAUDE_CONFIG_DIR', 'CLAUDE_PROFILE')*
 
@@ -955,6 +961,38 @@ Claude Code’s account variable, and the home it means when unset.
 
 The modes `claude --permission-mode` accepts (`default` is the older name of
 `manual`). A mode a newer claude adds goes here.
+
+### xa.claude_env.OTLP_HEADERS_VAR *= 'OTEL_EXPORTER_OTLP_HEADERS'*
+
+The variable that carries OTLP request headers (credentials). Never put on a command line.
+
+### *class* xa.claude_env.OtlpTraces(endpoint, protocol='http/protobuf', headers=dict(), content=False, resource=dict(), export_interval_ms=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+An opt-in, per-launch OpenTelemetry trace export for one Claude Code session.
+
+Pass it as `env_prefix(..., telemetry=OtlpTraces(endpoint=...))`. `headers`
+(an OTLP backend’s credentials) are never part of the command line
+[`env_prefix()`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix) returns, and never in this object’s `repr`: they reach the
+process only through [`env()`](_autosummary/xa.claude_env.html.md#xa.claude_env.OtlpTraces.env), for a launcher that starts claude with a process
+environment of its own (`subprocess.run(..., env=...)`). The prefix then leaves
+the variable to the shell, as it does every other token.
+
+```pycon
+>>> t = OtlpTraces('http://127.0.0.1:4318/v1/traces', headers={'Authorization': 'x'})
+>>> 'Authorization' in repr(t)
+False
+>>> t.env(with_headers=False)['OTEL_TRACES_EXPORTER']
+'otlp'
+```
+
+#### env(, with_headers=True)
+
+The variables that turn trace export on; the headers one only when asked.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### xa.claude_env.SANDBOX_VAR *= 'IS_SANDBOX'*
 
@@ -1042,7 +1080,7 @@ with the account it labels. `drop` goes too (pass `()` to keep it).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### xa.claude_env.env_prefix(env, , environ=None, drop=('ANTHROPIC_API_KEY',), markers=('CLAUDECODE', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER', 'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE', 'CLAUDE_BG_ISOLATION', 'CLAUDE_BG_MEMORY_TOGGLED_OFF', 'CLAUDE_BG_POST_CLEAR_RESPAWN', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_BG_SOURCE', 'CLAUDE_BG_STARTUP_WEDGE_MS', 'CLAUDE_BG_TCC_DISCLAIMED', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_REMOTE_SESSION_ORIGIN', 'CLAUDE_CODE_REMOTE_SESSION_UUID', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_LOG', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SESSION_ORIGIN', 'CLAUDE_CODE_SPAWN_TIMESTAMP_MS', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_TRIGGER_ID', 'CLAUDE_CODE_WORKER_EPOCH', 'CLAUDE_EFFORT', 'CLAUDE_JOB_DIR', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PROJECT_UUID', 'CLAUDE_SESSION_ID'))
+### xa.claude_env.env_prefix(env, , environ=None, drop=('ANTHROPIC_API_KEY',), markers=('CLAUDECODE', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER', 'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE', 'CLAUDE_BG_ISOLATION', 'CLAUDE_BG_MEMORY_TOGGLED_OFF', 'CLAUDE_BG_POST_CLEAR_RESPAWN', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_BG_SOURCE', 'CLAUDE_BG_STARTUP_WEDGE_MS', 'CLAUDE_BG_TCC_DISCLAIMED', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_REMOTE_SESSION_ORIGIN', 'CLAUDE_CODE_REMOTE_SESSION_UUID', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_LOG', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SESSION_ORIGIN', 'CLAUDE_CODE_SPAWN_TIMESTAMP_MS', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_TRIGGER_ID', 'CLAUDE_CODE_WORKER_EPOCH', 'CLAUDE_EFFORT', 'CLAUDE_JOB_DIR', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PROJECT_UUID', 'CLAUDE_SESSION_ID'), telemetry=None)
 
 The `env -u ... K=V ...` tokens that make a fresh shell run a command under `env`.
 
@@ -1058,6 +1096,16 @@ where `ps` and tmux would show it.
 ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
 >>> env_prefix({}, environ={}, markers=('CLAUDECODE',), drop=())
 ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+```
+
+`telemetry` (default `None`: nothing changes) adds [`OtlpTraces`](_autosummary/xa.claude_env.html.md#xa.claude_env.OtlpTraces)’s variables,
+without its headers:
+
+```pycon
+>>> toks = env_prefix({}, environ={}, markers=(), drop=(),
+...     telemetry=OtlpTraces('http://h:4318/v1/traces', headers={'Authorization': 's3cret'}))
+>>> 'OTEL_TRACES_EXPORTER=otlp' in toks, any('s3cret' in t for t in toks)
+(True, False)
 ```
 
 * **Return type:**
@@ -4083,16 +4131,18 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-12-05 17:05 UTC** from commit <a href="https://github.com/addaix/xa/commit/ce431c91d55b239f84a3d77028b5e810482cf78f"><code>ce431c9</code></a> on branch <code>main</code>, for **xa 0.1.17** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 17:07 UTC** from commit <a href="https://github.com/addaix/xa/commit/2573c7aeb200766ed936ce40ff7edb5d86b60b3b"><code>2573c7a</code></a> on branch <code>main</code>, for **xa 0.1.18** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.18) is ahead of the latest release on PyPI (0.1.17): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/ce431c91d55b239f84a3d77028b5e810482cf78f"><code>ce431c91d55b239f84a3d77028b5e810482cf78f</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/2573c7aeb200766ed936ce40ff7edb5d86b60b3b"><code>2573c7aeb200766ed936ce40ff7edb5d86b60b3b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4103,9 +4153,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47545648049">47545648049</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47545882931">47545882931</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ce431c91d55b239f84a3d77028b5e810482cf78f</code> (in the history of the built commit) |
+| Event commit | <code>2573c7aeb200766ed936ce40ff7edb5d86b60b3b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4130,13 +4180,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.17/">0.1.17</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.17/">0.1.17</a>, older than the documented version (0.1.18).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout ce431c91d55b239f84a3d77028b5e810482cf78f
+git checkout 2573c7aeb200766ed936ce40ff7edb5d86b60b3b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

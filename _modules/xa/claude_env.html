@@ -288,9 +288,11 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span><span class="p">,</span> <span class="n">urlsplit</span>
 
 
 <span class="c1">#: Claude Code's account variable, and the home it means when unset.</span>
@@ -561,6 +563,83 @@
 
 
 
+<span class="c1">#: The variable that carries OTLP request headers (credentials). Never put on a command line.</span>
+<span class="n">OTLP_HEADERS_VAR</span> <span class="o">=</span> <span class="s2">"OTEL_EXPORTER_OTLP_HEADERS"</span>
+
+
+<div class="viewcode-block" id="OtlpTraces">
+<a class="viewcode-back" href="../../_autosummary/xa.claude_env.html#xa.claude_env.OtlpTraces">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">OtlpTraces</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""An opt-in, per-launch OpenTelemetry trace export for one Claude Code session.</span>
+
+<span class="sd">    Pass it as ``env_prefix(..., telemetry=OtlpTraces(endpoint=...))``. ``headers``</span>
+<span class="sd">    (an OTLP backend's credentials) are never part of the command line</span>
+<span class="sd">    :func:`env_prefix` returns, and never in this object's ``repr``: they reach the</span>
+<span class="sd">    process only through :meth:`env`, for a launcher that starts claude with a process</span>
+<span class="sd">    environment of its own (``subprocess.run(..., env=...)``). The prefix then leaves</span>
+<span class="sd">    the variable to the shell, as it does every other token.</span>
+
+<span class="sd">    &gt;&gt;&gt; t = OtlpTraces('http://127.0.0.1:4318/v1/traces', headers={'Authorization': 'x'})</span>
+<span class="sd">    &gt;&gt;&gt; 'Authorization' in repr(t)</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; t.env(with_headers=False)['OTEL_TRACES_EXPORTER']</span>
+<span class="sd">    'otlp'</span>
+<span class="sd">    """</span>
+
+    <span class="n">endpoint</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">protocol</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"http/protobuf"</span>
+    <span class="n">headers</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">content</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># also export prompts and tool inputs/outputs</span>
+    <span class="n">resource</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">export_interval_ms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">endpoint</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">parts</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parts</span><span class="o">.</span><span class="n">netloc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"telemetry endpoint is not a URL: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">endpoint</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">parts</span><span class="o">.</span><span class="n">username</span> <span class="ow">or</span> <span class="n">parts</span><span class="o">.</span><span class="n">password</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"put credentials in `headers`, not in the endpoint URL "</span>
+                <span class="s2">"(the endpoint is written on a command line)"</span>
+            <span class="p">)</span>
+
+<div class="viewcode-block" id="OtlpTraces.env">
+<a class="viewcode-back" href="../../_autosummary/xa.claude_env.html#xa.claude_env.OtlpTraces.env">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">env</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">with_headers</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The variables that turn trace export on; the headers one only when asked."""</span>
+        <span class="n">env</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"CLAUDE_CODE_ENABLE_TELEMETRY"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">,</span>
+            <span class="s2">"CLAUDE_CODE_ENHANCED_TELEMETRY_BETA"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">,</span>
+            <span class="s2">"OTEL_TRACES_EXPORTER"</span><span class="p">:</span> <span class="s2">"otlp"</span><span class="p">,</span>
+            <span class="s2">"OTEL_METRICS_EXPORTER"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">,</span>
+            <span class="s2">"OTEL_LOGS_EXPORTER"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">,</span>
+            <span class="s2">"OTEL_EXPORTER_OTLP_PROTOCOL"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">protocol</span><span class="p">,</span>
+            <span class="s2">"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">endpoint</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">content</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span>
+                <span class="s2">"OTEL_LOG_USER_PROMPTS"</span><span class="p">,</span>
+                <span class="s2">"OTEL_LOG_TOOL_DETAILS"</span><span class="p">,</span>
+                <span class="s2">"OTEL_LOG_TOOL_CONTENT"</span><span class="p">,</span>
+            <span class="p">):</span>
+                <span class="n">env</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"1"</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">resource</span><span class="p">:</span>
+            <span class="n">env</span><span class="p">[</span><span class="s2">"OTEL_RESOURCE_ATTRIBUTES"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">quote</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">),</span><span class="w"> </span><span class="n">safe</span><span class="o">=</span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">quote</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">),</span><span class="w"> </span><span class="n">safe</span><span class="o">=</span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">resource</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">export_interval_ms</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">env</span><span class="p">[</span><span class="s2">"OTEL_TRACES_EXPORT_INTERVAL"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">export_interval_ms</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">with_headers</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">:</span>
+            <span class="n">env</span><span class="p">[</span><span class="n">OTLP_HEADERS_VAR</span><span class="p">]</span> <span class="o">=</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">quote</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">),</span><span class="w"> </span><span class="n">safe</span><span class="o">=</span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">env</span></div>
+</div>
+
+
+
 <div class="viewcode-block" id="env_prefix">
 <a class="viewcode-back" href="../../_autosummary/xa.claude_env.html#xa.claude_env.env_prefix">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">env_prefix</span><span class="p">(</span>
@@ -569,6 +648,7 @@
     <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">drop</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">DROPPED_VARS</span><span class="p">,</span>
     <span class="n">markers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">SESSION_VARS</span><span class="p">,</span>
+    <span class="n">telemetry</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">OtlpTraces</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The ``env -u ... K=V ...`` tokens that make a fresh shell run a command under ``env``.</span>
 
@@ -583,15 +663,25 @@
 <span class="sd">    ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']</span>
 <span class="sd">    &gt;&gt;&gt; env_prefix({}, environ={}, markers=('CLAUDECODE',), drop=())</span>
 <span class="sd">    ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']</span>
+
+<span class="sd">    ``telemetry`` (default ``None``: nothing changes) adds :class:`OtlpTraces`'s variables,</span>
+<span class="sd">    without its headers:</span>
+
+<span class="sd">    &gt;&gt;&gt; toks = env_prefix({}, environ={}, markers=(), drop=(),</span>
+<span class="sd">    ...     telemetry=OtlpTraces('http://h:4318/v1/traces', headers={'Authorization': 's3cret'}))</span>
+<span class="sd">    &gt;&gt;&gt; 'OTEL_TRACES_EXPORTER=otlp' in toks, any('s3cret' in t for t in toks)</span>
+<span class="sd">    (True, False)</span>
 <span class="sd">    """</span>
     <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+    <span class="n">telemetry_vars</span> <span class="o">=</span> <span class="n">telemetry</span><span class="o">.</span><span class="n">env</span><span class="p">(</span><span class="n">with_headers</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">if</span> <span class="n">telemetry</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">env</span><span class="p">,</span> <span class="o">**</span><span class="n">telemetry_vars</span><span class="p">}</span>
     <span class="n">seen</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">environ</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"CLAUDE"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">env</span><span class="p">]</span>
     <span class="n">controlled</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">markers</span><span class="p">,</span> <span class="o">*</span><span class="n">seen</span><span class="p">,</span> <span class="o">*</span><span class="n">ACCOUNT_VARS</span><span class="p">,</span> <span class="o">*</span><span class="n">drop</span><span class="p">,</span> <span class="o">*</span><span class="n">DROPPED_VARS</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">controlled</span><span class="p">:</span>
             <span class="n">controlled</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
     <span class="n">unset</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">controlled</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">env</span><span class="p">]</span>
-    <span class="n">stated</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">controlled</span><span class="p">,</span> <span class="n">SANDBOX_VAR</span><span class="p">}</span>
+    <span class="n">stated</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">controlled</span><span class="p">,</span> <span class="n">SANDBOX_VAR</span><span class="p">,</span> <span class="o">*</span><span class="n">telemetry_vars</span><span class="p">}</span>
     <span class="n">assignments</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">stated</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">unset</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">assignments</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
@@ -641,7 +731,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=d24e387d"></script>
+</div><script src="../../_static/documentation_options.js?v=7039c93a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
