@@ -27,9 +27,11 @@ derivation notes it keeps; crowsnest is to import it from here.
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote, urlsplit
 
 
 #: Claude Code's account variable, and the home it means when unset.
@@ -285,12 +287,84 @@ def child_env(
     return env
 
 
+#: The variable that carries OTLP request headers (credentials). Never put on a command line.
+OTLP_HEADERS_VAR = "OTEL_EXPORTER_OTLP_HEADERS"
+
+
+@dataclass(frozen=True)
+class OtlpTraces:
+    """An opt-in, per-launch OpenTelemetry trace export for one Claude Code session.
+
+    Pass it as ``env_prefix(..., telemetry=OtlpTraces(endpoint=...))``. ``headers``
+    (an OTLP backend's credentials) are never part of the command line
+    :func:`env_prefix` returns, and never in this object's ``repr``: they reach the
+    process only through :meth:`env`, for a launcher that starts claude with a process
+    environment of its own (``subprocess.run(..., env=...)``). The prefix then leaves
+    the variable to the shell, as it does every other token.
+
+    >>> t = OtlpTraces('http://127.0.0.1:4318/v1/traces', headers={'Authorization': 'x'})
+    >>> 'Authorization' in repr(t)
+    False
+    >>> t.env(with_headers=False)['OTEL_TRACES_EXPORTER']
+    'otlp'
+    """
+
+    endpoint: str
+    protocol: str = "http/protobuf"
+    headers: Mapping[str, str] = field(default_factory=dict, repr=False)
+    content: bool = False  # also export prompts and tool inputs/outputs
+    resource: Mapping[str, str] = field(default_factory=dict)
+    export_interval_ms: Optional[int] = None
+
+    def __post_init__(self):
+        parts = urlsplit(self.endpoint)
+        if not parts.scheme or not parts.netloc:
+            raise ValueError(f"telemetry endpoint is not a URL: {self.endpoint!r}")
+        if parts.username or parts.password:
+            raise ValueError(
+                "put credentials in `headers`, not in the endpoint URL "
+                "(the endpoint is written on a command line)"
+            )
+
+    def env(self, *, with_headers: bool = True) -> dict[str, str]:
+        """The variables that turn trace export on; the headers one only when asked."""
+        env = {
+            "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+            "CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": "1",
+            "OTEL_TRACES_EXPORTER": "otlp",
+            "OTEL_METRICS_EXPORTER": "none",
+            "OTEL_LOGS_EXPORTER": "none",
+            "OTEL_EXPORTER_OTLP_PROTOCOL": self.protocol,
+            "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": self.endpoint,
+        }
+        if self.content:
+            for name in (
+                "OTEL_LOG_USER_PROMPTS",
+                "OTEL_LOG_TOOL_DETAILS",
+                "OTEL_LOG_TOOL_CONTENT",
+            ):
+                env[name] = "1"
+        if self.resource:
+            env["OTEL_RESOURCE_ATTRIBUTES"] = ",".join(
+                f"{quote(str(k), safe='')}={quote(str(v), safe='')}"
+                for k, v in self.resource.items()
+            )
+        if self.export_interval_ms is not None:
+            env["OTEL_TRACES_EXPORT_INTERVAL"] = str(int(self.export_interval_ms))
+        if with_headers and self.headers:
+            env[OTLP_HEADERS_VAR] = ",".join(
+                f"{k}={quote(str(v), safe='')}" for k, v in self.headers.items()
+            )
+        return env
+
+
 def env_prefix(
     env: dict,
     *,
     environ: Optional[dict] = None,
     drop: Sequence[str] = DROPPED_VARS,
     markers: Sequence[str] = SESSION_VARS,
+    telemetry: Optional[OtlpTraces] = None,
 ) -> list[str]:
     """The ``env -u ... K=V ...`` tokens that make a fresh shell run a command under ``env``.
 
@@ -305,15 +379,25 @@ def env_prefix(
     ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
     >>> env_prefix({}, environ={}, markers=('CLAUDECODE',), drop=())
     ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+
+    ``telemetry`` (default ``None``: nothing changes) adds :class:`OtlpTraces`'s variables,
+    without its headers:
+
+    >>> toks = env_prefix({}, environ={}, markers=(), drop=(),
+    ...     telemetry=OtlpTraces('http://h:4318/v1/traces', headers={'Authorization': 's3cret'}))
+    >>> 'OTEL_TRACES_EXPORTER=otlp' in toks, any('s3cret' in t for t in toks)
+    (True, False)
     """
     environ = os.environ if environ is None else environ
+    telemetry_vars = telemetry.env(with_headers=False) if telemetry else {}
+    env = {**env, **telemetry_vars}
     seen = [k for k in environ if k.startswith("CLAUDE") and k not in env]
     controlled: list[str] = []
     for k in (*markers, *seen, *ACCOUNT_VARS, *drop, *DROPPED_VARS):
         if k not in controlled:
             controlled.append(k)
     unset = [k for k in controlled if k not in env]
-    stated = {*controlled, SANDBOX_VAR}
+    stated = {*controlled, SANDBOX_VAR, *telemetry_vars}
     assignments = [f"{k}={v}" for k, v in env.items() if k in stated]
     if not unset and not assignments:
         return []
