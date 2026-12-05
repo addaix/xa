@@ -310,6 +310,31 @@ def _explicit_permission_mode(mode: "Optional[str]") -> "Optional[str]":
     return picked
 
 
+def _telemetry_profile(name: "Optional[str]"):
+    """The named telemetry profile (``None`` for no name); a bad name or a missing key exits 2."""
+    if name is None:
+        return None
+    from xa import telemetry as tel
+
+    try:
+        return tel.get_telemetry_profile(name)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
+
+
+def telemetry_headers_cmd(profile: str) -> None:
+    """Print a telemetry profile's ``OTEL_EXPORTER_OTLP_HEADERS`` value (a credential).
+
+    Run by a launched pane's own shell, inside ``$(...)``, so the value reaches claude's
+    environment and never a command line. Not for typing at a terminal.
+
+    :param profile: Name of a ``[telemetry.<name>]`` profile.
+    """
+    p = _telemetry_profile(profile)
+    sys.stdout.write(p.headers_env_value())
+
+
 def spawn_cmd(
     cwd: str,
     name: "Optional[str]" = None,
@@ -319,6 +344,7 @@ def spawn_cmd(
     effort: "Optional[str]" = None,
     home: "Optional[str]" = None,
     permission_mode: "Optional[str]" = None,
+    telemetry: "Optional[str]" = None,
 ) -> None:
     """Spawn a detached claude-in-tmux session and print its remote URL.
 
@@ -330,12 +356,14 @@ def spawn_cmd(
     :param effort: Per-session ``claude --effort`` (omitted → claude's default).
     :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
     :param permission_mode: ``claude --permission-mode`` (``bypass`` → ``--dangerously-skip-permissions``).
+    :param telemetry: Name of a ``[telemetry.<name>]`` profile in the xa config: export this session's OTLP traces there (off by default).
     """
     import secrets
     from xa import claude_cli as ccli
     from xa import tmux as tm
 
     mode = _explicit_permission_mode(permission_mode)
+    profile = _telemetry_profile(telemetry)
     if name is None:
         existing = {s.name for s in tm.list_sessions()}
         for _ in range(50):
@@ -357,6 +385,7 @@ def spawn_cmd(
             model=model,
             effort=effort,
             permission_mode=mode,
+            telemetry=profile,
         )
     except (FileNotFoundError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -388,6 +417,7 @@ def resume_cmd(
     apply: bool = False,
     window: float = 120.0,
     json_out: bool = False,
+    telemetry: "Optional[str]" = None,
 ) -> None:
     """Resume past sessions (``claude --resume``) in new tmux panes, as they were launched.
 
@@ -411,10 +441,19 @@ def resume_cmd(
     :param apply: With --since-shutdown, actually resume them (default: list only).
     :param window: With --since-shutdown, seconds before the shutdown record a last write may land.
     :param json_out: Emit one JSON object per session instead of text.
+    :param telemetry: Name of a ``[telemetry.<name>]`` profile in the xa config: export the resumed sessions' OTLP traces there (off by default; local sessions only).
     """
     claude_home = _home_path(home)
     mode = _explicit_permission_mode(permission_mode)
+    profile = _telemetry_profile(telemetry)
     if since_shutdown:
+        if profile is not None:
+            print(
+                "error: --telemetry applies to the sessions you name, not to "
+                "--since-shutdown",
+                file=sys.stderr,
+            )
+            sys.exit(2)
         if session_ids:
             print(
                 "error: give session ids or --since-shutdown, not both", file=sys.stderr
@@ -472,6 +511,8 @@ def resume_cmd(
         opts = {"model": model, "effort": effort}
         if mode is not None:
             opts.update(permission_mode=mode, allow_bypass=False)
+        if profile is not None:
+            opts["telemetry"] = profile
         try:
             result = sess.resume(
                 s, cwd=cwd, name=name, hosts=hosts, url_timeout_sec=timeout, **opts
@@ -1167,6 +1208,7 @@ TOP_COMMANDS = {
     "gen-secret": gen_secret_cmd,
     "revive": revive_cmd,
     "revive-check": revive_check_cmd,
+    "telemetry-headers": telemetry_headers_cmd,
 }
 
 ARCHIVE_COMMANDS = {

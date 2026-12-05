@@ -29,6 +29,7 @@ TOP_LEVEL = {
     "gen-secret",
     "revive",
     "revive-check",
+    "telemetry-headers",
     "archive",
 }
 
@@ -98,6 +99,8 @@ def test_archive_group_listing_row_has_help():
         ("revive", {"--apply", "--include-held-elsewhere", "--server-mode",
                     "--min-interval", "--json-out"}),
         ("revive-check", {"--ticks", "--json-out"}),
+        ("spawn", {"--telemetry"}),
+        ("resume", {"--telemetry"}),
     ],
 )
 def test_verb_offers_its_flags(parser, command, flags):

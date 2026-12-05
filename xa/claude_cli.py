@@ -350,18 +350,29 @@ class PendingSpawn:
     archive_ctx: Optional["_ArchiveCtx"]
 
 
-def launch_command(cwd: str, argv: list[str], *, claude_home: Path) -> str:
+def launch_command(
+    cwd: str, argv: list[str], *, claude_home: Path, telemetry=None
+) -> str:
     """The shell line that runs ``argv`` (claude) in ``cwd`` under ``claude_home``'s account.
 
     ``cd <cwd> && exec env -u ... K=V ... claude ...``, each token quoted. Only the
     account's own variables go on the line (:func:`xa.claude_env.account_env_tokens`),
     never a secret.
 
+    ``telemetry`` (a :class:`xa.telemetry.TelemetryProfile`, default ``None``) adds its
+    trace-export variables and, when it has headers, a pane-side ``export`` that reads
+    them from their file when the pane starts: the line holds the expression, not the value.
+
     >>> launch_command('/w', ['claude', '--resume', 'x'], claude_home=Path('/h/.claude'))[:12]
     'cd /w && exe'
     """
-    tokens = cenv.account_env_tokens(Path(claude_home)) + list(argv)
-    return f"cd {shlex.quote(cwd)} && exec " + " ".join(shlex.quote(a) for a in tokens)
+    traces = telemetry.traces() if telemetry else None
+    tokens = cenv.account_env_tokens(Path(claude_home), telemetry=traces) + list(argv)
+    export = telemetry.shell_export() if telemetry else ""
+    # the export runs before the cd: ``python -m xa`` puts the cwd on sys.path, and the
+    # session's folder is not trusted code
+    head = (f"{export} && " if export else "") + f"cd {shlex.quote(cwd)} && "
+    return head + "exec " + " ".join(shlex.quote(a) for a in tokens)
 
 
 def prepare_spawn(
@@ -383,6 +394,7 @@ def prepare_spawn(
     archive_store=None,
     pane_store=None,
     archive_id: Optional[str] = None,
+    telemetry=None,
 ) -> PendingSpawn:
     """Launch the tmux session and return without waiting for the URL.
 
@@ -400,7 +412,8 @@ def prepare_spawn(
     ``claude_home`` is also the session's *account*: the pane runs claude
     under it (:func:`account_env_tokens`), whatever the tmux server's own
     environment says. ``permission_mode`` / ``allow_bypass`` are passed to
-    :func:`_claude_argv`.
+    :func:`_claude_argv`. ``telemetry`` is a :class:`xa.telemetry.TelemetryProfile`
+    (opt-in OTLP trace export; see :func:`launch_command`).
     """
     if not Path(cwd).is_dir():
         raise FileNotFoundError(f"cwd does not exist: {cwd}")
@@ -416,7 +429,9 @@ def prepare_spawn(
         allow_bypass=allow_bypass,
         remote_control=auto_remote_control,
     )
-    shell_cmd = launch_command(cwd, argv, claude_home=Path(claude_home))
+    shell_cmd = launch_command(
+        cwd, argv, claude_home=Path(claude_home), telemetry=telemetry
+    )
 
     ctx, ctx_pane_log, _sid = _build_archive_ctx(
         archive_store=archive_store, pane_store=pane_store, archive_id=archive_id
@@ -605,6 +620,7 @@ def spawn_session(
     archive_store=None,
     pane_store=None,
     archive_id: Optional[str] = None,
+    telemetry=None,
 ) -> SpawnResult:
     """Create a detached tmux session running ``claude`` in ``cwd``.
 
@@ -639,6 +655,7 @@ def spawn_session(
         archive_store=archive_store,
         pane_store=pane_store,
         archive_id=archive_id,
+        telemetry=telemetry,
     )
     return complete_spawn(pending)
 
@@ -661,6 +678,7 @@ def resume_session(
     archive_store=None,
     pane_store=None,
     archive_id: Optional[str] = None,
+    telemetry=None,
 ) -> SpawnResult:
     """Launch ``claude --resume <id>`` in a new detached tmux session.
 
@@ -696,5 +714,6 @@ def resume_session(
         archive_store=archive_store,
         pane_store=pane_store,
         archive_id=archive_id,
+        telemetry=telemetry,
     )
     return complete_spawn(pending)
