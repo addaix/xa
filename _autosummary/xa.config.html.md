@@ -12,6 +12,10 @@ Resolves a host registry and settings from `~/.config/xa/config.toml`
 cache_dir = "~/.cache/xa/remotes"
 stale_threshold_sec = 3600
 
+[nav]                            # optional links to your other pages: label = address
+Tasks = "/tasks/"
+Docs = "https://docs.example.com/"
+
 [hosts.local]
 kind = "local"
 
@@ -32,10 +36,12 @@ passed directly to [`xa.sessions.list_sessions()`](xa.sessions.html.md#xa.sessio
 
 ### Functions
 
-| `default_config_path`()                                             |                                                         |
-|---------------------------------------------------------------------|---------------------------------------------------------|
-| [`load`](#xa.config.load)([path])       | Return `(settings, hosts_registry)` from a config file. |
-| [`load_hosts`](#xa.config.load_hosts)([path]) | Shortcut: just the host registry.                       |
+| `default_config_path`()                                               |                                                                                       |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`load`](#xa.config.load)([path])         | Return `(settings, hosts_registry)` from a config file.                               |
+| [`load_hosts`](#xa.config.load_hosts)([path])   | Shortcut: just the host registry.                                                     |
+| [`load_nav`](#xa.config.load_nav)([path])     | The `[nav]` links of the config file; empty when there is no file or no table.        |
+| [`nav_entries`](#xa.config.nav_entries)(raw_nav) | `(label, address)` pairs of a `[nav]` table, in file order, unsafe addresses dropped. |
 
 ### Classes
 
@@ -61,3 +67,26 @@ Shortcut: just the host registry.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### xa.config.load_nav(path=None)
+
+The `[nav]` links of the config file; empty when there is no file or no table.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.config.nav_entries(raw_nav)
+
+`(label, address)` pairs of a `[nav]` table, in file order, unsafe addresses dropped.
+
+An address is kept only when it is an `http(s)` URL or a path on the same host
+(`/tasks/`, not `//elsewhere`): a `javascript:` or `data:` link in a config
+must not become a link on the page.
+
+```pycon
+>>> nav_entries({'A': '/a/', 'B': 'https://b.example/', 'C': 'javascript:x', 'D': '//d'})
+[('A', '/a/'), ('B', 'https://b.example/')]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]

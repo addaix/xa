@@ -1,4 +1,4 @@
-> built 2026-12-05 17:07 UTC from 2573c7a (main) · xa 0.1.18. Details: build_info.json
+> built 2026-12-05 17:09 UTC from ef137b3 (main) · xa 0.1.19. Details: build_info.json
 
 # index.html.md
 
@@ -1783,6 +1783,10 @@ Resolves a host registry and settings from `~/.config/xa/config.toml`
 cache_dir = "~/.cache/xa/remotes"
 stale_threshold_sec = 3600
 
+[nav]                            # optional links to your other pages: label = address
+Tasks = "/tasks/"
+Docs = "https://docs.example.com/"
+
 [hosts.local]
 kind = "local"
 
@@ -1803,10 +1807,12 @@ passed directly to [`xa.sessions.list_sessions()`](_autosummary/xa.sessions.html
 
 ### Functions
 
-| `default_config_path`()                                             |                                                         |
-|---------------------------------------------------------------------|---------------------------------------------------------|
-| [`load`](_autosummary/xa.config.html.md#xa.config.load)([path])       | Return `(settings, hosts_registry)` from a config file. |
-| [`load_hosts`](_autosummary/xa.config.html.md#xa.config.load_hosts)([path]) | Shortcut: just the host registry.                       |
+| `default_config_path`()                                               |                                                                                       |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`load`](_autosummary/xa.config.html.md#xa.config.load)([path])         | Return `(settings, hosts_registry)` from a config file.                               |
+| [`load_hosts`](_autosummary/xa.config.html.md#xa.config.load_hosts)([path])   | Shortcut: just the host registry.                                                     |
+| [`load_nav`](_autosummary/xa.config.html.md#xa.config.load_nav)([path])     | The `[nav]` links of the config file; empty when there is no file or no table.        |
+| [`nav_entries`](_autosummary/xa.config.html.md#xa.config.nav_entries)(raw_nav) | `(label, address)` pairs of a `[nav]` table, in file order, unsafe addresses dropped. |
 
 ### Classes
 
@@ -1832,6 +1838,29 @@ Shortcut: just the host registry.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### xa.config.load_nav(path=None)
+
+The `[nav]` links of the config file; empty when there is no file or no table.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.config.nav_entries(raw_nav)
+
+`(label, address)` pairs of a `[nav]` table, in file order, unsafe addresses dropped.
+
+An address is kept only when it is an `http(s)` URL or a path on the same host
+(`/tasks/`, not `//elsewhere`): a `javascript:` or `data:` link in a config
+must not become a link on the page.
+
+```pycon
+>>> nav_entries({'A': '/a/', 'B': 'https://b.example/', 'C': 'javascript:x', 'D': '//d'})
+[('A', '/a/'), ('B', 'https://b.example/')]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
 # _autosummary/xa.hosts.html.md
@@ -3646,12 +3675,16 @@ nullary so it isn’t treated as query-parameter binding.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.service.build_api(\*, auth=<function allow_all>, events_store=None, pane_store=None, captcha=None, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', session_prefix='xa-', title='xa', version='0.1', include_webui=False, default_folder=None)
+### xa.service.build_api(\*, auth=<function allow_all>, events_store=None, pane_store=None, captcha=None, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', session_prefix='xa-', title='xa', version='0.1', include_webui=False, default_folder=None, nav=None)
 
 Return a `FastAPI` app exposing `xa`’s session + archive surface.
 
 The caller composes this app into whatever process they have: mount
 under `/api/xa/` inside enlace, or run standalone via `uvicorn`.
+
+`nav` is a list of `(label, address)` links to the owner’s other pages
+(`xa.config.load_nav`), shown as a row on the web UI; empty or `None`
+shows nothing.
 
 ### xa.service.make_basic_auth(username, password)
 
@@ -4131,18 +4164,16 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-12-05 17:07 UTC** from commit <a href="https://github.com/addaix/xa/commit/2573c7aeb200766ed936ce40ff7edb5d86b60b3b"><code>2573c7a</code></a> on branch <code>main</code>, for **xa 0.1.18** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 17:09 UTC** from commit <a href="https://github.com/addaix/xa/commit/ef137b37ec1fddb00202b4af0799cc5c099e51f1"><code>ef137b3</code></a> on branch <code>main</code>, for **xa 0.1.19** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.18) is ahead of the latest release on PyPI (0.1.17): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/2573c7aeb200766ed936ce40ff7edb5d86b60b3b"><code>2573c7aeb200766ed936ce40ff7edb5d86b60b3b</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/ef137b37ec1fddb00202b4af0799cc5c099e51f1"><code>ef137b37ec1fddb00202b4af0799cc5c099e51f1</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4153,9 +4184,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47545882931">47545882931</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47546078725">47546078725</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>2573c7aeb200766ed936ce40ff7edb5d86b60b3b</code> (in the history of the built commit) |
+| Event commit | <code>ef137b37ec1fddb00202b4af0799cc5c099e51f1</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4180,13 +4211,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.17/">0.1.17</a>, older than the documented version (0.1.18).
+Latest release: <a href="https://pypi.org/project/xa/0.1.19/">0.1.19</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 2573c7aeb200766ed936ce40ff7edb5d86b60b3b
+git checkout ef137b37ec1fddb00202b4af0799cc5c099e51f1
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

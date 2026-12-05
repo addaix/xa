@@ -272,6 +272,10 @@
 <span class="sd">    cache_dir = "~/.cache/xa/remotes"</span>
 <span class="sd">    stale_threshold_sec = 3600</span>
 
+<span class="sd">    [nav]                            # optional links to your other pages: label = address</span>
+<span class="sd">    Tasks = "/tasks/"</span>
+<span class="sd">    Docs = "https://docs.example.com/"</span>
+
 <span class="sd">    [hosts.local]</span>
 <span class="sd">    kind = "local"</span>
 
@@ -451,6 +455,40 @@
 
 
 
+<div class="viewcode-block" id="nav_entries">
+<a class="viewcode-back" href="../../_autosummary/xa.config.html#xa.nav_entries">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">nav_entries</span><span class="p">(</span><span class="n">raw_nav</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(label, address)`` pairs of a ``[nav]`` table, in file order, unsafe addresses dropped.</span>
+
+<span class="sd">    An address is kept only when it is an ``http(s)`` URL or a path on the same host</span>
+<span class="sd">    (``/tasks/``, not ``//elsewhere``): a ``javascript:`` or ``data:`` link in a config</span>
+<span class="sd">    must not become a link on the page.</span>
+
+<span class="sd">    &gt;&gt;&gt; nav_entries({'A': '/a/', 'B': 'https://b.example/', 'C': 'javascript:x', 'D': '//d'})</span>
+<span class="sd">    [('A', '/a/'), ('B', 'https://b.example/')]</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_nav</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">raw_nav</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">address</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">address</span> <span class="o">=</span> <span class="n">address</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">same_host</span> <span class="o">=</span> <span class="n">address</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">address</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"//"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">label</span> <span class="ow">and</span> <span class="p">(</span><span class="n">same_host</span> <span class="ow">or</span> <span class="n">address</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"http://"</span><span class="p">,</span> <span class="s2">"https://"</span><span class="p">))):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">str</span><span class="p">(</span><span class="n">label</span><span class="p">),</span> <span class="n">address</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="load_nav">
+<a class="viewcode-back" href="../../_autosummary/xa.config.html#xa.load_nav">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">load_nav</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The ``[nav]`` links of the config file; empty when there is no file or no table."""</span>
+    <span class="k">return</span> <span class="n">nav_entries</span><span class="p">(</span><span class="n">_read_toml</span><span class="p">(</span><span class="n">path</span> <span class="ow">or</span> <span class="n">default_config_path</span><span class="p">())</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nav"</span><span class="p">))</span></div>
+
+
+
 <div class="viewcode-block" id="load_hosts">
 <a class="viewcode-back" href="../../_autosummary/xa.config.html#xa.load_hosts">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">load_hosts</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
@@ -485,7 +523,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=7039c93a"></script>
+</div><script src="../../_static/documentation_options.js?v=d979bd5c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

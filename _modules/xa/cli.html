@@ -1219,6 +1219,7 @@
         <span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
+    <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">service</span> <span class="k">as</span> <span class="n">svc</span>
 
     <span class="c1"># Resolve password: env var &gt; --password.</span>
@@ -1298,6 +1299,7 @@
         <span class="n">captcha</span><span class="o">=</span><span class="n">captcha_obj</span><span class="p">,</span>
         <span class="n">include_webui</span><span class="o">=</span><span class="n">webui</span><span class="p">,</span>
         <span class="n">default_folder</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">default_folder</span><span class="p">)</span> <span class="k">if</span> <span class="n">default_folder</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">nav</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">load_nav</span><span class="p">(),</span>
     <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">mount</span><span class="p">:</span>
@@ -1551,7 +1553,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=7039c93a"></script>
+</div><script src="../../_static/documentation_options.js?v=d979bd5c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

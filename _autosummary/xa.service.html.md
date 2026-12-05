@@ -63,12 +63,16 @@ nullary so it isn’t treated as query-parameter binding.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.service.build_api(\*, auth=<function allow_all>, events_store=None, pane_store=None, captcha=None, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', session_prefix='xa-', title='xa', version='0.1', include_webui=False, default_folder=None)
+### xa.service.build_api(\*, auth=<function allow_all>, events_store=None, pane_store=None, captcha=None, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', session_prefix='xa-', title='xa', version='0.1', include_webui=False, default_folder=None, nav=None)
 
 Return a `FastAPI` app exposing `xa`’s session + archive surface.
 
 The caller composes this app into whatever process they have: mount
 under `/api/xa/` inside enlace, or run standalone via `uvicorn`.
+
+`nav` is a list of `(label, address)` links to the owner’s other pages
+(`xa.config.load_nav`), shown as a row on the web UI; empty or `None`
+shows nothing.
 
 ### xa.service.make_basic_auth(username, password)
 

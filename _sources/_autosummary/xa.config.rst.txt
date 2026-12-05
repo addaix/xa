@@ -11,6 +11,8 @@ xa.config
       default_config_path
       load
       load_hosts
+      load_nav
+      nav_entries
    
    .. rubric:: Classes
 
