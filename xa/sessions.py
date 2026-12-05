@@ -321,23 +321,78 @@ def resume(
 
 
 def launch_opts(
-    facts, *, claude_home: Path = cfs.DEFAULT_CLAUDE_HOME
+    facts,
+    *,
+    claude_home: Path = cfs.DEFAULT_CLAUDE_HOME,
+    permission_mode: Optional[str] = None,
+    euid: Optional[int] = None,
 ) -> tuple[dict, Optional[str]]:
     """``(resume kwargs, warning)`` that bring ``facts`` back as it was launched.
 
     Effort is deliberately not restored: the recorded per-turn value can sit
     below the account's ``effortLevel``, and the issue asked for the model.
+    ``permission_mode`` (``''``: claude's default) replaces the recorded mode,
+    bypass is then not allowed and there is no warning; ``euid`` stands in for
+    the process's own when deciding whether bypass is refused.
     """
     from xa.claude_env import resume_permission
 
-    mode, allow, warning = resume_permission(
-        facts.permission_mode, bypass_seen=facts.bypass_seen
-    )
+    if permission_mode is None:
+        mode, allow, warning = resume_permission(
+            facts.permission_mode, bypass_seen=facts.bypass_seen, euid=euid
+        )
+    else:
+        mode, allow, warning = permission_mode, False, None
     return {
         "model": cfs.resume_model(facts, claude_home=claude_home),
         "permission_mode": mode,
         "allow_bypass": allow,
     }, warning
+
+
+def resume_shell_command(
+    facts,
+    *,
+    claude_home: Path = cfs.DEFAULT_CLAUDE_HOME,
+    claude_bin: str = ccli.DEFAULT_CLAUDE_BIN,
+    cwd: Optional[str] = None,
+    remote_control: bool = False,
+    permission_mode: Optional[str] = None,
+    euid: Optional[int] = None,
+) -> tuple[str, Optional[str]]:
+    """``(shell command, warning)`` that resumes ``facts``' session as it was launched.
+
+    The one place that assembles the line: ``cd`` into the cwd it was started in,
+    the account's environment (``claude_home``), ``--resume <id>``, the permission
+    flags and the model (:func:`launch_opts`), every token shell-quoted. The
+    command is for a fresh shell and carries no secret. It never runs ``claude_bin``:
+    every flag is written, so run it where that claude is new enough
+    (:func:`xa.claude_cli.prepare_spawn` is what probes). ``warning`` is what had to
+    be dropped (bypass refused to root), else ``None``.
+
+    >>> from xa.claude_fs import LaunchFacts
+    >>> f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)
+    >>> cmd, warning = resume_shell_command(f, claude_home=Path('/nonexistent/.claude'))
+    >>> cmd.startswith("cd '/w x' && exec env"), '--resume s1' in cmd, warning
+    (True, True, None)
+    """
+    opts, warning = launch_opts(
+        facts,
+        claude_home=Path(claude_home),
+        permission_mode=permission_mode,
+        euid=euid,
+    )
+    target = cwd or facts.cwd
+    if not target:
+        raise ValueError("cannot infer cwd — pass cwd=...")
+    argv, _ = ccli._claude_argv(
+        claude_bin,
+        supported=ccli.ALL_FLAGS,
+        resume_id=facts.session_id,
+        remote_control=remote_control,
+        **opts,
+    )
+    return ccli.launch_command(target, argv, claude_home=Path(claude_home)), warning
 
 
 def _host_for(session: Session, hosts: Optional[Mapping[str, object]]) -> object:

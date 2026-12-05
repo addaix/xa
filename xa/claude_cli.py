@@ -66,6 +66,20 @@ _FLAGS_TTL_SEC = 900.0
 _flags_cache: dict[str, tuple[float, frozenset[str]]] = {}
 
 
+#: Every flag :func:`_claude_argv` can write, for a command composed without probing a binary.
+ALL_FLAGS = frozenset(
+    {
+        cenv.BYPASS_FLAG,
+        cenv.ALLOW_BYPASS_FLAG,
+        cenv.MODE_FLAG,
+        "--name",
+        "--model",
+        "--effort",
+        "--remote-control",
+    }
+)
+
+
 def supported_cli_flags(
     claude_bin: str = DEFAULT_CLAUDE_BIN, *, ttl_sec: float = _FLAGS_TTL_SEC
 ) -> frozenset[str]:
@@ -336,6 +350,20 @@ class PendingSpawn:
     archive_ctx: Optional["_ArchiveCtx"]
 
 
+def launch_command(cwd: str, argv: list[str], *, claude_home: Path) -> str:
+    """The shell line that runs ``argv`` (claude) in ``cwd`` under ``claude_home``'s account.
+
+    ``cd <cwd> && exec env -u ... K=V ... claude ...``, each token quoted. Only the
+    account's own variables go on the line (:func:`xa.claude_env.account_env_tokens`),
+    never a secret.
+
+    >>> launch_command('/w', ['claude', '--resume', 'x'], claude_home=Path('/h/.claude'))[:12]
+    'cd /w && exe'
+    """
+    tokens = cenv.account_env_tokens(Path(claude_home)) + list(argv)
+    return f"cd {shlex.quote(cwd)} && exec " + " ".join(shlex.quote(a) for a in tokens)
+
+
 def prepare_spawn(
     name: str,
     *,
@@ -388,10 +416,7 @@ def prepare_spawn(
         allow_bypass=allow_bypass,
         remote_control=auto_remote_control,
     )
-    argv = cenv.account_env_tokens(Path(claude_home)) + argv
-    shell_cmd = f"cd {shlex.quote(cwd)} && exec " + " ".join(
-        shlex.quote(a) for a in argv
-    )
+    shell_cmd = launch_command(cwd, argv, claude_home=Path(claude_home))
 
     ctx, ctx_pane_log, _sid = _build_archive_ctx(
         archive_store=archive_store, pane_store=pane_store, archive_id=archive_id
