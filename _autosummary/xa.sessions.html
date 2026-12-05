@@ -286,7 +286,7 @@ composes them into a host-agnostic API.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.sessions.kill_session" title="xa.sessions.kill_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_session</span></code></a>(session, *[, hosts])</p></td>
 <td><p>Kill a live <code class="docutils literal notranslate"><span class="pre">Session</span></code>, scoped to what actually belongs to it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.sessions.launch_opts" title="xa.sessions.launch_opts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">launch_opts</span></code></a>(facts, *[, claude_home])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.sessions.launch_opts" title="xa.sessions.launch_opts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">launch_opts</span></code></a>(facts, *[, claude_home, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(resume</span> <span class="pre">kwargs,</span> <span class="pre">warning)</span></code> that bring <code class="docutils literal notranslate"><span class="pre">facts</span></code> back as it was launched.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.sessions.list_sessions" title="xa.sessions.list_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_sessions</span></code></a>(*[, hosts, project, ...])</p></td>
@@ -294,6 +294,9 @@ composes them into a host-agnostic API.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.sessions.resume" title="xa.sessions.resume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume</span></code></a>(session, *[, cwd, name, hosts])</p></td>
 <td><p>Resume a transcript / archived session on its originating host, as it was launched.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.sessions.resume_shell_command" title="xa.sessions.resume_shell_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_shell_command</span></code></a>(facts, *[, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(shell</span> <span class="pre">command,</span> <span class="pre">warning)</span></code> that resumes <code class="docutils literal notranslate"><span class="pre">facts</span></code>' session as it was launched.</p></td>
 </tr>
 </tbody>
 </table>
@@ -366,10 +369,13 @@ killed (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;
 
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.sessions.launch_opts">
-<span class="sig-prename descclassname"><span class="pre">xa.sessions.</span></span><span class="sig-name descname"><span class="pre">launch_opts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">facts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('/home/runner/.claude')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#launch_opts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.sessions.launch_opts" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">xa.sessions.</span></span><span class="sig-name descname"><span class="pre">launch_opts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">facts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('/home/runner/.claude')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">permission_mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">euid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#launch_opts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.sessions.launch_opts" title="Link to this definition">¶</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(resume</span> <span class="pre">kwargs,</span> <span class="pre">warning)</span></code> that bring <code class="docutils literal notranslate"><span class="pre">facts</span></code> back as it was launched.</p>
 <p>Effort is deliberately not restored: the recorded per-turn value can sit
-below the account’s <code class="docutils literal notranslate"><span class="pre">effortLevel</span></code>, and the issue asked for the model.</p>
+below the account’s <code class="docutils literal notranslate"><span class="pre">effortLevel</span></code>, and the issue asked for the model.
+<code class="docutils literal notranslate"><span class="pre">permission_mode</span></code> (<code class="docutils literal notranslate"><span class="pre">''</span></code>: claude’s default) replaces the recorded mode,
+bypass is then not allowed and there is no warning; <code class="docutils literal notranslate"><span class="pre">euid</span></code> stands in for
+the process’s own when deciding whether bypass is refused.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
@@ -414,6 +420,31 @@ its own xa reads its own transcript the same way.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.SpawnResult" title="xa.claude_cli.SpawnResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SpawnResult</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="xa.sessions.resume_shell_command">
+<span class="sig-prename descclassname"><span class="pre">xa.sessions.</span></span><span class="sig-name descname"><span class="pre">resume_shell_command</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">facts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('/home/runner/.claude')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_bin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'claude'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">permission_mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">euid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#resume_shell_command"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.sessions.resume_shell_command" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(shell</span> <span class="pre">command,</span> <span class="pre">warning)</span></code> that resumes <code class="docutils literal notranslate"><span class="pre">facts</span></code>’ session as it was launched.</p>
+<p>The one place that assembles the line: <code class="docutils literal notranslate"><span class="pre">cd</span></code> into the cwd it was started in,
+the account’s environment (<code class="docutils literal notranslate"><span class="pre">claude_home</span></code>), <code class="docutils literal notranslate"><span class="pre">--resume</span> <span class="pre">&lt;id&gt;</span></code>, the permission
+flags and the model (<a class="reference internal" href="#xa.sessions.launch_opts" title="xa.sessions.launch_opts"><code class="xref py py-func docutils literal notranslate"><span class="pre">launch_opts()</span></code></a>), every token shell-quoted. The
+command is for a fresh shell and carries no secret. It never runs <code class="docutils literal notranslate"><span class="pre">claude_bin</span></code>:
+every flag is written, so run it where that claude is new enough
+(<a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.prepare_spawn" title="xa.claude_cli.prepare_spawn"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.claude_cli.prepare_spawn()</span></code></a> is what probes). <code class="docutils literal notranslate"><span class="pre">warning</span></code> is what had to
+be dropped (bypass refused to root), else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xa.claude_fs</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaunchFacts</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">LaunchFacts</span><span class="p">(</span><span class="s1">'s1'</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'/t.jsonl'</span><span class="p">),</span> <span class="s1">'/w x'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cmd</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">resume_shell_command</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s1">'/nonexistent/.claude'</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cmd</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"cd '/w x' &amp;&amp; exec env"</span><span class="p">),</span> <span class="s1">'--resume s1'</span> <span class="ow">in</span> <span class="n">cmd</span><span class="p">,</span> <span class="n">warning</span>
+<span class="go">(True, True, None)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -479,6 +510,7 @@ its own xa reads its own transcript the same way.</p>
 <li><a class="reference internal" href="#xa.sessions.launch_opts"><code class="docutils literal notranslate"><span class="pre">launch_opts()</span></code></a></li>
 <li><a class="reference internal" href="#xa.sessions.list_sessions"><code class="docutils literal notranslate"><span class="pre">list_sessions()</span></code></a></li>
 <li><a class="reference internal" href="#xa.sessions.resume"><code class="docutils literal notranslate"><span class="pre">resume()</span></code></a></li>
+<li><a class="reference internal" href="#xa.sessions.resume_shell_command"><code class="docutils literal notranslate"><span class="pre">resume_shell_command()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -490,7 +522,7 @@ its own xa reads its own transcript the same way.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=7b0e4c1b"></script>
+</div><script src="../_static/documentation_options.js?v=d24e387d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

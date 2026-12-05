@@ -602,23 +602,81 @@
 <div class="viewcode-block" id="launch_opts">
 <a class="viewcode-back" href="../../_autosummary/xa.sessions.html#xa.launch_opts">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">launch_opts</span><span class="p">(</span>
-    <span class="n">facts</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_HOME</span>
+    <span class="n">facts</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_HOME</span><span class="p">,</span>
+    <span class="n">permission_mode</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">euid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""``(resume kwargs, warning)`` that bring ``facts`` back as it was launched.</span>
 
 <span class="sd">    Effort is deliberately not restored: the recorded per-turn value can sit</span>
 <span class="sd">    below the account's ``effortLevel``, and the issue asked for the model.</span>
+<span class="sd">    ``permission_mode`` (``''``: claude's default) replaces the recorded mode,</span>
+<span class="sd">    bypass is then not allowed and there is no warning; ``euid`` stands in for</span>
+<span class="sd">    the process's own when deciding whether bypass is refused.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa.claude_env</span><span class="w"> </span><span class="kn">import</span> <span class="n">resume_permission</span>
 
-    <span class="n">mode</span><span class="p">,</span> <span class="n">allow</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">resume_permission</span><span class="p">(</span>
-        <span class="n">facts</span><span class="o">.</span><span class="n">permission_mode</span><span class="p">,</span> <span class="n">bypass_seen</span><span class="o">=</span><span class="n">facts</span><span class="o">.</span><span class="n">bypass_seen</span>
-    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">permission_mode</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">mode</span><span class="p">,</span> <span class="n">allow</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">resume_permission</span><span class="p">(</span>
+            <span class="n">facts</span><span class="o">.</span><span class="n">permission_mode</span><span class="p">,</span> <span class="n">bypass_seen</span><span class="o">=</span><span class="n">facts</span><span class="o">.</span><span class="n">bypass_seen</span><span class="p">,</span> <span class="n">euid</span><span class="o">=</span><span class="n">euid</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">mode</span><span class="p">,</span> <span class="n">allow</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">permission_mode</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"model"</span><span class="p">:</span> <span class="n">cfs</span><span class="o">.</span><span class="n">resume_model</span><span class="p">(</span><span class="n">facts</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">),</span>
         <span class="s2">"permission_mode"</span><span class="p">:</span> <span class="n">mode</span><span class="p">,</span>
         <span class="s2">"allow_bypass"</span><span class="p">:</span> <span class="n">allow</span><span class="p">,</span>
     <span class="p">},</span> <span class="n">warning</span></div>
+
+
+
+<div class="viewcode-block" id="resume_shell_command">
+<a class="viewcode-back" href="../../_autosummary/xa.sessions.html#xa.resume_shell_command">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resume_shell_command</span><span class="p">(</span>
+    <span class="n">facts</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_HOME</span><span class="p">,</span>
+    <span class="n">claude_bin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">ccli</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_BIN</span><span class="p">,</span>
+    <span class="n">cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">permission_mode</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">euid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(shell command, warning)`` that resumes ``facts``' session as it was launched.</span>
+
+<span class="sd">    The one place that assembles the line: ``cd`` into the cwd it was started in,</span>
+<span class="sd">    the account's environment (``claude_home``), ``--resume &lt;id&gt;``, the permission</span>
+<span class="sd">    flags and the model (:func:`launch_opts`), every token shell-quoted. The</span>
+<span class="sd">    command is for a fresh shell and carries no secret. It never runs ``claude_bin``:</span>
+<span class="sd">    every flag is written, so run it where that claude is new enough</span>
+<span class="sd">    (:func:`xa.claude_cli.prepare_spawn` is what probes). ``warning`` is what had to</span>
+<span class="sd">    be dropped (bypass refused to root), else ``None``.</span>
+
+<span class="sd">    &gt;&gt;&gt; from xa.claude_fs import LaunchFacts</span>
+<span class="sd">    &gt;&gt;&gt; f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)</span>
+<span class="sd">    &gt;&gt;&gt; cmd, warning = resume_shell_command(f, claude_home=Path('/nonexistent/.claude'))</span>
+<span class="sd">    &gt;&gt;&gt; cmd.startswith("cd '/w x' &amp;&amp; exec env"), '--resume s1' in cmd, warning</span>
+<span class="sd">    (True, True, None)</span>
+<span class="sd">    """</span>
+    <span class="n">opts</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">launch_opts</span><span class="p">(</span>
+        <span class="n">facts</span><span class="p">,</span>
+        <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">),</span>
+        <span class="n">permission_mode</span><span class="o">=</span><span class="n">permission_mode</span><span class="p">,</span>
+        <span class="n">euid</span><span class="o">=</span><span class="n">euid</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">cwd</span> <span class="ow">or</span> <span class="n">facts</span><span class="o">.</span><span class="n">cwd</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">target</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cannot infer cwd — pass cwd=..."</span><span class="p">)</span>
+    <span class="n">argv</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">ccli</span><span class="o">.</span><span class="n">_claude_argv</span><span class="p">(</span>
+        <span class="n">claude_bin</span><span class="p">,</span>
+        <span class="n">supported</span><span class="o">=</span><span class="n">ccli</span><span class="o">.</span><span class="n">ALL_FLAGS</span><span class="p">,</span>
+        <span class="n">resume_id</span><span class="o">=</span><span class="n">facts</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+        <span class="n">remote_control</span><span class="o">=</span><span class="n">remote_control</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">opts</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">ccli</span><span class="o">.</span><span class="n">launch_command</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">argv</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">)),</span> <span class="n">warning</span></div>
 
 
 
@@ -662,7 +720,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=7b0e4c1b"></script>
+</div><script src="../../_static/documentation_options.js?v=d24e387d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

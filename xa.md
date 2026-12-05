@@ -1,4 +1,4 @@
-> built 2026-12-05 17:03 UTC from 0c34614 (main) · xa 0.1.16. Details: build_info.json
+> built 2026-12-05 17:05 UTC from ce431c9 (main) · xa 0.1.17. Details: build_info.json
 
 # index.html.md
 
@@ -644,27 +644,37 @@ Bridge URL format: `https://claude.ai/code/<bridgeSessionId>`. The
 `bridgeSessionId` already starts with `session_` — do not prepend
 anything.
 
+### Module Attributes
+
+| [`ALL_FLAGS`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.ALL_FLAGS)   | Every flag `_claude_argv()` can write, for a command composed without probing a binary.   |
+|--------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                           | Blocking half of the spawn: wait for the URL, then report.              |
-|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])      | Why has this session no bridge URL? Returns `(verdict, hint)`.          |
-| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin])     | Return the PID of the claude process living in the tmux session.        |
-| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.    |
-| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.    |
-| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the tmux session and return without waiting for the URL.         |
-| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])       | Return `(url, source)` for a live tmux-hosted claude session.           |
-| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...]) | Launch `claude --resume <id>` in a new detached tmux session.           |
-| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])   | Create a detached tmux session running `claude` in `cwd`.               |
-| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])        | Long-form flags advertised by `<claude_bin> --help`, cached per binary. |
-| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)      | Is killing this whole tmux session equivalent to killing this claude?   |
-| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...]) | Poll the ephemeral session file until a bridge URL appears.             |
+| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                           | Blocking half of the spawn: wait for the URL, then report.                       |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])      | Why has this session no bridge URL? Returns `(verdict, hint)`.                   |
+| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin])     | Return the PID of the claude process living in the tmux session.                 |
+| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home)        | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
+| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.             |
+| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.             |
+| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the tmux session and return without waiting for the URL.                  |
+| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])       | Return `(url, source)` for a live tmux-hosted claude session.                    |
+| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...]) | Launch `claude --resume <id>` in a new detached tmux session.                    |
+| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])   | Create a detached tmux session running `claude` in `cwd`.                        |
+| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])        | Long-form flags advertised by `<claude_bin> --help`, cached per binary.          |
+| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)      | Is killing this whole tmux session equivalent to killing this claude?            |
+| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...]) | Poll the ephemeral session file until a bridge URL appears.                      |
 
 ### Classes
 
 | [`PendingSpawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.PendingSpawn)(name, cwd, claude_home, ...)      | A launched tmux session whose bridge-URL handshake hasn't finished.   |
 |-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)(name, cwd, claude_pid, ...[, ...]) | What `spawn_session` / `resume_session` return to the caller.         |
+
+### xa.claude_cli.ALL_FLAGS *= frozenset({'--allow-dangerously-skip-permissions', '--dangerously-skip-permissions', '--effort', '--model', '--name', '--permission-mode', '--remote-control'})*
+
+Every flag `_claude_argv()` can write, for a command composed without probing a binary.
 
 ### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx)
 
@@ -717,6 +727,22 @@ the native binary (`comm == "claude"`) and npm/bun installs.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### xa.claude_cli.launch_command(cwd, argv, , claude_home)
+
+The shell line that runs `argv` (claude) in `cwd` under `claude_home`’s account.
+
+`cd <cwd> && exec env -u ... K=V ... claude ...`, each token quoted. Only the
+account’s own variables go on the line ([`xa.claude_env.account_env_tokens()`](_autosummary/xa.claude_env.html.md#xa.claude_env.account_env_tokens)),
+never a secret.
+
+```pycon
+>>> launch_command('/w', ['claude', '--resume', 'x'], claude_home=Path('/h/.claude'))[:12]
+'cd /w && exe'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### xa.claude_cli.new_archive_id()
 
@@ -3606,9 +3632,10 @@ composes them into a host-agnostic API.
 |------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | [`iter_local_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                         |
 | [`kill_session`](_autosummary/xa.sessions.html.md#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                       |
-| [`launch_opts`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)(facts, \*[, claude_home])               | `(resume kwargs, warning)` that bring `facts` back as it was launched.              |
+| [`launch_opts`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.              |
 | [`list_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).               |
 | [`resume`](_autosummary/xa.sessions.html.md#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched. |
+| [`resume_shell_command`](_autosummary/xa.sessions.html.md#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.        |
 
 ### Classes
 
@@ -3660,12 +3687,15 @@ killed (e.g. `"tmux:mysess"` / `"pid:1234"`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.sessions.launch_opts(facts, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.sessions.launch_opts(facts, , claude_home=PosixPath('/home/runner/.claude'), permission_mode=None, euid=None)
 
 `(resume kwargs, warning)` that bring `facts` back as it was launched.
 
 Effort is deliberately not restored: the recorded per-turn value can sit
 below the account’s `effortLevel`, and the issue asked for the model.
+`permission_mode` (`''`: claude’s default) replaces the recorded mode,
+bypass is then not allowed and there is no warning; `euid` stands in for
+the process’s own when deciding whether bypass is refused.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -3705,6 +3735,29 @@ its own xa reads its own transcript the same way.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
+
+### xa.sessions.resume_shell_command(facts, , claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', cwd=None, remote_control=False, permission_mode=None, euid=None)
+
+`(shell command, warning)` that resumes `facts`’ session as it was launched.
+
+The one place that assembles the line: `cd` into the cwd it was started in,
+the account’s environment (`claude_home`), `--resume <id>`, the permission
+flags and the model ([`launch_opts()`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)), every token shell-quoted. The
+command is for a fresh shell and carries no secret. It never runs `claude_bin`:
+every flag is written, so run it where that claude is new enough
+([`xa.claude_cli.prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn) is what probes). `warning` is what had to
+be dropped (bypass refused to root), else `None`.
+
+```pycon
+>>> from xa.claude_fs import LaunchFacts
+>>> f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)
+>>> cmd, warning = resume_shell_command(f, claude_home=Path('/nonexistent/.claude'))
+>>> cmd.startswith("cd '/w x' && exec env"), '--resume s1' in cmd, warning
+(True, True, None)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
 # _autosummary/xa.store.html.md
@@ -4030,18 +4083,16 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-12-05 17:03 UTC** from commit <a href="https://github.com/addaix/xa/commit/0c346143159884c646c13e2cd20624b54c8509bb"><code>0c34614</code></a> on branch <code>main</code>, for **xa 0.1.16** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 17:05 UTC** from commit <a href="https://github.com/addaix/xa/commit/ce431c91d55b239f84a3d77028b5e810482cf78f"><code>ce431c9</code></a> on branch <code>main</code>, for **xa 0.1.17** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.16) is behind the latest release on PyPI (0.1.17): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/0c346143159884c646c13e2cd20624b54c8509bb"><code>0c346143159884c646c13e2cd20624b54c8509bb</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/ce431c91d55b239f84a3d77028b5e810482cf78f"><code>ce431c91d55b239f84a3d77028b5e810482cf78f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4052,9 +4103,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47545431430">47545431430</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47545648049">47545648049</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0c346143159884c646c13e2cd20624b54c8509bb</code> (in the history of the built commit) |
+| Event commit | <code>ce431c91d55b239f84a3d77028b5e810482cf78f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4079,13 +4130,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.17/">0.1.17</a>, newer than the documented version (0.1.16).
+Latest release: <a href="https://pypi.org/project/xa/0.1.17/">0.1.17</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 0c346143159884c646c13e2cd20624b54c8509bb
+git checkout ce431c91d55b239f84a3d77028b5e810482cf78f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

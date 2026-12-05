@@ -14,6 +14,7 @@ xa.sessions
       launch_opts
       list_sessions
       resume
+      resume_shell_command
    
    .. rubric:: Classes
 

@@ -4,6 +4,12 @@ xa.claude\_cli
 .. automodule:: xa.claude_cli
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ALL_FLAGS
+   
    .. rubric:: Functions
 
    .. autosummary::
@@ -11,6 +17,7 @@ xa.claude\_cli
       complete_spawn
       diagnose_bridgeless
       find_claude_pid
+      launch_command
       new_archive_id
       pid_is_claude
       prepare_spawn

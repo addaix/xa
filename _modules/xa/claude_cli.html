@@ -330,6 +330,20 @@
 <span class="n">_flags_cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
 
 
+<span class="c1">#: Every flag :func:`_claude_argv` can write, for a command composed without probing a binary.</span>
+<span class="n">ALL_FLAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_FLAG</span><span class="p">,</span>
+        <span class="n">cenv</span><span class="o">.</span><span class="n">ALLOW_BYPASS_FLAG</span><span class="p">,</span>
+        <span class="n">cenv</span><span class="o">.</span><span class="n">MODE_FLAG</span><span class="p">,</span>
+        <span class="s2">"--name"</span><span class="p">,</span>
+        <span class="s2">"--model"</span><span class="p">,</span>
+        <span class="s2">"--effort"</span><span class="p">,</span>
+        <span class="s2">"--remote-control"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+
 <div class="viewcode-block" id="supported_cli_flags">
 <a class="viewcode-back" href="../../_autosummary/xa.claude_cli.html#xa.supported_cli_flags">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">supported_cli_flags</span><span class="p">(</span>
@@ -624,6 +638,23 @@
 
 
 
+<div class="viewcode-block" id="launch_command">
+<a class="viewcode-back" href="../../_autosummary/xa.claude_cli.html#xa.launch_command">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">launch_command</span><span class="p">(</span><span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The shell line that runs ``argv`` (claude) in ``cwd`` under ``claude_home``'s account.</span>
+
+<span class="sd">    ``cd &lt;cwd&gt; &amp;&amp; exec env -u ... K=V ... claude ...``, each token quoted. Only the</span>
+<span class="sd">    account's own variables go on the line (:func:`xa.claude_env.account_env_tokens`),</span>
+<span class="sd">    never a secret.</span>
+
+<span class="sd">    &gt;&gt;&gt; launch_command('/w', ['claude', '--resume', 'x'], claude_home=Path('/h/.claude'))[:12]</span>
+<span class="sd">    'cd /w &amp;&amp; exe'</span>
+<span class="sd">    """</span>
+    <span class="n">tokens</span> <span class="o">=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">account_env_tokens</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">))</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s2"> &amp;&amp; exec "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">tokens</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="prepare_spawn">
 <a class="viewcode-back" href="../../_autosummary/xa.claude_cli.html#xa.prepare_spawn">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">prepare_spawn</span><span class="p">(</span>
@@ -678,10 +709,7 @@
         <span class="n">allow_bypass</span><span class="o">=</span><span class="n">allow_bypass</span><span class="p">,</span>
         <span class="n">remote_control</span><span class="o">=</span><span class="n">auto_remote_control</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="n">argv</span> <span class="o">=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">account_env_tokens</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">))</span> <span class="o">+</span> <span class="n">argv</span>
-    <span class="n">shell_cmd</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s2"> &amp;&amp; exec "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-        <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span>
-    <span class="p">)</span>
+    <span class="n">shell_cmd</span> <span class="o">=</span> <span class="n">launch_command</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">argv</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">))</span>
 
     <span class="n">ctx</span><span class="p">,</span> <span class="n">ctx_pane_log</span><span class="p">,</span> <span class="n">_sid</span> <span class="o">=</span> <span class="n">_build_archive_ctx</span><span class="p">(</span>
         <span class="n">archive_store</span><span class="o">=</span><span class="n">archive_store</span><span class="p">,</span> <span class="n">pane_store</span><span class="o">=</span><span class="n">pane_store</span><span class="p">,</span> <span class="n">archive_id</span><span class="o">=</span><span class="n">archive_id</span>
@@ -1004,7 +1032,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=7b0e4c1b"></script>
+</div><script src="../../_static/documentation_options.js?v=d24e387d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

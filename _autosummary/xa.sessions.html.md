@@ -12,9 +12,10 @@ composes them into a host-agnostic API.
 |------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | [`iter_local_sessions`](#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                         |
 | [`kill_session`](#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                       |
-| [`launch_opts`](#xa.sessions.launch_opts)(facts, \*[, claude_home])               | `(resume kwargs, warning)` that bring `facts` back as it was launched.              |
+| [`launch_opts`](#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.              |
 | [`list_sessions`](#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).               |
 | [`resume`](#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched. |
+| [`resume_shell_command`](#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.        |
 
 ### Classes
 
@@ -66,12 +67,15 @@ killed (e.g. `"tmux:mysess"` / `"pid:1234"`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.sessions.launch_opts(facts, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.sessions.launch_opts(facts, , claude_home=PosixPath('/home/runner/.claude'), permission_mode=None, euid=None)
 
 `(resume kwargs, warning)` that bring `facts` back as it was launched.
 
 Effort is deliberately not restored: the recorded per-turn value can sit
 below the account’s `effortLevel`, and the issue asked for the model.
+`permission_mode` (`''`: claude’s default) replaces the recorded mode,
+bypass is then not allowed and there is no warning; `euid` stands in for
+the process’s own when deciding whether bypass is refused.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -111,3 +115,26 @@ its own xa reads its own transcript the same way.
 
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
+
+### xa.sessions.resume_shell_command(facts, , claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', cwd=None, remote_control=False, permission_mode=None, euid=None)
+
+`(shell command, warning)` that resumes `facts`’ session as it was launched.
+
+The one place that assembles the line: `cd` into the cwd it was started in,
+the account’s environment (`claude_home`), `--resume <id>`, the permission
+flags and the model ([`launch_opts()`](#xa.sessions.launch_opts)), every token shell-quoted. The
+command is for a fresh shell and carries no secret. It never runs `claude_bin`:
+every flag is written, so run it where that claude is new enough
+([`xa.claude_cli.prepare_spawn()`](xa.claude_cli.html.md#xa.claude_cli.prepare_spawn) is what probes). `warning` is what had to
+be dropped (bypass refused to root), else `None`.
+
+```pycon
+>>> from xa.claude_fs import LaunchFacts
+>>> f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)
+>>> cmd, warning = resume_shell_command(f, claude_home=Path('/nonexistent/.claude'))
+>>> cmd.startswith("cd '/w x' && exec env"), '--resume s1' in cmd, warning
+(True, True, None)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
