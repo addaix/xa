@@ -317,7 +317,7 @@ guide you through the rest with zero docs-reading.</p>
 <blockquote>
 <div><p><em>“Set up xa on this server so I can manage Claude Code sessions from my phone.”</em></p>
 </div></blockquote>
-<p>The <a class="reference internal" href="#xa/data/skills/xa-install/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-install</span></code></span></a> skill will:</p>
+<p>The <a class="reference external" href="https://github.com/addaix/xa/blob/HEAD/xa/data/skills/xa-install/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-install</span></code></span></a> skill will:</p>
 <ul class="simple">
 <li><p>verify system prerequisites (<code class="docutils literal notranslate"><span class="pre">tmux</span></code>, <code class="docutils literal notranslate"><span class="pre">claude</span></code>, <code class="docutils literal notranslate"><span class="pre">rsync</span></code>/<code class="docutils literal notranslate"><span class="pre">ssh</span></code> if needed);</p></li>
 <li><p>generate a strong password + captcha key (via <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">gen-secret</span></code>);</p></li>
@@ -327,9 +327,9 @@ guide you through the rest with zero docs-reading.</p>
 </ul>
 <p>Two companion skills live in the repo:</p>
 <ul class="simple">
-<li><p><a class="reference internal" href="#xa/data/skills/xa-install/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-install</span></code></span></a> — the consumer-facing
+<li><p><a class="reference external" href="https://github.com/addaix/xa/blob/HEAD/xa/data/skills/xa-install/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-install</span></code></span></a> — the consumer-facing
 setup skill, shipped inside the wheel so every <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">xa</span></code> gets it.</p></li>
-<li><p><a class="reference internal" href="#.claude/skills/xa-dev/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-dev</span></code></span></a> — for collaborators hacking on
+<li><p><a class="reference external" href="https://github.com/addaix/xa/blob/HEAD/.claude/skills/xa-dev/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-dev</span></code></span></a> — for collaborators hacking on
 the codebase (architecture, test conventions, known pitfalls).</p></li>
 </ul>
 </section>
@@ -846,17 +846,17 @@ both a CLI and a Python library you can embed.</p>
 </section>
 <section id="development">
 <h2>Development<a class="headerlink" href="#development" title="Link to this heading">¶</a></h2>
-<p>Layered architecture in <a class="reference internal" href="#misc/docs/design.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">misc/docs/design.md</span></code></span></a>;
-phased plan in <a class="reference internal" href="#misc/docs/roadmap.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">misc/docs/roadmap.md</span></code></span></a>; research
-on Claude Code internals in <a class="reference internal" href="#misc/docs/research.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">misc/docs/research.md</span></code></span></a>.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/thorwhalen/xa.git
+<p>Layered architecture in <a class="reference external" href="https://github.com/addaix/xa/blob/HEAD/misc/docs/design.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">misc/docs/design.md</span></code></span></a>;
+phased plan in <a class="reference external" href="https://github.com/addaix/xa/blob/HEAD/misc/docs/roadmap.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">misc/docs/roadmap.md</span></code></span></a>; research
+on Claude Code internals in <a class="reference external" href="https://github.com/addaix/xa/blob/HEAD/misc/docs/research.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">misc/docs/research.md</span></code></span></a>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/addaix/xa.git
 <span class="nb">cd</span><span class="w"> </span>xa
 pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s1">'.[dev,service]'</span>
 pytest<span class="w"> </span>-q<span class="w">                              </span><span class="c1"># ~100 tests, ~8 seconds</span>
 <span class="nv">XA_RUN_INTEGRATION</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>pytest<span class="w"> </span>-q<span class="w">         </span><span class="c1"># also runs the real-claude spawn test</span>
 </pre></div>
 </div>
-<p>The <a class="reference internal" href="#.claude/skills/xa-dev/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-dev</span></code></span></a> skill is picked up
+<p>The <a class="reference external" href="https://github.com/addaix/xa/blob/HEAD/.claude/skills/xa-dev/SKILL.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">xa-dev</span></code></span></a> skill is picked up
 automatically when you’re working on this repo (architecture overview,
 testing conventions, known pitfalls).</p>
 </section>
@@ -869,7 +869,7 @@ testing conventions, known pitfalls).</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-12 12:41 UTC from <a href="https://github.com/thorwhalen/xa/commit/94cb86f4697b8cc70a63ed52161158438b779df3">94cb86f</a> (main) · xa 0.1.15 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 17:00 UTC from <a href="https://github.com/addaix/xa/commit/9f060c64db255a1af60f9bab9daea70ea2ea8c31">9f060c6</a> (main) · xa 0.1.15 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>

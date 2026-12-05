@@ -1,4 +1,4 @@
-> built 2026-11-12 12:41 UTC from 94cb86f (main) · xa 0.1.15. Details: build_info.json
+> built 2026-12-05 17:00 UTC from 9f060c6 (main) · xa 0.1.15. Details: build_info.json
 
 # index.html.md
 
@@ -474,7 +474,7 @@ phased plan in [`misc/docs/roadmap.md`](); research
 on Claude Code internals in [`misc/docs/research.md`]().
 
 ```bash
-git clone https://github.com/thorwhalen/xa.git
+git clone https://github.com/addaix/xa.git
 cd xa
 pip install -e '.[dev,service]'
 pytest -q                              # ~100 tests, ~8 seconds
@@ -4021,35 +4021,37 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-11-12 12:41 UTC** from commit <a href="https://github.com/thorwhalen/xa/commit/94cb86f4697b8cc70a63ed52161158438b779df3"><code>94cb86f</code></a> on branch <code>main</code>, for **xa 0.1.15** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 17:00 UTC** from commit <a href="https://github.com/addaix/xa/commit/9f060c64db255a1af60f9bab9daea70ea2ea8c31"><code>9f060c6</code></a> on branch <code>main</code>, for **xa 0.1.15** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.15) is behind the latest release on PyPI (0.1.16): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
-|                     |                                                                                                                                                      |
-|---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/xa/commit/94cb86f4697b8cc70a63ed52161158438b779df3"><code>94cb86f4697b8cc70a63ed52161158438b779df3</code></a> |
-| Branch              | <code>main</code>                                                                                                                                    |
-| Tags at this commit | <code>0.1.15</code>                                                                                                                                  |
-| Working tree        | clean                                                                                                                                                |
-| Remote              | <code>https://github.com/thorwhalen/xa</code>                                                                                                        |
+|                     |                                                                                                                                                  |
+|---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| Commit              | <a href="https://github.com/addaix/xa/commit/9f060c64db255a1af60f9bab9daea70ea2ea8c31"><code>9f060c64db255a1af60f9bab9daea70ea2ea8c31</code></a> |
+| Branch              | <code>main</code>                                                                                                                                |
+| Tags at this commit | none                                                                                                                                             |
+| Working tree        | clean                                                                                                                                            |
+| Remote              | <code>https://github.com/addaix/xa</code>                                                                                                        |
 
 ## Continuous integration
 
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
-| Repository   | <code>thorwhalen/xa</code>                                                                 |
-| Run          | <a href="https://github.com/thorwhalen/xa/actions/runs/43219958277">43219958277</a>        |
+| Repository   | <code>addaix/xa</code>                                                                     |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47545127213">47545127213</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>9c49c2e4e6c0a8b5ab59e46a582c4e3e5972cc6c</code> (in the history of the built commit) |
+| Event commit | <code>9f060c64db255a1af60f9bab9daea70ea2ea8c31</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.22  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -4068,14 +4070,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.15/">0.1.15</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.16/">0.1.16</a>, newer than the documented version (0.1.15).
 
 ## Reproduce
 
 ```bash
-git clone https://github.com/thorwhalen/xa && cd xa
-git checkout 94cb86f4697b8cc70a63ed52161158438b779df3
-pip install "epythet==0.2.22"
+git clone https://github.com/addaix/xa && cd xa
+git checkout 9f060c64db255a1af60f9bab9daea70ea2ea8c31
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
@@ -4101,16 +4103,16 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 Use when the user wants to install, configure, provision, secure, or troubleshoot `xa` — the cross-machine Claude Code session manager. Triggers on “install xa”, “set up xa on this server”, “configure xa hosts”, “start xa serve”, “xa from my phone”, “make xa accessible from my phone”, “secure xa”, “xa config”, or any request to use xa for the first time. Also use if the user asks why `xa list` is empty, why a remote host isn’t showing, why they can’t resume a session, or whether their xa deployment is safe.
 
 ```bash
-gh skill install thorwhalen/xa xa-install --agent claude-code
+gh skill install addaix/xa xa-install --agent claude-code
 ```
 
-Source: [`xa/data/skills/xa-install`](https://github.com/thorwhalen/xa/tree/HEAD/xa/data/skills/xa-install) (bundled with the pip package).
+Source: [`xa/data/skills/xa-install`](https://github.com/addaix/xa/tree/HEAD/xa/data/skills/xa-install) (bundled with the pip package).
 
 ### `xa-dev`
 
 Use when developing on or diagnosing the `xa` package (Claude Code session manager). Triggers on work under /root/py/proj/t/xa, edits to xa/xa/\*.py, failing tests, or questions about xa’s architecture, layering, or extension points. Not for using xa as an end user — that’s the shipped xa-install skill.
 
-Source: [`.claude/skills/xa-dev`](https://github.com/thorwhalen/xa/tree/HEAD/.claude/skills/xa-dev).
+Source: [`.claude/skills/xa-dev`](https://github.com/addaix/xa/tree/HEAD/.claude/skills/xa-dev).
 
 The bundled skills are also on disk after `pip install xa`, under the package’s `data/skills/` directory; link them into an agent without network access with `skill link-skills <that directory>`.
 
@@ -4118,10 +4120,10 @@ The bundled skills are also on disk after `pip install xa`, under the package’
 
 This site publishes the same documentation in forms that fit an agent’s context window:
 
-- [`llms.txt`](https://thorwhalen.github.io/xa/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
-- [`xa.md`](https://thorwhalen.github.io/xa/xa.md): the whole documentation as one Markdown file
+- [`llms.txt`](https://addaix.github.io/xa/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
+- [`xa.md`](https://addaix.github.io/xa/xa.md): the whole documentation as one Markdown file
 - `<page>.html.md`: a rendered Markdown twin of every page, advertised from each page’s `<head>` with `<link rel="alternate" type="text/markdown">`
-- [`objects.inv`](https://thorwhalen.github.io/xa/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
+- [`objects.inv`](https://addaix.github.io/xa/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
 
 
 # api.html.md

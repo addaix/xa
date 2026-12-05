@@ -470,7 +470,7 @@ phased plan in [`misc/docs/roadmap.md`](); research
 on Claude Code internals in [`misc/docs/research.md`]().
 
 ```bash
-git clone https://github.com/thorwhalen/xa.git
+git clone https://github.com/addaix/xa.git
 cd xa
 pip install -e '.[dev,service]'
 pytest -q                              # ~100 tests, ~8 seconds

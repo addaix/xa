@@ -279,15 +279,15 @@ machine-readable copies of this documentation.</p>
 <section id="xa-install">
 <h3><code class="docutils literal notranslate"><span class="pre">xa-install</span></code><a class="headerlink" href="#xa-install" title="Link to this heading">¶</a></h3>
 <p>Use when the user wants to install, configure, provision, secure, or troubleshoot <code class="docutils literal notranslate"><span class="pre">xa</span></code> — the cross-machine Claude Code session manager. Triggers on “install xa”, “set up xa on this server”, “configure xa hosts”, “start xa serve”, “xa from my phone”, “make xa accessible from my phone”, “secure xa”, “xa config”, or any request to use xa for the first time. Also use if the user asks why <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">list</span></code> is empty, why a remote host isn’t showing, why they can’t resume a session, or whether their xa deployment is safe.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/xa<span class="w"> </span>xa-install<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/xa<span class="w"> </span>xa-install<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/xa/tree/HEAD/xa/data/skills/xa-install"><code class="docutils literal notranslate"><span class="pre">xa/data/skills/xa-install</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/xa/tree/HEAD/xa/data/skills/xa-install"><code class="docutils literal notranslate"><span class="pre">xa/data/skills/xa-install</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="xa-dev">
 <h3><code class="docutils literal notranslate"><span class="pre">xa-dev</span></code><a class="headerlink" href="#xa-dev" title="Link to this heading">¶</a></h3>
 <p>Use when developing on or diagnosing the <code class="docutils literal notranslate"><span class="pre">xa</span></code> package (Claude Code session manager). Triggers on work under /root/py/proj/t/xa, edits to xa/xa/*.py, failing tests, or questions about xa’s architecture, layering, or extension points. Not for using xa as an end user — that’s the shipped xa-install skill.</p>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/xa/tree/HEAD/.claude/skills/xa-dev"><code class="docutils literal notranslate"><span class="pre">.claude/skills/xa-dev</span></code></a>.</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/xa/tree/HEAD/.claude/skills/xa-dev"><code class="docutils literal notranslate"><span class="pre">.claude/skills/xa-dev</span></code></a>.</p>
 <p>The bundled skills are also on disk after <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">xa</span></code>, under the package’s <code class="docutils literal notranslate"><span class="pre">data/skills/</span></code> directory; link them into an agent without network access with <code class="docutils literal notranslate"><span class="pre">skill</span> <span class="pre">link-skills</span> <span class="pre">&lt;that</span> <span class="pre">directory&gt;</span></code>.</p>
 </section>
 </section>
@@ -295,10 +295,10 @@ machine-readable copies of this documentation.</p>
 <h2>Machine-readable documentation<a class="headerlink" href="#machine-readable-documentation" title="Link to this heading">¶</a></h2>
 <p>This site publishes the same documentation in forms that fit an agent’s context window:</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://thorwhalen.github.io/xa/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/xa/xa.md"><code class="docutils literal notranslate"><span class="pre">xa.md</span></code></a>: the whole documentation as one Markdown file</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/xa/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/xa/xa.md"><code class="docutils literal notranslate"><span class="pre">xa.md</span></code></a>: the whole documentation as one Markdown file</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&lt;page&gt;.html.md</span></code>: a rendered Markdown twin of every page, advertised from each page’s <code class="docutils literal notranslate"><span class="pre">&lt;head&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;alternate&quot;</span> <span class="pre">type=&quot;text/markdown&quot;&gt;</span></code></p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/xa/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/xa/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
 </ul>
 </section>
 </section>

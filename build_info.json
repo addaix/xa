@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-12T12:41:47Z",
+  "built_at": "2026-12-05T17:00:43Z",
   "package": {
     "name": "xa",
     "version": "0.1.15",
@@ -9,30 +9,28 @@
   },
   "git": {
     "available": true,
-    "commit": "94cb86f4697b8cc70a63ed52161158438b779df3",
-    "short_commit": "94cb86f",
+    "commit": "9f060c64db255a1af60f9bab9daea70ea2ea8c31",
+    "short_commit": "9f060c6",
     "branch": "main",
-    "tags": [
-      "0.1.15"
-    ],
+    "tags": [],
     "dirty": false,
-    "remote_url": "https://github.com/thorwhalen/xa",
-    "commit_url": "https://github.com/thorwhalen/xa/commit/94cb86f4697b8cc70a63ed52161158438b779df3",
+    "remote_url": "https://github.com/addaix/xa",
+    "commit_url": "https://github.com/addaix/xa/commit/9f060c64db255a1af60f9bab9daea70ea2ea8c31",
     "error": null
   },
   "ci": {
     "provider": "github",
-    "repository": "thorwhalen/xa",
-    "sha": "9c49c2e4e6c0a8b5ab59e46a582c4e3e5972cc6c",
+    "repository": "addaix/xa",
+    "sha": "9f060c64db255a1af60f9bab9daea70ea2ea8c31",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "43219958277",
-    "run_url": "https://github.com/thorwhalen/xa/actions/runs/43219958277",
+    "run_id": "47545127213",
+    "run_url": "https://github.com/addaix/xa/actions/runs/47545127213",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.22",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -62,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.15",
-    "relation": "same",
+    "latest": "0.1.16",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/xa && cd xa\ngit checkout 94cb86f4697b8cc70a63ed52161158438b779df3\npip install \"epythet==0.2.22\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 9f060c64db255a1af60f9bab9daea70ea2ea8c31\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.15) is behind the latest release on PyPI (0.1.16): `pip install xa` gives newer code than these docs describe."
+    ]
   }
 }

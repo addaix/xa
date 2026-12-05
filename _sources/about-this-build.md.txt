@@ -5,36 +5,38 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-11-12 12:41 UTC** from commit <a href="https://github.com/thorwhalen/xa/commit/94cb86f4697b8cc70a63ed52161158438b779df3"><code>94cb86f</code></a> on branch <code>main</code>, for **xa 0.1.15** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 17:00 UTC** from commit <a href="https://github.com/addaix/xa/commit/9f060c64db255a1af60f9bab9daea70ea2ea8c31"><code>9f060c6</code></a> on branch <code>main</code>, for **xa 0.1.15** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.15) is behind the latest release on PyPI (0.1.16): `pip install xa` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/xa/commit/94cb86f4697b8cc70a63ed52161158438b779df3"><code>94cb86f4697b8cc70a63ed52161158438b779df3</code></a> |
+| Commit | <a href="https://github.com/addaix/xa/commit/9f060c64db255a1af60f9bab9daea70ea2ea8c31"><code>9f060c64db255a1af60f9bab9daea70ea2ea8c31</code></a> |
 | Branch | <code>main</code> |
-| Tags at this commit | <code>0.1.15</code> |
+| Tags at this commit | none |
 | Working tree | clean |
-| Remote | <code>https://github.com/thorwhalen/xa</code> |
+| Remote | <code>https://github.com/addaix/xa</code> |
 
 ## Continuous integration
 
 | | |
 |---|---|
-| Repository | <code>thorwhalen/xa</code> |
-| Run | <a href="https://github.com/thorwhalen/xa/actions/runs/43219958277">43219958277</a> |
+| Repository | <code>addaix/xa</code> |
+| Run | <a href="https://github.com/addaix/xa/actions/runs/47545127213">47545127213</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>9c49c2e4e6c0a8b5ab59e46a582c4e3e5972cc6c</code> (in the history of the built commit) |
+| Event commit | <code>9f060c64db255a1af60f9bab9daea70ea2ea8c31</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.22 |
+| epythet | 0.2.26 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -53,14 +55,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.15/">0.1.15</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.16/">0.1.16</a>, newer than the documented version (0.1.15).
 
 ## Reproduce
 
 ```bash
-git clone https://github.com/thorwhalen/xa && cd xa
-git checkout 94cb86f4697b8cc70a63ed52161158438b779df3
-pip install "epythet==0.2.22"
+git clone https://github.com/addaix/xa && cd xa
+git checkout 9f060c64db255a1af60f9bab9daea70ea2ea8c31
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
