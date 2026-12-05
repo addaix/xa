@@ -10,16 +10,24 @@ version = "0.1.15"
 description = "Tools for managing remote Claude Code sessions across projects and machines"
 readme = "README.md"
 requires-python = ">=3.10"
-keywords = []
+license = "MIT"
+keywords = ["claude-code", "sessions", "remote-control", "agents", "sync", "cli"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 authors = [
     { name = "Thor Whalen" },
 ]
 dependencies = [
     "cw>=0.1.1,<0.2",
 ]
-
-[project.license]
-text = "mit"
 
 [project.urls]
 Homepage = "https://github.com/addaix/xa"
