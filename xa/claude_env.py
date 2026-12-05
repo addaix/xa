@@ -407,11 +407,15 @@ def env_prefix(
     return tokens + assignments
 
 
-def account_env_tokens(home, *, environ: Optional[dict] = None) -> list[str]:
+def account_env_tokens(
+    home, *, environ: Optional[dict] = None, telemetry: Optional[OtlpTraces] = None
+) -> list[str]:
     """The ``env`` prefix that runs a command under ``home``'s account, markers stripped.
 
     >>> toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})
     >>> toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])
     ('CLAUDE_CONFIG_DIR=/h/b', True)
     """
-    return env_prefix(child_env(environ, home=home), environ=environ)
+    return env_prefix(
+        child_env(environ, home=home), environ=environ, telemetry=telemetry
+    )

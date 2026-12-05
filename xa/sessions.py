@@ -293,6 +293,10 @@ def resume(
     if not session.claude_session_id:
         raise ValueError("session has no claude_session_id — cannot resume")
     h = _host_for(session, hosts)
+    if opts.get("telemetry") is not None and getattr(h, "kind", None) != "local":
+        raise ValueError(
+            "telemetry applies to local sessions only: a remote host reads its own config"
+        )
     facts = None
     notes: list[str] = []
     if (
