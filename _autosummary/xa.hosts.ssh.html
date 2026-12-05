@@ -278,6 +278,16 @@ dispatch to the remote via <code class="docutils literal notranslate"><span clas
 <p>No Python SSH library is pulled in: we shell out to the system <code class="docutils literal notranslate"><span class="pre">ssh</span></code> /
 <code class="docutils literal notranslate"><span class="pre">rsync</span></code> binaries, which means the user’s <code class="docutils literal notranslate"><span class="pre">~/.ssh/config</span></code>, agent, and
 host keys Just Work. Install overhead: zero.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.hosts.ssh.SYNC_MARKER" title="xa.hosts.ssh.SYNC_MARKER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SYNC_MARKER</span></code></a></p></td>
+<td><p>Written into the cache dir after a successful sync; staleness reads its mtime.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Classes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -334,6 +344,12 @@ hold an SSH connection open for up to 2 minutes).</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="xa.hosts.ssh.SYNC_MARKER">
+<span class="sig-prename descclassname"><span class="pre">xa.hosts.ssh.</span></span><span class="sig-name descname"><span class="pre">SYNC_MARKER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'.xa-synced-at'</span></span><a class="headerlink" href="#xa.hosts.ssh.SYNC_MARKER" title="Link to this definition">¶</a></dt>
+<dd><p>Written into the cache dir after a successful sync; staleness reads its mtime.</p>
 </dd></dl>
 
 </section>
@@ -395,6 +411,7 @@ hold an SSH connection open for up to 2 minutes).</p>
 <li><a class="reference internal" href="#xa.hosts.ssh.SSHHost.sync"><code class="docutils literal notranslate"><span class="pre">SSHHost.sync()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#xa.hosts.ssh.SYNC_MARKER"><code class="docutils literal notranslate"><span class="pre">SYNC_MARKER</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -406,7 +423,7 @@ hold an SSH connection open for up to 2 minutes).</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=5bbfd6f0"></script>
+</div><script src="../_static/documentation_options.js?v=7b0e4c1b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

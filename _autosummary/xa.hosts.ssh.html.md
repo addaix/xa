@@ -12,6 +12,11 @@ No Python SSH library is pulled in: we shell out to the system `ssh` /
 `rsync` binaries, which means the user’s `~/.ssh/config`, agent, and
 host keys Just Work. Install overhead: zero.
 
+### Module Attributes
+
+| [`SYNC_MARKER`](#xa.hosts.ssh.SYNC_MARKER)   | Written into the cache dir after a successful sync; staleness reads its mtime.   |
+|----------------------------------------------------------------|----------------------------------------------------------------------------------|
+
 ### Classes
 
 | [`SSHHost`](#xa.hosts.ssh.SSHHost)(name, \*, host[, user, ...])   | Transcripts via rsync; actions via ssh exec.   |
@@ -53,3 +58,7 @@ Non-existent remote directories are tolerated (rsync returns 23).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### xa.hosts.ssh.SYNC_MARKER *= '.xa-synced-at'*
+
+Written into the cache dir after a successful sync; staleness reads its mtime.

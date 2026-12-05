@@ -4,6 +4,12 @@ xa.hosts.ssh
 .. automodule:: xa.hosts.ssh
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SYNC_MARKER
+   
    .. rubric:: Classes
 
    .. autosummary::
