@@ -647,3 +647,19 @@ def test_enable_remote_control_needs_tmux(app_and_stores, monkeypatch) -> None:
     monkeypatch.setattr(svc.sess, "get_session", lambda i, **kw: s)
     r = client.post(f"/sessions/{s.id}/remote-control")
     assert r.status_code == 409
+
+
+def test_nav_is_empty_by_default_and_lists_the_configured_links(tmp_path: Path) -> None:
+    home = tmp_path / ".claude"
+    (home / "projects").mkdir(parents=True)
+    kw = dict(
+        events_store=st.JsonLinesStore(tmp_path / "e.jsonl"),
+        pane_store=st.FileStore(tmp_path / "p", suffix=".log"),
+        claude_home=home,
+    )
+    assert TestClient(svc.build_api(**kw)).get("/nav").json() == []
+    api = svc.build_api(nav=[("Tasks", "/tasks/"), ("Docs", "https://d.example/")], **kw)
+    assert TestClient(api).get("/nav").json() == [
+        {"label": "Tasks", "href": "/tasks/"},
+        {"label": "Docs", "href": "https://d.example/"},
+    ]

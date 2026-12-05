@@ -923,6 +923,7 @@ def serve_cmd(
         )
         sys.exit(1)
 
+    from xa import config
     from xa import service as svc
 
     # Resolve password: env var > --password.
@@ -1002,6 +1003,7 @@ def serve_cmd(
         captcha=captcha_obj,
         include_webui=webui,
         default_folder=Path(default_folder) if default_folder else None,
+        nav=config.load_nav(),
     )
 
     if mount:

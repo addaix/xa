@@ -11,6 +11,10 @@ Example:
     cache_dir = "~/.cache/xa/remotes"
     stale_threshold_sec = 3600
 
+    [nav]                            # optional links to your other pages: label = address
+    Tasks = "/tasks/"
+    Docs = "https://docs.example.com/"
+
     [hosts.local]
     kind = "local"
 
@@ -182,6 +186,34 @@ def load(path: Optional[Path] = None) -> tuple[Settings, dict]:
         for name, entry in hosts_raw.items():
             hosts[name] = _build_host(name, entry, settings)
     return settings, hosts
+
+
+def nav_entries(raw_nav: Any) -> list[tuple[str, str]]:
+    """``(label, address)`` pairs of a ``[nav]`` table, in file order, unsafe addresses dropped.
+
+    An address is kept only when it is an ``http(s)`` URL or a path on the same host
+    (``/tasks/``, not ``//elsewhere``): a ``javascript:`` or ``data:`` link in a config
+    must not become a link on the page.
+
+    >>> nav_entries({'A': '/a/', 'B': 'https://b.example/', 'C': 'javascript:x', 'D': '//d'})
+    [('A', '/a/'), ('B', 'https://b.example/')]
+    """
+    if not isinstance(raw_nav, dict):
+        return []
+    out = []
+    for label, address in raw_nav.items():
+        if not isinstance(address, str):
+            continue
+        address = address.strip()
+        same_host = address.startswith("/") and not address.startswith("//")
+        if label and (same_host or address.lower().startswith(("http://", "https://"))):
+            out.append((str(label), address))
+    return out
+
+
+def load_nav(path: Optional[Path] = None) -> list[tuple[str, str]]:
+    """The ``[nav]`` links of the config file; empty when there is no file or no table."""
+    return nav_entries(_read_toml(path or default_config_path()).get("nav"))
 
 
 def load_hosts(path: Optional[Path] = None) -> dict:

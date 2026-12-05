@@ -38,6 +38,28 @@
     button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
     button.danger:hover { background: var(--danger); color: #1a0708; }
     button.small { padding: 4px 8px; font-size: 13px; }
+    /* Links to the owner's other pages ([nav] in the config): a row on a wide
+       screen, one menu button on a phone. Hidden while empty. */
+    #site-nav { display: flex; align-items: center; gap: 4px; flex: 1 1 auto;
+      margin: 0 8px; position: relative; }
+    #site-nav[hidden] { display: none; }
+    #site-nav-btn { display: none; min-height: 44px; min-width: 44px; }
+    #site-nav-links { display: flex; gap: 4px; flex-wrap: wrap; }
+    #site-nav-links a { display: inline-flex; align-items: center; min-height: 44px;
+      padding: 0 12px; border-radius: 8px; color: var(--text); text-decoration: none;
+      border: 1px solid transparent; }
+    #site-nav-links a:hover { border-color: var(--accent); }
+    #site-nav-links a[aria-current="page"] { color: var(--accent); border-color: var(--border);
+      background: var(--panel-2); font-weight: 600; }
+    @media (max-width: 640px) {
+      #site-nav { flex: 0 0 auto; margin: 0; }
+      #site-nav-btn { display: inline-block; }
+      #site-nav-links { display: none; position: absolute; top: 100%; left: 0; z-index: 10;
+        flex-direction: column; min-width: 200px; padding: 6px; background: var(--panel);
+        border: 1px solid var(--border); border-radius: 10px;
+        box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+      #site-nav.open #site-nav-links { display: flex; }
+    }
     .section { margin-top: 18px; }
     .section-header { display: flex; gap: 8px; align-items: center; margin-bottom: 8px;
       color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase;
@@ -130,6 +152,11 @@
 <body>
   <header>
     <h1>xa <small>Claude Code sessions</small></h1>
+    <nav id="site-nav" aria-label="Other pages" hidden>
+      <button id="site-nav-btn" aria-expanded="false" aria-controls="site-nav-links"
+        title="Other pages">☰</button>
+      <div id="site-nav-links"></div>
+    </nav>
     <div class="row">
       <button id="settings" title="Settings">⚙</button>
       <button id="refresh">↻</button>
@@ -304,6 +331,36 @@ function _resolveApiBase() {
 const API = _resolveApiBase();
 
 function rel(p) { return API + p; }
+
+// ---- nav row ([nav] in the config): links to the owner's other pages ----- //
+// Hidden when the server lists none, so a default install looks as before.
+async function loadNav() {
+  const box = document.getElementById("site-nav");
+  try {
+    const res = await fetch(rel("/nav"), { credentials: "include" });
+    if (!res.ok) return;
+    const links = await res.json();
+    if (!Array.isArray(links) || !links.length) return;
+    const holder = document.getElementById("site-nav-links");
+    for (const { label, href } of links) {
+      const a = document.createElement("a");
+      a.textContent = label;
+      a.href = href;
+      a.target = "_top";
+      if (new URL(a.href, location.href).pathname === location.pathname) {
+        a.setAttribute("aria-current", "page");
+      }
+      holder.appendChild(a);
+    }
+    const btn = document.getElementById("site-nav-btn");
+    btn.addEventListener("click", () => {
+      const open = box.classList.toggle("open");
+      btn.setAttribute("aria-expanded", String(open));
+    });
+    box.hidden = false;
+  } catch (e) { /* the nav is optional: never break the page for it */ }
+}
+loadNav();
 
 // ---- preferences (localStorage) ----------------------------------------- //
 // The only client-side setting so far is `defaultFolder` — the working
