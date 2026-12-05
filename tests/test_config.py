@@ -105,3 +105,15 @@ def test_xa_config_env_var_override(tmp_path: Path, monkeypatch) -> None:
     _write_config(path, '[hosts.local]\nkind = "local"\n')
     monkeypatch.setenv("XA_CONFIG", str(path))
     assert cfg.default_config_path() == path
+
+
+def test_nav_table_keeps_order_and_drops_unsafe_addresses(tmp_path: Path) -> None:
+    from xa import config
+
+    path = tmp_path / "config.toml"
+    path.write_text(
+        '[nav]\nTasks = "/tasks/"\nBad = "javascript:alert(1)"\nProto = "//evil.example"\n'
+        'Docs = "https://d.example/"\nNum = 3\n'
+    )
+    assert config.load_nav(path) == [("Tasks", "/tasks/"), ("Docs", "https://d.example/")]
+    assert config.load_nav(tmp_path / "missing.toml") == []

@@ -24,7 +24,7 @@ import string
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from xa import archive as arch
 from xa import claude_cli as ccli
@@ -190,11 +190,16 @@ def build_api(
     version: str = "0.1",
     include_webui: bool = False,
     default_folder: Optional[Path] = None,
+    nav: Optional[Iterable[tuple[str, str]]] = None,
 ):
     """Return a ``FastAPI`` app exposing ``xa``'s session + archive surface.
 
     The caller composes this app into whatever process they have: mount
     under ``/api/xa/`` inside enlace, or run standalone via ``uvicorn``.
+
+    ``nav`` is a list of ``(label, address)`` links to the owner's other pages
+    (``xa.config.load_nav``), shown as a row on the web UI; empty or ``None``
+    shows nothing.
     """
     from dataclasses import asdict
     from fastapi import Body, Depends, FastAPI, HTTPException
@@ -808,6 +813,12 @@ def build_api(
         entries.sort(key=lambda e: (not e["is_dir"], e["name"].lower()))
         parent = str(target.parent) if target.parent != target else None
         return {"path": str(target), "parent": parent, "entries": entries}
+
+    nav_links = [{"label": label, "href": href} for label, href in (nav or [])]
+
+    @app.get("/nav")
+    def nav_row(_: str = Depends(auth)) -> list[dict]:
+        return nav_links
 
     @app.get("/health")
     def health() -> dict:
