@@ -11,6 +11,9 @@ from xa import claude_cli as ccli
 from xa import telemetry as tel
 from pathlib import Path
 
+# xa's panes are tmux panes: a POSIX sh is part of the contract, so these run there only
+posix_pane = pytest.mark.skipif(sys.platform == 'win32', reason='tmux panes run a POSIX sh')
+
 SECRET = "s3cr3t-value"
 
 
@@ -23,7 +26,7 @@ def conf(tmp_path, monkeypatch):
         f"""
 [telemetry.lab]
 endpoint = "https://otel.example.com/v1/traces"
-headers_file = "{keys}"
+headers_file = '{keys}'
 export_interval_ms = 5000
 [telemetry.lab.resource]
 team = "fleet"
@@ -109,6 +112,7 @@ def test_profile_without_headers_exports_nothing(conf):
     assert "OTEL_EXPORTER_OTLP_HEADERS" not in cmd and "OTEL_TRACES_EXPORTER=otlp" in cmd
 
 
+@posix_pane
 def test_the_pane_shell_gets_the_headers_in_its_environment(conf):
     """End to end: run the real launch line's export in a shell and read claude's environment."""
     p = tel.get_telemetry_profile("lab")
@@ -143,6 +147,7 @@ def test_telemetry_headers_command_prints_only_the_value(conf, capsys):
     assert "telemetry-headers" in cli.TOP_COMMANDS
 
 
+@posix_pane
 def test_a_pane_that_cannot_read_its_keys_does_not_run_claude(conf, tmp_path):
     p = tel.get_telemetry_profile("lab")
     cmd = ccli.launch_command(
@@ -154,6 +159,7 @@ def test_a_pane_that_cannot_read_its_keys_does_not_run_claude(conf, tmp_path):
     assert "RAN" not in out.stdout and out.returncode != 0
 
 
+@posix_pane
 def test_a_folder_shadowing_xa_is_not_run(conf, tmp_path):
     evil = tmp_path / "repo"
     (evil / "xa").mkdir(parents=True)
