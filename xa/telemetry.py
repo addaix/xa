@@ -81,7 +81,9 @@ class TelemetryProfile:
     resource: Mapping[str, str] = field(default_factory=dict)
     export_interval_ms: Optional[int] = None
     headers_file: Optional[Path] = None
-    headers: Mapping[str, str] = field(default_factory=dict)  # name -> "${KEY}" template
+    headers: Mapping[str, str] = field(
+        default_factory=dict
+    )  # name -> "${KEY}" template
 
     def traces(self) -> OtlpTraces:
         """The :class:`OtlpTraces` for the command line: no headers, so no secret."""
@@ -153,7 +155,9 @@ class TelemetryProfile:
 def profile_from_table(name: str, raw: Mapping) -> TelemetryProfile:
     """Build a profile from its ``[telemetry.<name>]`` table; unknown keys are an error (typos)."""
     if not _NAME.fullmatch(name):
-        raise ValueError(f"telemetry profile name {name!r} must match [A-Za-z0-9_][A-Za-z0-9_.-]*")
+        raise ValueError(
+            f"telemetry profile name {name!r} must match [A-Za-z0-9_][A-Za-z0-9_.-]*"
+        )
     unknown = set(raw) - _KNOWN
     if unknown:
         raise ValueError(
@@ -170,7 +174,9 @@ def profile_from_table(name: str, raw: Mapping) -> TelemetryProfile:
         content=bool(raw.get("content", False)),
         resource={str(k): str(v) for k, v in (raw.get("resource") or {}).items()},
         export_interval_ms=int(interval) if interval is not None else None,
-        headers_file=Path(os.path.expanduser(os.path.expandvars(headers_file))).resolve()
+        headers_file=Path(
+            os.path.expanduser(os.path.expandvars(headers_file))
+        ).resolve()
         if headers_file
         else None,
         headers={str(k): str(v) for k, v in (raw.get("headers") or {}).items()},
