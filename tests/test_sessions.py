@@ -318,3 +318,78 @@ def test_kill_session_rejects_non_live() -> None:
     )
     with pytest.raises(ValueError):
         sess.kill_session(s)
+
+
+# --------------------------------------------------------------------------- #
+# resume_shell_command (#27)
+# --------------------------------------------------------------------------- #
+
+
+def _facts(**kw):
+    from xa.claude_fs import LaunchFacts
+
+    base = dict(
+        session_id="11111111-2222-3333-4444-555555555555",
+        transcript=Path("/t.jsonl"),
+        cwd="/work dir/it's",
+        permission_mode="bypassPermissions",
+        bypass_seen=True,
+        model=None,
+        effort=None,
+        name=None,
+        last_type=None,
+        last_write=0.0,
+    )
+    return LaunchFacts(**{**base, **kw})
+
+
+def test_resume_shell_command_quotes_and_carries_the_launch_facts(tmp_path):
+    import shlex
+
+    from xa import sessions
+
+    cmd, warning = sessions.resume_shell_command(
+        _facts(), claude_home=tmp_path, euid=1000
+    )
+    assert warning is None
+    first, _, rest = cmd.partition(" && exec ")
+    assert shlex.split(first) == ["cd", "/work dir/it's"]
+    tokens = shlex.split(rest)
+    assert tokens[0] == "env"
+    i = tokens.index("--resume")
+    assert tokens[i + 1] == "11111111-2222-3333-4444-555555555555"
+    assert "--dangerously-skip-permissions" in tokens
+    assert "--remote-control" not in tokens
+
+
+def test_resume_shell_command_warns_when_bypass_is_refused_to_root(tmp_path, monkeypatch):
+    from xa import claude_env, sessions
+
+    monkeypatch.delenv(claude_env.SANDBOX_VAR, raising=False)
+
+    cmd, warning = sessions.resume_shell_command(_facts(), claude_home=tmp_path, euid=0)
+    assert warning and "--dangerously-skip-permissions" not in cmd
+
+
+def test_resume_shell_command_override_and_remote_control(tmp_path, monkeypatch):
+    from xa import claude_env, sessions
+
+    monkeypatch.delenv(claude_env.SANDBOX_VAR, raising=False)
+
+    cmd, warning = sessions.resume_shell_command(
+        _facts(),
+        claude_home=tmp_path,
+        permission_mode="",
+        remote_control=True,
+        euid=0,
+    )
+    assert warning is None
+    assert "--dangerously-skip-permissions" not in cmd
+    assert cmd.rstrip().endswith("--remote-control")
+
+
+def test_resume_shell_command_needs_a_cwd(tmp_path):
+    from xa import sessions
+
+    with pytest.raises(ValueError):
+        sessions.resume_shell_command(_facts(cwd=None), claude_home=tmp_path)

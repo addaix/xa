@@ -540,18 +540,21 @@ def _resume_since_shutdown(
         print(f"sessions:  {len(scan.candidates)}")
         print()
 
-    from xa.claude_env import resume_permission
+    from xa import sessions as _sessions
+
+    def _opts(f) -> dict:
+        return _sessions.launch_opts(
+            f, claude_home=claude_home, permission_mode=permission_mode
+        )[0]
 
     def _mode(f) -> str:
-        if permission_mode is not None:
-            return permission_mode or "-"
-        mode, allow, _ = resume_permission(f.permission_mode, bypass_seen=f.bypass_seen)
-        return (mode or "-") + ("+allow-bypass" if allow else "")
+        opts = _opts(f)
+        return (opts["permission_mode"] or "-") + (
+            "+allow-bypass" if opts["allow_bypass"] else ""
+        )
 
     def _model(f) -> str:
-        return (
-            recovery.cfs.resume_model(f, claude_home=claude_home) or "(account default)"
-        )
+        return _opts(f)["model"] or "(account default)"
 
     if not apply:
         if json_out:

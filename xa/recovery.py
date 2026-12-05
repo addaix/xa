@@ -42,6 +42,7 @@ from typing import Callable, Iterable, Optional
 
 from xa import claude_env as cenv
 from xa import claude_fs as cfs
+from xa import sessions
 from xa.claude_fs import LaunchFacts, launch_facts
 
 
@@ -308,12 +309,12 @@ def resume_all(
         if not facts.cwd or not Path(facts.cwd).is_dir():
             out.append(Resumed(facts, None, skipped=f"cwd gone: {facts.cwd}"))
             continue
-        if permission_mode is None:
-            mode, allow, warning = cenv.resume_permission(
-                facts.permission_mode, bypass_seen=facts.bypass_seen, euid=euid
-            )
-        else:
-            mode, allow, warning = permission_mode, False, None
+        opts, warning = sessions.launch_opts(
+            facts,
+            claude_home=Path(claude_home),
+            permission_mode=permission_mode,
+            euid=euid,
+        )
         name = tmux_name_for(facts, taken=taken)
         taken.add(name)
         try:
@@ -326,9 +327,7 @@ def resume_all(
                 tmux_bin=tmux_bin,
                 url_timeout_sec=url_timeout_sec,
                 auto_remote_control=auto_remote_control,
-                model=cfs.resume_model(facts, claude_home=Path(claude_home)),
-                permission_mode=mode,
-                allow_bypass=allow,
+                **opts,
             )
         except (FileNotFoundError, RuntimeError) as e:
             out.append(Resumed(facts, None, skipped=str(e)))
