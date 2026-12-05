@@ -27,6 +27,9 @@ from xa import claude_fs as cfs
 from xa import tmux as tm
 
 
+#: Written into the cache dir after a successful sync; staleness reads its mtime.
+SYNC_MARKER = ".xa-synced-at"
+
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "xa" / "remotes"
 
 
@@ -113,13 +116,21 @@ class SSHHost:
     def _ssh_cmd(self, remote_cmd: str) -> list[str]:
         return [self.ssh_bin, self._target, remote_cmd]
 
-    def _is_stale(self, dest: Path) -> bool:
-        if not dest.exists():
-            return True
+    @property
+    def _sync_marker(self) -> Path:
+        """The file whose mtime says when the last *successful* sync finished.
+
+        Not the mirror's ``projects/`` mtime: ``rsync -a`` copies the remote directory's
+        mtime onto it, so that one can be days old on a mirror synced a minute ago.
+        """
+        return self.cache_dir / SYNC_MARKER
+
+    def _is_stale(self) -> bool:
+        """True when no successful sync is recorded within ``stale_threshold_sec``."""
         if self.stale_threshold_sec <= 0:
             return True
         try:
-            age = time.time() - dest.stat().st_mtime
+            age = time.time() - self._sync_marker.stat().st_mtime
         except OSError:
             return True
         return age > self.stale_threshold_sec
@@ -142,13 +153,14 @@ class SSHHost:
         """
         projects_dest = self.cache_dir / "projects"
         sessions_dest = self.cache_dir / "sessions"
-        if not force and not self._is_stale(projects_dest):
+        if not force and not self._is_stale():
             return
 
         projects_dest.mkdir(parents=True, exist_ok=True)
         sessions_dest.mkdir(parents=True, exist_ok=True)
 
         # Best-effort — don't blow up when the remote tree is partly empty.
+        ok = True
         for rel, dest in [("projects", projects_dest), ("sessions", sessions_dest)]:
             try:
                 result = self._run(self._rsync_cmd(rel, dest), timeout=120.0)
@@ -157,8 +169,12 @@ class SSHHost:
                 if result.returncode not in (0, 23):
                     # Don't silence completely — attach for debugging.
                     self._last_sync_error = result.stderr.strip()
+                    ok = False
             except (FileNotFoundError, subprocess.TimeoutExpired) as e:
                 self._last_sync_error = str(e)
+                ok = False
+        if ok:
+            self._sync_marker.touch()
 
     # ------------------------------------------------------------------ #
     # remote queries

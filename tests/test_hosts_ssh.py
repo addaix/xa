@@ -58,22 +58,59 @@ def test_rsync_target_without_user(tmp_path: Path) -> None:
 
 
 def test_is_stale_logic(tmp_path: Path) -> None:
+    import os
+
     h = SSHHost(
         name="dev", host="devbox", cache_dir=tmp_path, stale_threshold_sec=3600
     )
-    dest = tmp_path / "proj"
-    assert h._is_stale(dest) is True          # doesn't exist → stale
-    dest.mkdir()
-    assert h._is_stale(dest) is False         # fresh mkdir → not stale
-    # Age it beyond the threshold by mtime manipulation.
-    import os
+    assert h._is_stale() is True              # no marker → stale
+    h.cache_dir.mkdir(parents=True)
+    h._sync_marker.touch()
+    assert h._is_stale() is False             # fresh marker → not stale
     old = time.time() - 7200
-    os.utime(dest, (old, old))
-    assert h._is_stale(dest) is True          # > threshold → stale
+    os.utime(h._sync_marker, (old, old))
+    assert h._is_stale() is True              # > threshold → stale
     h2 = SSHHost(
         name="dev", host="devbox", cache_dir=tmp_path, stale_threshold_sec=0
     )
-    assert h2._is_stale(dest) is True         # threshold=0 → always stale
+    h2._sync_marker.touch()
+    assert h2._is_stale() is True             # threshold=0 → always stale
+
+
+def test_old_projects_mtime_does_not_make_a_fresh_sync_stale(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """``rsync -a`` stamps the remote's old dir mtime on ``projects/``; the marker decides (#25)."""
+    import os
+
+    h = SSHHost(name="dev", host="devbox", cache_dir=tmp_path, stale_threshold_sec=3600)
+    calls: list[list[str]] = []
+
+    class Ok:
+        returncode = 0
+        stderr = ""
+
+    monkeypatch.setattr(
+        SSHHost, "_run", lambda self, argv, timeout=0: calls.append(argv) or Ok()
+    )
+    h.sync()
+    assert len(calls) == 2 and h._sync_marker.exists()
+    old = time.time() - 2 * 86400  # what rsync -a leaves on projects/
+    os.utime(h.cache_dir / "projects", (old, old))
+    h.sync()
+    assert len(calls) == 2                    # not re-synced
+
+
+def test_failed_sync_leaves_no_marker(tmp_path: Path, monkeypatch) -> None:
+    h = SSHHost(name="dev", host="devbox", cache_dir=tmp_path, stale_threshold_sec=3600)
+
+    class Fail:
+        returncode = 12
+        stderr = "boom"
+
+    monkeypatch.setattr(SSHHost, "_run", lambda self, argv, timeout=0: Fail())
+    h.sync()
+    assert not h._sync_marker.exists() and h._is_stale() is True
 
 
 def test_sync_invokes_rsync(tmp_path: Path, monkeypatch) -> None:
