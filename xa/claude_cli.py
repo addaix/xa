@@ -173,18 +173,31 @@ def _claude_argv(
 # --------------------------------------------------------------------------- #
 
 
+def _provider(panes: Optional["pn.PaneProvider"], tmux_bin: str) -> "pn.PaneProvider":
+    """``panes``, else tmux (what every caller meant before pane providers existed)."""
+    return panes or pn.TmuxPanes(binary=tmux_bin)
+
+
+def _with(panes: Optional["pn.PaneProvider"]) -> dict:
+    """``{"panes": panes}`` for a provider other than the default, else nothing: tmux
+    callers (and the fakes that stand in for these functions) never see the keyword."""
+    return {} if panes is None else {"panes": panes}
+
+
 def find_claude_pid(
     session_name: str,
     *,
     tmux_bin: str = tm.DEFAULT_TMUX_BIN,
+    panes: Optional["pn.PaneProvider"] = None,
 ) -> Optional[int]:
-    """Return the PID of the claude process living in the tmux session.
+    """Return the PID of the claude process living in the pane (``session_name`` is the
+    pane provider's own reference: a tmux session name, an iTerm session id).
 
     Walks **every** pane's process tree (a claude can live in any window
     of a multi-window session, not just the first pane). Recognizes both
     the native binary (``comm == "claude"``) and npm/bun installs.
     """
-    for root in tm.pane_pids(session_name, binary=tmux_bin):
+    for root in _provider(panes, tmux_bin).pane_pids(session_name):
         for pid in (root, *tm.descendants(root)):
             if cfs._looks_like_claude(pid):
                 return pid
@@ -246,19 +259,21 @@ def resolve_bridge_url(
     claude_home: Path = cfs.DEFAULT_CLAUDE_HOME,
     tmux_bin: str = tm.DEFAULT_TMUX_BIN,
     scrape_lines: int = 400,
+    panes: Optional["pn.PaneProvider"] = None,
 ) -> tuple[Optional[str], Optional[UrlSource]]:
-    """Return ``(url, source)`` for a live tmux-hosted claude session.
+    """Return ``(url, source)`` for a live claude session hosted in a pane.
 
     Primary path: find the claude descendant pid → read
     ``~/.claude/sessions/<pid>.json`` → take ``bridgeSessionId``.
     Fallback: regex-scrape ``capture-pane`` output for the full URL.
     """
-    pid = find_claude_pid(session_name, tmux_bin=tmux_bin)
+    provider = _provider(panes, tmux_bin)
+    pid = find_claude_pid(session_name, tmux_bin=tmux_bin, **_with(panes))
     if pid is not None:
         data = cfs.read_ephemeral_session(pid, claude_home=claude_home)
         if data and (bridge := data.get("bridgeSessionId")):
             return f"{CLAUDE_WEB_BASE}/{bridge}", "session_file"
-    pane = tm.capture_pane(session_name, lines=scrape_lines, binary=tmux_bin)
+    pane = provider.capture(session_name, lines=scrape_lines)
     url = _extract_url_from_text(pane)
     if url:
         return url, "pane_capture"
@@ -277,6 +292,7 @@ def wait_for_bridge_url(
     tmux_bin: str,
     deadline: float,
     poll_sec: float = 0.5,
+    panes: Optional["pn.PaneProvider"] = None,
 ) -> tuple[Optional[str], Optional[UrlSource]]:
     """Poll the ephemeral session file until a bridge URL appears.
 
@@ -296,7 +312,7 @@ def wait_for_bridge_url(
     """
     while True:
         url, src = resolve_bridge_url(
-            session_name, claude_home=claude_home, tmux_bin=tmux_bin
+            session_name, claude_home=claude_home, tmux_bin=tmux_bin, **_with(panes)
         )
         if url:
             return url, src
@@ -310,6 +326,7 @@ def diagnose_bridgeless(
     *,
     claude_pid: Optional[int] = None,
     tmux_bin: str = tm.DEFAULT_TMUX_BIN,
+    panes: Optional["pn.PaneProvider"] = None,
 ) -> tuple[Optional[str], Optional[str]]:
     """Why has this session no bridge URL? Returns ``(verdict, hint)``.
 
@@ -320,7 +337,7 @@ def diagnose_bridgeless(
     """
     from xa import revive as rv  # local import: revive imports this module
 
-    pane = tm.capture_pane(session_name, lines=60, binary=tmux_bin)
+    pane = _provider(panes, tmux_bin).capture(session_name, lines=60)
     ref = rv.PaneRef(target=session_name, claude_pid=claude_pid)
     verdict = rv.classify(rv.Probe(text=pane.lower(), ref=ref))
     return verdict, rv.hint_for(verdict, tmux_name=session_name)
@@ -352,6 +369,9 @@ class PendingSpawn:
     # Where the pane lives (``None`` reads as tmux, which every caller made before
     # pane providers existed).
     address: Optional[pn.PaneAddress] = None
+    # The provider that made the pane, so the handshake reads it the same way
+    # (``None``: tmux).
+    panes: Optional["pn.PaneProvider"] = None
 
 
 def launch_command(
@@ -444,6 +464,7 @@ def prepare_spawn(
     ctx, ctx_pane_log, _sid = _build_archive_ctx(
         archive_store=archive_store, pane_store=pane_store, archive_id=archive_id
     )
+    explicit_panes = panes  # None: the default tmux, which the handshake reads as before
     panes = panes or pn.TmuxPanes(binary=tmux_bin)
     address = panes.create(name, command=shell_cmd)
     pane_log = pane_log_path or ctx_pane_log
@@ -501,6 +522,7 @@ def prepare_spawn(
         warning=warning,
         archive_ctx=ctx,
         address=address,
+        panes=explicit_panes,
     )
 
 
@@ -511,22 +533,20 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     ``~/.claude/sessions/``, the append-only events log) is shared
     machine-wide, not per-process.
 
-    The URL wait and the pid walk read tmux, so a pane hosted by another provider is
-    refused here until that provider can answer them (a Mac host, part 2 of the
-    pane-provider work).
+    The URL wait, the pid walk and the failure diagnosis read the pane through the
+    provider that made it (``pending.panes``; tmux when absent), by the address's own
+    reference: a tmux session name, an iTerm session id.
     """
-    if pending.address is not None and pending.address.provider != pn.DFLT_PROVIDER:
-        raise pn.PaneUnsupported(
-            f"completing a spawn is only implemented for tmux panes, not "
-            f"{pending.address.provider!r}"
-        )
+    panes = pending.panes
+    ref = pending.address.ref if pending.address is not None else pending.name
     url, src = wait_for_bridge_url(
-        pending.name,
+        ref,
         claude_home=pending.claude_home,
         tmux_bin=pending.tmux_bin,
         deadline=pending.deadline,
+        **_with(panes),
     )
-    claude_pid = find_claude_pid(pending.name, tmux_bin=pending.tmux_bin)
+    claude_pid = find_claude_pid(ref, tmux_bin=pending.tmux_bin, **_with(panes))
     data = (
         cfs.read_ephemeral_session(claude_pid, claude_home=pending.claude_home)
         if claude_pid is not None
@@ -537,7 +557,7 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     if not url:
         # One capture, once the wait is over — not a scrape every poll.
         attention, hint = diagnose_bridgeless(
-            pending.name, claude_pid=claude_pid, tmux_bin=pending.tmux_bin
+            ref, claude_pid=claude_pid, tmux_bin=pending.tmux_bin, **_with(panes)
         )
         warnings.append(
             hint
