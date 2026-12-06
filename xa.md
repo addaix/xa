@@ -1,4 +1,4 @@
-> built 2026-12-06 10:49 UTC from f69a554 (main) · xa 0.1.21. Details: build_info.json
+> built 2026-12-06 21:29 UTC from 6070869 (main) · xa 0.1.22. Details: build_info.json
 
 # index.html.md
 
@@ -673,20 +673,20 @@ anything.
 
 ### Functions
 
-| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                           | Blocking half of the spawn: wait for the URL, then report.                       |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])      | Why has this session no bridge URL? Returns `(verdict, hint)`.                   |
-| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin])     | Return the PID of the claude process living in the tmux session.                 |
-| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...]) | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
-| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.             |
-| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.             |
-| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the session's pane and return without waiting for the URL.                |
-| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])       | Return `(url, source)` for a live tmux-hosted claude session.                    |
-| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...]) | Launch `claude --resume <id>` in a new detached tmux session.                    |
-| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])   | Create a detached tmux session running `claude` in `cwd`.                        |
-| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])        | Long-form flags advertised by `<claude_bin> --help`, cached per binary.          |
-| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)      | Is killing this whole tmux session equivalent to killing this claude?            |
-| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...]) | Poll the ephemeral session file until a bridge URL appears.                      |
+| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                            | Blocking half of the spawn: wait for the URL, then report.                                                                                               |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])       | Why has this session no bridge URL? Returns `(verdict, hint)`.                                                                                           |
+| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin, ...]) | Return the PID of the claude process living in the pane (`session_name` is the pane provider's own reference: a tmux session name, an iTerm session id). |
+| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...])  | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account.                                                                         |
+| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                   | Fresh 12-char hex id used as the key for pane logs + archive events.                                                                                     |
+| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                 | Portable positive identity check — used before ever signaling a pid.                                                                                     |
+| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])     | Launch the session's pane and return without waiting for the URL.                                                                                        |
+| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                                                                       |
+| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session.                                                                                            |
+| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                                                                |
+| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                  |
+| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                    |
+| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears.                                                                                              |
 
 ### Classes
 
@@ -698,7 +698,7 @@ anything.
 
 Every flag `_claude_argv()` can write, for a command composed without probing a binary.
 
-### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None)
+### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None, panes=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -724,14 +724,14 @@ Safe to call from a background thread — all state it touches (tmux,
 `~/.claude/sessions/`, the append-only events log) is shared
 machine-wide, not per-process.
 
-The URL wait and the pid walk read tmux, so a pane hosted by another provider is
-refused here until that provider can answer them (a Mac host, part 2 of the
-pane-provider work).
+The URL wait, the pid walk and the failure diagnosis read the pane through the
+provider that made it (`pending.panes`; tmux when absent), by the address’s own
+reference: a tmux session name, an iTerm session id.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.diagnose_bridgeless(session_name, , claude_pid=None, tmux_bin='tmux')
+### xa.claude_cli.diagnose_bridgeless(session_name, , claude_pid=None, tmux_bin='tmux', panes=None)
 
 Why has this session no bridge URL? Returns `(verdict, hint)`.
 
@@ -743,9 +743,10 @@ which may legitimately quote `/login`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### xa.claude_cli.find_claude_pid(session_name, , tmux_bin='tmux')
+### xa.claude_cli.find_claude_pid(session_name, , tmux_bin='tmux', panes=None)
 
-Return the PID of the claude process living in the tmux session.
+Return the PID of the claude process living in the pane (`session_name` is the
+pane provider’s own reference: a tmux session name, an iTerm session id).
 
 Walks **every** pane’s process tree (a claude can live in any window
 of a multi-window session, not just the first pane). Recognizes both
@@ -820,9 +821,9 @@ environment says. `permission_mode` / `allow_bypass` are passed to
 * **Return type:**
   [`PendingSpawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.PendingSpawn)
 
-### xa.claude_cli.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400)
+### xa.claude_cli.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
 
-Return `(url, source)` for a live tmux-hosted claude session.
+Return `(url, source)` for a live claude session hosted in a pane.
 
 Primary path: find the claude descendant pid → read
 `~/.claude/sessions/<pid>.json` → take `bridgeSessionId`.
@@ -890,7 +891,7 @@ back to signaling the pid instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.wait_for_bridge_url(session_name, , claude_home, tmux_bin, deadline, poll_sec=0.5)
+### xa.claude_cli.wait_for_bridge_url(session_name, , claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None)
 
 Poll the ephemeral session file until a bridge URL appears.
 
@@ -2178,7 +2179,7 @@ xa — tools for managing remote Claude Code sessions.
 | [`transcript_forensics`](_autosummary/xa.html.md#xa.transcript_forensics)(path)                         | Extract postmortem-relevant facts from the tail of a transcript.                    |
 | [`transcript_metadata`](_autosummary/xa.html.md#xa.transcript_metadata)(path)                          | Summarise a transcript without holding it all in memory.                            |
 | [`transcript_path`](_autosummary/xa.html.md#xa.transcript_path)(cwd, session_id, \*[, ...])        | Return the transcript path for `(cwd, session_id)` if it exists.                    |
-| [`resolve_bridge_url`](_autosummary/xa.html.md#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live tmux-hosted claude session.                       |
+| [`resolve_bridge_url`](_autosummary/xa.html.md#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                  |
 | [`resume_session`](_autosummary/xa.html.md#xa.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session.                       |
 | [`spawn_session`](_autosummary/xa.html.md#xa.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                           |
 | [`get_session`](_autosummary/xa.html.md#xa.get_session)(session_id, \*[, hosts, claude_home])  | Find one session by full ID or unique prefix.                                       |
@@ -2616,9 +2617,9 @@ Return per-session summaries, newest-first (by creation time).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ArchiveRecord`](_autosummary/xa.archive.html.md#xa.archive.ArchiveRecord)]
 
-### xa.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400)
+### xa.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
 
-Return `(url, source)` for a live tmux-hosted claude session.
+Return `(url, source)` for a live claude session hosted in a pane.
 
 Primary path: find the claude descendant pid → read
 `~/.claude/sessions/<pid>.json` → take `bridgeSessionId`.
@@ -2784,18 +2785,18 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 
 ### Classes
 
-| [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes)(\*[, profile, run, known_profiles])   | iTerm2 tabs on a Mac.                                                                                                          |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`PaneAddress`](_autosummary/xa.panes.html.md#xa.panes.PaneAddress)(provider, ref)                       | Provider-neutral name of one pane: which provider, and its own reference.                                                      |
-| [`PaneProvider`](_autosummary/xa.panes.html.md#xa.panes.PaneProvider)(\*args, \*\*kwargs)                 | Where panes live.                                                                                                              |
-| [`TmuxPanes`](_autosummary/xa.panes.html.md#xa.panes.TmuxPanes)(\*[, binary])                          | tmux panes, through [`xa.tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux) (`binary` is the tmux executable). |
+| [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes)(\*[, profile, run, known_profiles, ps])   | iTerm2 tabs on a Mac.                                                                                                          |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| [`PaneAddress`](_autosummary/xa.panes.html.md#xa.panes.PaneAddress)(provider, ref)                           | Provider-neutral name of one pane: which provider, and its own reference.                                                      |
+| [`PaneProvider`](_autosummary/xa.panes.html.md#xa.panes.PaneProvider)(\*args, \*\*kwargs)                     | Where panes live.                                                                                                              |
+| [`TmuxPanes`](_autosummary/xa.panes.html.md#xa.panes.TmuxPanes)(\*[, binary])                              | tmux panes, through [`xa.tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux) (`binary` is the tmux executable). |
 
 ### Exceptions
 
 | [`PaneUnsupported`](_autosummary/xa.panes.html.md#xa.panes.PaneUnsupported)   | The provider cannot do this (e.g. stream a pane to a file).   |
 |--------------------------------------------------------------------|---------------------------------------------------------------|
 
-### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None)
+### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None, ps=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2803,6 +2804,14 @@ iTerm2 tabs on a Mac. `run` is the AppleScript runner (default:
 [`osascript_runner()`](_autosummary/xa.panes.html.md#xa.panes.osascript_runner)); `known_profiles` optionally lists the profile names
 iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens
 a Default tab and looks like it worked).
+
+#### pane_pids(ref)
+
+The pids on the tab’s tty (its login shell and what it runs), found through
+iTerm’s `tty` and `ps -t`; `[]` when iTerm no longer has the tab.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### xa.panes.NO_GUI_SESSION *= ('-609', '-600', 'Connection is invalid')*
 
@@ -2853,6 +2862,14 @@ Tear the pane down.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### pane_pids(ref)
+
+The pids of the programs running in the pane (a root of each process tree; the
+claude process is one of them or below one). `[]` when the pane is gone.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 #### stream_to_file(ref, path)
 
@@ -4529,18 +4546,16 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-12-06 10:49 UTC** from commit <a href="https://github.com/addaix/xa/commit/f69a5541e992f338519ffd5c846493cc1e4fedc8"><code>f69a554</code></a> on branch <code>main</code>, for **xa 0.1.21** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 21:29 UTC** from commit <a href="https://github.com/addaix/xa/commit/60708691c022def80c61ccecf6eca8ee9a58d7c5"><code>6070869</code></a> on branch <code>main</code>, for **xa 0.1.22** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.21) is behind the latest release on PyPI (0.1.22): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/f69a5541e992f338519ffd5c846493cc1e4fedc8"><code>f69a5541e992f338519ffd5c846493cc1e4fedc8</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/60708691c022def80c61ccecf6eca8ee9a58d7c5"><code>60708691c022def80c61ccecf6eca8ee9a58d7c5</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4551,9 +4566,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47640348884">47640348884</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47704021661">47704021661</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f69a5541e992f338519ffd5c846493cc1e4fedc8</code> (in the history of the built commit) |
+| Event commit | <code>60708691c022def80c61ccecf6eca8ee9a58d7c5</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4578,13 +4593,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.22/">0.1.22</a>, newer than the documented version (0.1.21).
+Latest release: <a href="https://pypi.org/project/xa/0.1.22/">0.1.22</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout f69a5541e992f338519ffd5c846493cc1e4fedc8
+git checkout 60708691c022def80c61ccecf6eca8ee9a58d7c5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

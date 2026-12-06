@@ -442,20 +442,33 @@
 <span class="c1"># --------------------------------------------------------------------------- #</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_provider</span><span class="p">(</span><span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">],</span> <span class="n">tmux_bin</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"pn.PaneProvider"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``panes``, else tmux (what every caller meant before pane providers existed)."""</span>
+    <span class="k">return</span> <span class="n">panes</span> <span class="ow">or</span> <span class="n">pn</span><span class="o">.</span><span class="n">TmuxPanes</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``{"panes": panes}`` for a provider other than the default, else nothing: tmux</span>
+<span class="sd">    callers (and the fakes that stand in for these functions) never see the keyword."""</span>
+    <span class="k">return</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">panes</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"panes"</span><span class="p">:</span> <span class="n">panes</span><span class="p">}</span>
+
+
 <div class="viewcode-block" id="find_claude_pid">
 <a class="viewcode-back" href="../../_autosummary/xa.claude_cli.html#xa.find_claude_pid">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">find_claude_pid</span><span class="p">(</span>
     <span class="n">session_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">tmux_bin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">DEFAULT_TMUX_BIN</span><span class="p">,</span>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Return the PID of the claude process living in the tmux session.</span>
+<span class="w">    </span><span class="sd">"""Return the PID of the claude process living in the pane (``session_name`` is the</span>
+<span class="sd">    pane provider's own reference: a tmux session name, an iTerm session id).</span>
 
 <span class="sd">    Walks **every** pane's process tree (a claude can live in any window</span>
 <span class="sd">    of a multi-window session, not just the first pane). Recognizes both</span>
 <span class="sd">    the native binary (``comm == "claude"``) and npm/bun installs.</span>
 <span class="sd">    """</span>
-    <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">pane_pids</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">_provider</span><span class="p">(</span><span class="n">panes</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="p">)</span><span class="o">.</span><span class="n">pane_pids</span><span class="p">(</span><span class="n">session_name</span><span class="p">):</span>
         <span class="k">for</span> <span class="n">pid</span> <span class="ow">in</span> <span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="o">*</span><span class="n">tm</span><span class="o">.</span><span class="n">descendants</span><span class="p">(</span><span class="n">root</span><span class="p">)):</span>
             <span class="k">if</span> <span class="n">cfs</span><span class="o">.</span><span class="n">_looks_like_claude</span><span class="p">(</span><span class="n">pid</span><span class="p">):</span>
                 <span class="k">return</span> <span class="n">pid</span>
@@ -526,19 +539,21 @@
     <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_HOME</span><span class="p">,</span>
     <span class="n">tmux_bin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">DEFAULT_TMUX_BIN</span><span class="p">,</span>
     <span class="n">scrape_lines</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">400</span><span class="p">,</span>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">UrlSource</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Return ``(url, source)`` for a live tmux-hosted claude session.</span>
+<span class="w">    </span><span class="sd">"""Return ``(url, source)`` for a live claude session hosted in a pane.</span>
 
 <span class="sd">    Primary path: find the claude descendant pid → read</span>
 <span class="sd">    ``~/.claude/sessions/&lt;pid&gt;.json`` → take ``bridgeSessionId``.</span>
 <span class="sd">    Fallback: regex-scrape ``capture-pane`` output for the full URL.</span>
 <span class="sd">    """</span>
-    <span class="n">pid</span> <span class="o">=</span> <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
+    <span class="n">provider</span> <span class="o">=</span> <span class="n">_provider</span><span class="p">(</span><span class="n">panes</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="p">)</span>
+    <span class="n">pid</span> <span class="o">=</span> <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">pid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">read_ephemeral_session</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">data</span> <span class="ow">and</span> <span class="p">(</span><span class="n">bridge</span> <span class="o">:=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridgeSessionId"</span><span class="p">)):</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CLAUDE_WEB_BASE</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">bridge</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"session_file"</span>
-    <span class="n">pane</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">capture_pane</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="n">scrape_lines</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
+    <span class="n">pane</span> <span class="o">=</span> <span class="n">provider</span><span class="o">.</span><span class="n">capture</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="n">scrape_lines</span><span class="p">)</span>
     <span class="n">url</span> <span class="o">=</span> <span class="n">_extract_url_from_text</span><span class="p">(</span><span class="n">pane</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">url</span><span class="p">,</span> <span class="s2">"pane_capture"</span>
@@ -560,6 +575,7 @@
     <span class="n">tmux_bin</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">poll_sec</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">UrlSource</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Poll the ephemeral session file until a bridge URL appears.</span>
 
@@ -579,7 +595,7 @@
 <span class="sd">    """</span>
     <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
         <span class="n">url</span><span class="p">,</span> <span class="n">src</span> <span class="o">=</span> <span class="n">resolve_bridge_url</span><span class="p">(</span>
-            <span class="n">session_name</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span>
+            <span class="n">session_name</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">url</span><span class="p">,</span> <span class="n">src</span>
@@ -596,6 +612,7 @@
     <span class="o">*</span><span class="p">,</span>
     <span class="n">claude_pid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tmux_bin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">DEFAULT_TMUX_BIN</span><span class="p">,</span>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Why has this session no bridge URL? Returns ``(verdict, hint)``.</span>
 
@@ -606,7 +623,7 @@
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">revive</span> <span class="k">as</span> <span class="n">rv</span>  <span class="c1"># local import: revive imports this module</span>
 
-    <span class="n">pane</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">capture_pane</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
+    <span class="n">pane</span> <span class="o">=</span> <span class="n">_provider</span><span class="p">(</span><span class="n">panes</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="p">)</span><span class="o">.</span><span class="n">capture</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">rv</span><span class="o">.</span><span class="n">PaneRef</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">session_name</span><span class="p">,</span> <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">)</span>
     <span class="n">verdict</span> <span class="o">=</span> <span class="n">rv</span><span class="o">.</span><span class="n">classify</span><span class="p">(</span><span class="n">rv</span><span class="o">.</span><span class="n">Probe</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">verdict</span><span class="p">,</span> <span class="n">rv</span><span class="o">.</span><span class="n">hint_for</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span> <span class="n">tmux_name</span><span class="o">=</span><span class="n">session_name</span><span class="p">)</span></div>
@@ -640,7 +657,10 @@
     <span class="n">archive_ctx</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"_ArchiveCtx"</span><span class="p">]</span>
     <span class="c1"># Where the pane lives (``None`` reads as tmux, which every caller made before</span>
     <span class="c1"># pane providers existed).</span>
-    <span class="n">address</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">pn</span><span class="o">.</span><span class="n">PaneAddress</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">address</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">pn</span><span class="o">.</span><span class="n">PaneAddress</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># The provider that made the pane, so the handshake reads it the same way</span>
+    <span class="c1"># (``None``: tmux).</span>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
@@ -739,6 +759,7 @@
     <span class="n">ctx</span><span class="p">,</span> <span class="n">ctx_pane_log</span><span class="p">,</span> <span class="n">_sid</span> <span class="o">=</span> <span class="n">_build_archive_ctx</span><span class="p">(</span>
         <span class="n">archive_store</span><span class="o">=</span><span class="n">archive_store</span><span class="p">,</span> <span class="n">pane_store</span><span class="o">=</span><span class="n">pane_store</span><span class="p">,</span> <span class="n">archive_id</span><span class="o">=</span><span class="n">archive_id</span>
     <span class="p">)</span>
+    <span class="n">explicit_panes</span> <span class="o">=</span> <span class="n">panes</span>  <span class="c1"># None: the default tmux, which the handshake reads as before</span>
     <span class="n">panes</span> <span class="o">=</span> <span class="n">panes</span> <span class="ow">or</span> <span class="n">pn</span><span class="o">.</span><span class="n">TmuxPanes</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
     <span class="n">address</span> <span class="o">=</span> <span class="n">panes</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">shell_cmd</span><span class="p">)</span>
     <span class="n">pane_log</span> <span class="o">=</span> <span class="n">pane_log_path</span> <span class="ow">or</span> <span class="n">ctx_pane_log</span>
@@ -796,6 +817,7 @@
         <span class="n">warning</span><span class="o">=</span><span class="n">warning</span><span class="p">,</span>
         <span class="n">archive_ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span>
         <span class="n">address</span><span class="o">=</span><span class="n">address</span><span class="p">,</span>
+        <span class="n">panes</span><span class="o">=</span><span class="n">explicit_panes</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -809,22 +831,20 @@
 <span class="sd">    ``~/.claude/sessions/``, the append-only events log) is shared</span>
 <span class="sd">    machine-wide, not per-process.</span>
 
-<span class="sd">    The URL wait and the pid walk read tmux, so a pane hosted by another provider is</span>
-<span class="sd">    refused here until that provider can answer them (a Mac host, part 2 of the</span>
-<span class="sd">    pane-provider work).</span>
+<span class="sd">    The URL wait, the pid walk and the failure diagnosis read the pane through the</span>
+<span class="sd">    provider that made it (``pending.panes``; tmux when absent), by the address's own</span>
+<span class="sd">    reference: a tmux session name, an iTerm session id.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span> <span class="o">!=</span> <span class="n">pn</span><span class="o">.</span><span class="n">DFLT_PROVIDER</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">pn</span><span class="o">.</span><span class="n">PaneUnsupported</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"completing a spawn is only implemented for tmux panes, not "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">pending</span><span class="o">.</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="si">!r}</span><span class="s2">"</span>
-        <span class="p">)</span>
+    <span class="n">panes</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">panes</span>
+    <span class="n">ref</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span> <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pending</span><span class="o">.</span><span class="n">name</span>
     <span class="n">url</span><span class="p">,</span> <span class="n">src</span> <span class="o">=</span> <span class="n">wait_for_bridge_url</span><span class="p">(</span>
-        <span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">ref</span><span class="p">,</span>
         <span class="n">claude_home</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">claude_home</span><span class="p">,</span>
         <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span>
         <span class="n">deadline</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">deadline</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">),</span>
     <span class="p">)</span>
-    <span class="n">claude_pid</span> <span class="o">=</span> <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">)</span>
+    <span class="n">claude_pid</span> <span class="o">=</span> <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">))</span>
     <span class="n">data</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">cfs</span><span class="o">.</span><span class="n">read_ephemeral_session</span><span class="p">(</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">claude_home</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">claude_pid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -835,7 +855,7 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span><span class="p">:</span>
         <span class="c1"># One capture, once the wait is over — not a scrape every poll.</span>
         <span class="n">attention</span><span class="p">,</span> <span class="n">hint</span> <span class="o">=</span> <span class="n">diagnose_bridgeless</span><span class="p">(</span>
-            <span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span>
+            <span class="n">ref</span><span class="p">,</span> <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">hint</span>
@@ -1075,7 +1095,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a4d587c1"></script>
+</div><script src="../../_static/documentation_options.js?v=84641d2a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

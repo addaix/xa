@@ -28,7 +28,7 @@
 - [xa.telemetry](_autosummary/xa.telemetry.html.md): Named telemetry profiles: where a session’s OTLP trace export goes, and where its credentials live.
 - [xa.tmux](_autosummary/xa.tmux.html.md): Pure tmux wrappers.
 - [For AI agents](ai-agents.html.md): &#96;xa&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 10:49 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 21:29 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

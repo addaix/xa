@@ -18,20 +18,20 @@ anything.
 
 ### Functions
 
-| [`complete_spawn`](#xa.claude_cli.complete_spawn)(pending)                           | Blocking half of the spawn: wait for the URL, then report.                       |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`diagnose_bridgeless`](#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])      | Why has this session no bridge URL? Returns `(verdict, hint)`.                   |
-| [`find_claude_pid`](#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin])     | Return the PID of the claude process living in the tmux session.                 |
-| [`launch_command`](#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...]) | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
-| [`new_archive_id`](#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.             |
-| [`pid_is_claude`](#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.             |
-| [`prepare_spawn`](#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the session's pane and return without waiting for the URL.                |
-| [`resolve_bridge_url`](#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])       | Return `(url, source)` for a live tmux-hosted claude session.                    |
-| [`resume_session`](#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...]) | Launch `claude --resume <id>` in a new detached tmux session.                    |
-| [`spawn_session`](#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])   | Create a detached tmux session running `claude` in `cwd`.                        |
-| [`supported_cli_flags`](#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])        | Long-form flags advertised by `<claude_bin> --help`, cached per binary.          |
-| [`tmux_session_dedicated_to`](#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)      | Is killing this whole tmux session equivalent to killing this claude?            |
-| [`wait_for_bridge_url`](#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...]) | Poll the ephemeral session file until a bridge URL appears.                      |
+| [`complete_spawn`](#xa.claude_cli.complete_spawn)(pending)                            | Blocking half of the spawn: wait for the URL, then report.                                                                                               |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`diagnose_bridgeless`](#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])       | Why has this session no bridge URL? Returns `(verdict, hint)`.                                                                                           |
+| [`find_claude_pid`](#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin, ...]) | Return the PID of the claude process living in the pane (`session_name` is the pane provider's own reference: a tmux session name, an iTerm session id). |
+| [`launch_command`](#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...])  | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account.                                                                         |
+| [`new_archive_id`](#xa.claude_cli.new_archive_id)()                                   | Fresh 12-char hex id used as the key for pane logs + archive events.                                                                                     |
+| [`pid_is_claude`](#xa.claude_cli.pid_is_claude)(pid)                                 | Portable positive identity check — used before ever signaling a pid.                                                                                     |
+| [`prepare_spawn`](#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])     | Launch the session's pane and return without waiting for the URL.                                                                                        |
+| [`resolve_bridge_url`](#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                                                                       |
+| [`resume_session`](#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session.                                                                                            |
+| [`spawn_session`](#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                                                                |
+| [`supported_cli_flags`](#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                  |
+| [`tmux_session_dedicated_to`](#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                    |
+| [`wait_for_bridge_url`](#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears.                                                                                              |
 
 ### Classes
 
@@ -43,7 +43,7 @@ anything.
 
 Every flag `_claude_argv()` can write, for a command composed without probing a binary.
 
-### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None)
+### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None, panes=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -69,14 +69,14 @@ Safe to call from a background thread — all state it touches (tmux,
 `~/.claude/sessions/`, the append-only events log) is shared
 machine-wide, not per-process.
 
-The URL wait and the pid walk read tmux, so a pane hosted by another provider is
-refused here until that provider can answer them (a Mac host, part 2 of the
-pane-provider work).
+The URL wait, the pid walk and the failure diagnosis read the pane through the
+provider that made it (`pending.panes`; tmux when absent), by the address’s own
+reference: a tmux session name, an iTerm session id.
 
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.diagnose_bridgeless(session_name, , claude_pid=None, tmux_bin='tmux')
+### xa.claude_cli.diagnose_bridgeless(session_name, , claude_pid=None, tmux_bin='tmux', panes=None)
 
 Why has this session no bridge URL? Returns `(verdict, hint)`.
 
@@ -88,9 +88,10 @@ which may legitimately quote `/login`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### xa.claude_cli.find_claude_pid(session_name, , tmux_bin='tmux')
+### xa.claude_cli.find_claude_pid(session_name, , tmux_bin='tmux', panes=None)
 
-Return the PID of the claude process living in the tmux session.
+Return the PID of the claude process living in the pane (`session_name` is the
+pane provider’s own reference: a tmux session name, an iTerm session id).
 
 Walks **every** pane’s process tree (a claude can live in any window
 of a multi-window session, not just the first pane). Recognizes both
@@ -165,9 +166,9 @@ environment says. `permission_mode` / `allow_bypass` are passed to
 * **Return type:**
   [`PendingSpawn`](#xa.claude_cli.PendingSpawn)
 
-### xa.claude_cli.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400)
+### xa.claude_cli.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
 
-Return `(url, source)` for a live tmux-hosted claude session.
+Return `(url, source)` for a live claude session hosted in a pane.
 
 Primary path: find the claude descendant pid → read
 `~/.claude/sessions/<pid>.json` → take `bridgeSessionId`.
@@ -235,7 +236,7 @@ back to signaling the pid instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.wait_for_bridge_url(session_name, , claude_home, tmux_bin, deadline, poll_sec=0.5)
+### xa.claude_cli.wait_for_bridge_url(session_name, , claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None)
 
 Poll the ephemeral session file until a bridge URL appears.
 

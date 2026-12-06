@@ -332,7 +332,9 @@
 
 <div class="viewcode-block" id="PaneProvider.create">
 <a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.PaneProvider.create">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PaneAddress</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PaneAddress</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Start a pane named ``name`` running the shell ``command``; return its address."""</span></div>
 
 
@@ -346,6 +348,13 @@
 <a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.PaneProvider.kill">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">kill</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Tear the pane down."""</span></div>
+
+
+<div class="viewcode-block" id="PaneProvider.pane_pids">
+<a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.PaneProvider.pane_pids">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pane_pids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The pids of the programs running in the pane (a root of each process tree; the</span>
+<span class="sd">        claude process is one of them or below one). ``[]`` when the pane is gone."""</span></div>
 
 
 <div class="viewcode-block" id="PaneProvider.stream_to_file">
@@ -394,7 +403,10 @@
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">stream_to_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">tm</span><span class="o">.</span><span class="n">pipe_pane_to_file</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span></div>
+        <span class="n">tm</span><span class="o">.</span><span class="n">pipe_pane_to_file</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">pane_pids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">tm</span><span class="o">.</span><span class="n">pane_pids</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span></div>
 
 
 
@@ -443,27 +455,39 @@
 <span class="s2">"""</span>
 
 <span class="n">_CAPTURE_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"on run argv</span><span class="se">\n</span><span class="s2">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s2">    tell application </span><span class="se">\"</span><span class="s2">iTerm</span><span class="se">\"\n</span><span class="s2">"</span>
-    <span class="o">+</span> <span class="n">_FIND_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"                        return contents of theSession"</span><span class="p">)</span>
-    <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
-<span class="p">)</span>
-
-<span class="n">_KILL_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"on run argv</span><span class="se">\n</span><span class="s2">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s2">    tell application </span><span class="se">\"</span><span class="s2">iTerm</span><span class="se">\"\n</span><span class="s2">"</span>
+    <span class="s1">'on run argv</span><span class="se">\n</span><span class="s1">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s1">    tell application "iTerm"</span><span class="se">\n</span><span class="s1">'</span>
     <span class="o">+</span> <span class="n">_FIND_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-        <span class="n">action</span><span class="o">=</span><span class="s2">"                        close theSession</span><span class="se">\n</span><span class="s2">                        return </span><span class="se">\"</span><span class="s2">closed</span><span class="se">\"</span><span class="s2">"</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"                        return contents of theSession"</span>
     <span class="p">)</span>
     <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
 <span class="p">)</span>
 
-<span class="n">_NOT_FOUND</span> <span class="o">=</span> <span class="s2">"iTerm has no session with that id (iTerm restarted, or the tab was closed)"</span>
+<span class="n">_KILL_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s1">'on run argv</span><span class="se">\n</span><span class="s1">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s1">    tell application "iTerm"</span><span class="se">\n</span><span class="s1">'</span>
+    <span class="o">+</span> <span class="n">_FIND_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+        <span class="n">action</span><span class="o">=</span><span class="s1">'                        close theSession</span><span class="se">\n</span><span class="s1">                        return "closed"'</span>
+    <span class="p">)</span>
+    <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
+<span class="p">)</span>
+
+<span class="n">_TTY_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s1">'on run argv</span><span class="se">\n</span><span class="s1">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s1">    tell application "iTerm"</span><span class="se">\n</span><span class="s1">'</span>
+    <span class="o">+</span> <span class="n">_FIND_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"                        return tty of theSession"</span><span class="p">)</span>
+    <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
+<span class="p">)</span>
+
+<span class="n">_NOT_FOUND</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"iTerm has no session with that id (iTerm restarted, or the tab was closed)"</span>
+<span class="p">)</span>
 
 
 <span class="c1">#: What ``osascript`` says when the caller is outside the GUI's launchd namespace</span>
 <span class="c1">#: (an SSH login): only then is the ``launchctl asuser`` retry made, so a failure that</span>
 <span class="c1">#: already did something (a tab opened, then an error) is never repeated.</span>
 <span class="n">NO_GUI_SESSION</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"-609"</span><span class="p">,</span> <span class="s2">"-600"</span><span class="p">,</span> <span class="s2">"Connection is invalid"</span><span class="p">)</span>
-<span class="n">DFLT_OSASCRIPT_TIMEOUT</span> <span class="o">=</span> <span class="mf">30.0</span>  <span class="c1"># seconds; a macOS permission prompt over SSH never answers</span>
+<span class="n">DFLT_OSASCRIPT_TIMEOUT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="mf">30.0</span>  <span class="c1"># seconds; a macOS permission prompt over SSH never answers</span>
+<span class="p">)</span>
 
 
 <div class="viewcode-block" id="osascript_runner">
@@ -505,6 +529,17 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_ps_on_tty</span><span class="p">(</span><span class="n">tty</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The pids of every process on ``tty`` (a name such as ``ttys003``), one per line."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tty</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"pid="</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
+
+
 <div class="viewcode-block" id="ITermPanes">
 <a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.ITermPanes">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ITermPanes</span><span class="p">:</span>
@@ -521,9 +556,11 @@
         <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_ITERM_PROFILE</span><span class="p">,</span>
         <span class="n">run</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Runner</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">known_profiles</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">ps</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">profile</span> <span class="o">=</span> <span class="n">profile</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_run</span> <span class="o">=</span> <span class="n">run</span> <span class="ow">or</span> <span class="n">osascript_runner</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ps</span> <span class="o">=</span> <span class="n">ps</span> <span class="ow">or</span> <span class="n">_ps_on_tty</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_known_profiles</span> <span class="o">=</span> <span class="n">known_profiles</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">address</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PaneAddress</span><span class="p">:</span>
@@ -533,7 +570,9 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_known_profiles</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">known</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_known_profiles</span><span class="p">())</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">profile</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown iTerm profile </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">; known: </span><span class="si">{</span><span class="n">known</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"unknown iTerm profile </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">; known: </span><span class="si">{</span><span class="n">known</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
         <span class="n">line</span> <span class="o">=</span> <span class="n">command</span> <span class="k">if</span> <span class="n">cwd</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s2"> &amp;&amp; </span><span class="si">{</span><span class="n">command</span><span class="si">}</span><span class="s2">"</span>
         <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="n">_CREATE_SCRIPT</span><span class="p">,</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">profile</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">line</span><span class="p">])</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">ref</span><span class="p">:</span>
@@ -552,7 +591,27 @@
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">_NOT_FOUND</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">stream_to_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">PaneUnsupported</span><span class="p">(</span><span class="s2">"iTerm panes cannot be streamed to a file"</span><span class="p">)</span></div>
+        <span class="k">raise</span> <span class="n">PaneUnsupported</span><span class="p">(</span><span class="s2">"iTerm panes cannot be streamed to a file"</span><span class="p">)</span>
+
+<div class="viewcode-block" id="ITermPanes.pane_pids">
+<a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.ITermPanes.pane_pids">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pane_pids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The pids on the tab's tty (its login shell and what it runs), found through</span>
+<span class="sd">        iTerm's ``tty`` and ``ps -t``; ``[]`` when iTerm no longer has the tab."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">tty</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="n">_TTY_SCRIPT</span><span class="p">,</span> <span class="p">[</span><span class="n">ref</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">tty</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"/dev/"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">pids</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ps</span><span class="p">(</span><span class="n">tty</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"/dev/"</span><span class="p">))</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">pids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()))</span>
+            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                <span class="k">continue</span>
+        <span class="k">return</span> <span class="n">pids</span></div>
+</div>
 
 
 
@@ -578,7 +637,9 @@
     <span class="k">try</span><span class="p">:</span>
         <span class="n">factory</span> <span class="o">=</span> <span class="n">PROVIDERS</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
     <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown pane provider </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; known: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">PROVIDERS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"unknown pane provider </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; known: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">PROVIDERS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">return</span> <span class="n">factory</span><span class="p">(</span><span class="o">**</span><span class="n">options</span><span class="p">)</span></div>
 
 </pre></div>
@@ -609,7 +670,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a4d587c1"></script>
+</div><script src="../../_static/documentation_options.js?v=84641d2a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -324,7 +324,7 @@ directory or name containing a quote cannot break out.</p></li>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.ITermPanes" title="xa.panes.ITermPanes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ITermPanes</span></code></a>(*[, profile, run, known_profiles])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.ITermPanes" title="xa.panes.ITermPanes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ITermPanes</span></code></a>(*[, profile, run, known_profiles, ps])</p></td>
 <td><p>iTerm2 tabs on a Mac.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.panes.PaneAddress" title="xa.panes.PaneAddress"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PaneAddress</span></code></a>(provider, ref)</p></td>
@@ -351,7 +351,7 @@ directory or name containing a quote cannot break out.</p></li>
 </div>
 <dl class="py class">
 <dt class="sig sig-object py" id="xa.panes.ITermPanes">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">xa.panes.</span></span><span class="sig-name descname"><span class="pre">ITermPanes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known_profiles</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#ITermPanes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.ITermPanes" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">xa.panes.</span></span><span class="sig-name descname"><span class="pre">ITermPanes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known_profiles</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#ITermPanes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.ITermPanes" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>iTerm2 tabs on a Mac. <code class="docutils literal notranslate"><span class="pre">run</span></code> is the AppleScript runner (default:
 <a class="reference internal" href="#xa.panes.osascript_runner" title="xa.panes.osascript_runner"><code class="xref py py-func docutils literal notranslate"><span class="pre">osascript_runner()</span></code></a>); <code class="docutils literal notranslate"><span class="pre">known_profiles</span></code> optionally lists the profile names
@@ -359,6 +359,18 @@ iTerm has, so a typo is an error before the GUI is touched (a typo otherwise ope
 a Default tab and looks like it worked).</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.panes.ITermPanes.pane_pids">
+<span class="sig-name descname"><span class="pre">pane_pids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#ITermPanes.pane_pids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.ITermPanes.pane_pids" title="Link to this definition">¶</a></dt>
+<dd><p>The pids on the tab’s tty (its login shell and what it runs), found through
+iTerm’s <code class="docutils literal notranslate"><span class="pre">tty</span></code> and <code class="docutils literal notranslate"><span class="pre">ps</span> <span class="pre">-t</span></code>; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when iTerm no longer has the tab.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -429,6 +441,18 @@ already did something (a tab opened, then an error) is never repeated.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.panes.PaneProvider.pane_pids">
+<span class="sig-name descname"><span class="pre">pane_pids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#PaneProvider.pane_pids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.PaneProvider.pane_pids" title="Link to this definition">¶</a></dt>
+<dd><p>The pids of the programs running in the pane (a root of each process tree; the
+claude process is one of them or below one). <code class="docutils literal notranslate"><span class="pre">[]</span></code> when the pane is gone.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -569,7 +593,10 @@ caller has no GUI session (<a class="reference internal" href="#xa.panes.NO_GUI_
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">xa.panes</a><ul>
-<li><a class="reference internal" href="#xa.panes.ITermPanes"><code class="docutils literal notranslate"><span class="pre">ITermPanes</span></code></a></li>
+<li><a class="reference internal" href="#xa.panes.ITermPanes"><code class="docutils literal notranslate"><span class="pre">ITermPanes</span></code></a><ul>
+<li><a class="reference internal" href="#xa.panes.ITermPanes.pane_pids"><code class="docutils literal notranslate"><span class="pre">ITermPanes.pane_pids()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#xa.panes.NO_GUI_SESSION"><code class="docutils literal notranslate"><span class="pre">NO_GUI_SESSION</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.PROVIDERS"><code class="docutils literal notranslate"><span class="pre">PROVIDERS</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.PaneAddress"><code class="docutils literal notranslate"><span class="pre">PaneAddress</span></code></a></li>
@@ -578,6 +605,7 @@ caller has no GUI session (<a class="reference internal" href="#xa.panes.NO_GUI_
 <li><a class="reference internal" href="#xa.panes.PaneProvider.capture"><code class="docutils literal notranslate"><span class="pre">PaneProvider.capture()</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.PaneProvider.create"><code class="docutils literal notranslate"><span class="pre">PaneProvider.create()</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.PaneProvider.kill"><code class="docutils literal notranslate"><span class="pre">PaneProvider.kill()</span></code></a></li>
+<li><a class="reference internal" href="#xa.panes.PaneProvider.pane_pids"><code class="docutils literal notranslate"><span class="pre">PaneProvider.pane_pids()</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.PaneProvider.stream_to_file"><code class="docutils literal notranslate"><span class="pre">PaneProvider.stream_to_file()</span></code></a></li>
 </ul>
 </li>
@@ -600,7 +628,7 @@ caller has no GUI session (<a class="reference internal" href="#xa.panes.NO_GUI_
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=a4d587c1"></script>
+</div><script src="../_static/documentation_options.js?v=84641d2a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

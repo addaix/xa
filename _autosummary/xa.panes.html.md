@@ -37,18 +37,18 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 
 ### Classes
 
-| [`ITermPanes`](#xa.panes.ITermPanes)(\*[, profile, run, known_profiles])   | iTerm2 tabs on a Mac.                                                                                                          |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`PaneAddress`](#xa.panes.PaneAddress)(provider, ref)                       | Provider-neutral name of one pane: which provider, and its own reference.                                                      |
-| [`PaneProvider`](#xa.panes.PaneProvider)(\*args, \*\*kwargs)                 | Where panes live.                                                                                                              |
-| [`TmuxPanes`](#xa.panes.TmuxPanes)(\*[, binary])                          | tmux panes, through [`xa.tmux`](xa.tmux.html.md#module-xa.tmux) (`binary` is the tmux executable). |
+| [`ITermPanes`](#xa.panes.ITermPanes)(\*[, profile, run, known_profiles, ps])   | iTerm2 tabs on a Mac.                                                                                                          |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| [`PaneAddress`](#xa.panes.PaneAddress)(provider, ref)                           | Provider-neutral name of one pane: which provider, and its own reference.                                                      |
+| [`PaneProvider`](#xa.panes.PaneProvider)(\*args, \*\*kwargs)                     | Where panes live.                                                                                                              |
+| [`TmuxPanes`](#xa.panes.TmuxPanes)(\*[, binary])                              | tmux panes, through [`xa.tmux`](xa.tmux.html.md#module-xa.tmux) (`binary` is the tmux executable). |
 
 ### Exceptions
 
 | [`PaneUnsupported`](#xa.panes.PaneUnsupported)   | The provider cannot do this (e.g. stream a pane to a file).   |
 |--------------------------------------------------------------------|---------------------------------------------------------------|
 
-### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None)
+### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None, ps=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -56,6 +56,14 @@ iTerm2 tabs on a Mac. `run` is the AppleScript runner (default:
 [`osascript_runner()`](#xa.panes.osascript_runner)); `known_profiles` optionally lists the profile names
 iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens
 a Default tab and looks like it worked).
+
+#### pane_pids(ref)
+
+The pids on the tab’s tty (its login shell and what it runs), found through
+iTerm’s `tty` and `ps -t`; `[]` when iTerm no longer has the tab.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### xa.panes.NO_GUI_SESSION *= ('-609', '-600', 'Connection is invalid')*
 
@@ -106,6 +114,14 @@ Tear the pane down.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### pane_pids(ref)
+
+The pids of the programs running in the pane (a root of each process tree; the
+claude process is one of them or below one). `[]` when the pane is gone.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 #### stream_to_file(ref, path)
 

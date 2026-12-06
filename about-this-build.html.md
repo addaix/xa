@@ -2,18 +2,16 @@
 
 # About this build
 
-This documentation was built on **2026-12-06 10:49 UTC** from commit <a href="https://github.com/addaix/xa/commit/f69a5541e992f338519ffd5c846493cc1e4fedc8"><code>f69a554</code></a> on branch <code>main</code>, for **xa 0.1.21** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 21:29 UTC** from commit <a href="https://github.com/addaix/xa/commit/60708691c022def80c61ccecf6eca8ee9a58d7c5"><code>6070869</code></a> on branch <code>main</code>, for **xa 0.1.22** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.21) is behind the latest release on PyPI (0.1.22): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/f69a5541e992f338519ffd5c846493cc1e4fedc8"><code>f69a5541e992f338519ffd5c846493cc1e4fedc8</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/60708691c022def80c61ccecf6eca8ee9a58d7c5"><code>60708691c022def80c61ccecf6eca8ee9a58d7c5</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -24,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47640348884">47640348884</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47704021661">47704021661</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f69a5541e992f338519ffd5c846493cc1e4fedc8</code> (in the history of the built commit) |
+| Event commit | <code>60708691c022def80c61ccecf6eca8ee9a58d7c5</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.22/">0.1.22</a>, newer than the documented version (0.1.21).
+Latest release: <a href="https://pypi.org/project/xa/0.1.22/">0.1.22</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout f69a5541e992f338519ffd5c846493cc1e4fedc8
+git checkout 60708691c022def80c61ccecf6eca8ee9a58d7c5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

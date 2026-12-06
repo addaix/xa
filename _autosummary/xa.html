@@ -310,7 +310,7 @@
 <td><p>Return the transcript path for <code class="docutils literal notranslate"><span class="pre">(cwd,</span> <span class="pre">session_id)</span></code> if it exists.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.resolve_bridge_url" title="xa.resolve_bridge_url"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_bridge_url</span></code></a>(session_name, *[, ...])</p></td>
-<td><p>Return <code class="docutils literal notranslate"><span class="pre">(url,</span> <span class="pre">source)</span></code> for a live tmux-hosted claude session.</p></td>
+<td><p>Return <code class="docutils literal notranslate"><span class="pre">(url,</span> <span class="pre">source)</span></code> for a live claude session hosted in a pane.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.resume_session" title="xa.resume_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_session</span></code></a>(claude_session_id, *, cwd[, ...])</p></td>
 <td><p>Launch <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">--resume</span> <span class="pre">&lt;id&gt;</span></code> in a new detached tmux session.</p></td>
@@ -958,8 +958,8 @@ second time.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.resolve_bridge_url">
-<span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">resolve_bridge_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session_name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('/home/runner/.claude')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_bin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tmux'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scrape_lines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">400</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_cli.html#resolve_bridge_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.resolve_bridge_url" title="Link to this definition">¶</a></dt>
-<dd><p>Return <code class="docutils literal notranslate"><span class="pre">(url,</span> <span class="pre">source)</span></code> for a live tmux-hosted claude session.</p>
+<span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">resolve_bridge_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session_name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('/home/runner/.claude')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_bin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tmux'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scrape_lines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">400</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">panes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_cli.html#resolve_bridge_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.resolve_bridge_url" title="Link to this definition">¶</a></dt>
+<dd><p>Return <code class="docutils literal notranslate"><span class="pre">(url,</span> <span class="pre">source)</span></code> for a live claude session hosted in a pane.</p>
 <p>Primary path: find the claude descendant pid → read
 <code class="docutils literal notranslate"><span class="pre">~/.claude/sessions/&lt;pid&gt;.json</span></code> → take <code class="docutils literal notranslate"><span class="pre">bridgeSessionId</span></code>.
 Fallback: regex-scrape <code class="docutils literal notranslate"><span class="pre">capture-pane</span></code> output for the full URL.</p>
@@ -1259,7 +1259,7 @@ should use <code class="docutils literal notranslate"><span class="pre">iter_tra
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=a4d587c1"></script>
+</div><script src="../_static/documentation_options.js?v=84641d2a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
