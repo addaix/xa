@@ -464,7 +464,9 @@ def prepare_spawn(
     ctx, ctx_pane_log, _sid = _build_archive_ctx(
         archive_store=archive_store, pane_store=pane_store, archive_id=archive_id
     )
-    explicit_panes = panes  # None: the default tmux, which the handshake reads as before
+    explicit_panes = (
+        panes  # None: the default tmux, which the handshake reads as before
+    )
     panes = panes or pn.TmuxPanes(binary=tmux_bin)
     address = panes.create(name, command=shell_cmd)
     pane_log = pane_log_path or ctx_pane_log
