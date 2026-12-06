@@ -232,6 +232,10 @@ class FakeProvider:
     def kill(self, ref):
         pass
 
+    def pane_pids(self, ref):
+        self.calls.append(("pids", ref))
+        return [4242]
+
     def stream_to_file(self, ref, path):
         self.calls.append(("stream", ref))
         if not self.streams:
@@ -242,7 +246,7 @@ def _spawn(tmp_path, provider):
     from xa import claude_cli as ccli
 
     work = tmp_path / "w"
-    work.mkdir()
+    work.mkdir(exist_ok=True)
     return ccli.prepare_spawn(
         "n1", cwd=str(work), claude_bin="true", claude_home=tmp_path / ".claude",
         pane_log_path=tmp_path / "pane.log", panes=provider,
@@ -283,15 +287,69 @@ def test_the_service_reads_an_unreadable_pane_as_empty_not_as_an_error():
         assert svc._capture_pane(s, lines=5) == ""
 
 
-def test_completing_a_spawn_is_refused_for_a_non_tmux_pane_until_it_is_implemented(
-    tmp_path, monkeypatch
-):
+def test_completing_a_spawn_reads_the_pane_through_its_provider(tmp_path, monkeypatch):
     from xa import claude_cli as ccli
 
     monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
-    pending = _spawn(tmp_path, FakeProvider())
-    with pytest.raises(PaneUnsupported, match="tmux"):
-        ccli.complete_spawn(pending)
+    monkeypatch.setattr(ccli.cfs, "_looks_like_claude", lambda pid: pid == 4242)
+    monkeypatch.setattr(ccli.tm, "descendants", lambda pid: [])
+    monkeypatch.setattr(
+        ccli.cfs,
+        "read_ephemeral_session",
+        lambda pid, **k: {"bridgeSessionId": "b1", "sessionId": "s1"} if pid == 4242 else None,
+    )
+    provider = FakeProvider()
+    result = ccli.complete_spawn(_spawn(tmp_path, provider))
+    assert result.url.endswith("/b1") and result.url_source == "session_file"
+    assert result.claude_pid == 4242 and result.claude_session_id == "s1"
+    pids_calls = [c for c in provider.calls if c[0] == "pids"]
+    assert pids_calls and all(ref == "SID" for _, ref in pids_calls)  # the ref, not the name
+
+
+def test_completing_a_spawn_falls_back_to_the_provider_capture_and_diagnoses(tmp_path, monkeypatch):
+    from xa import claude_cli as ccli
+
+    monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+    monkeypatch.setattr(ccli.cfs, "_looks_like_claude", lambda pid: False)
+    monkeypatch.setattr(ccli.tm, "descendants", lambda pid: [])
+    url = "https://claude.ai/code/session_01ABC"
+    provider = FakeProvider()
+    provider.capture = lambda ref, *, lines=200: f"Remote Control active: {url}"
+    pending = _spawn(tmp_path, provider)
+    result = ccli.complete_spawn(pending)
+    assert result.url == url and result.url_source == "pane_capture"
+    quiet = FakeProvider()
+    quiet.capture = lambda ref, *, lines=200: "nothing here"
+    import dataclasses
+
+    late = dataclasses.replace(_spawn(tmp_path, quiet), deadline=0)
+    result = ccli.complete_spawn(late)
+    assert result.url is None and result.warning  # the diagnosis ran on the provider's capture
+
+
+def test_iterm_pane_pids_come_from_the_tab_tty():
+    seen = {}
+
+    def run(script, args):
+        seen["args"] = list(args)
+        return "/dev/ttys003"
+
+    ps = lambda tty: seen.setdefault("tty", tty) and "101\n 202 \nnot-a-pid\n"
+    assert ITermPanes(run=run, ps=ps).pane_pids("SID") == [101, 202]
+    assert seen["args"] == ["SID"] and seen["tty"] == "ttys003"
+
+
+def test_iterm_pane_pids_are_empty_when_the_tab_is_gone_or_has_no_tty():
+    def gone(script, args):
+        raise RuntimeError("no such tab")
+
+    assert ITermPanes(run=gone, ps=lambda t: "1").pane_pids("S") == []
+    assert ITermPanes(run=lambda s, a: "", ps=lambda t: "1").pane_pids("S") == []
+
+
+def test_tmux_panes_list_pids_through_xa_tmux(monkeypatch):
+    monkeypatch.setattr(panes.tm, "pane_pids", lambda ref, **k: [7] if ref == "w" else [])
+    assert TmuxPanes(binary="t").pane_pids("w") == [7]
 
 
 def test_the_local_host_marks_a_tmux_session_with_the_neutral_fields():

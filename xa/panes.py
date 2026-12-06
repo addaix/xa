@@ -67,6 +67,10 @@ class PaneProvider(Protocol):
     def kill(self, ref: str) -> None:
         """Tear the pane down."""
 
+    def pane_pids(self, ref: str) -> list[int]:
+        """The pids of the programs running in the pane (a root of each process tree; the
+        claude process is one of them or below one). ``[]`` when the pane is gone."""
+
     def stream_to_file(self, ref: str, path: Path) -> None:
         """Append the pane's output to ``path`` as it appears (may raise
         :class:`PaneUnsupported`)."""
@@ -105,6 +109,9 @@ class TmuxPanes:
 
     def stream_to_file(self, ref, path) -> None:
         tm.pipe_pane_to_file(ref, path=Path(path), binary=self.binary)
+
+    def pane_pids(self, ref) -> list[int]:
+        return tm.pane_pids(ref, binary=self.binary)
 
 
 # --------------------------------------------------------------------------- #
@@ -167,6 +174,12 @@ _KILL_SCRIPT = (
     + "    end tell\nend run\n"
 )
 
+_TTY_SCRIPT = (
+    'on run argv\n    set theId to item 1 of argv\n    tell application "iTerm"\n'
+    + _FIND_SESSION.format(action="                        return tty of theSession")
+    + "    end tell\nend run\n"
+)
+
 _NOT_FOUND = (
     "iTerm has no session with that id (iTerm restarted, or the tab was closed)"
 )
@@ -217,6 +230,17 @@ def osascript_runner(
     return runner
 
 
+def _ps_on_tty(tty: str) -> str:
+    """The pids of every process on ``tty`` (a name such as ``ttys003``), one per line."""
+    try:
+        done = subprocess.run(
+            ["ps", "-t", tty, "-o", "pid="], capture_output=True, text=True, timeout=10
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
 class ITermPanes:
     """iTerm2 tabs on a Mac. ``run`` is the AppleScript runner (default:
     :func:`osascript_runner`); ``known_profiles`` optionally lists the profile names
@@ -231,9 +255,11 @@ class ITermPanes:
         profile: str = DFLT_ITERM_PROFILE,
         run: Optional[Runner] = None,
         known_profiles: Optional[Callable[[], Iterable[str]]] = None,
+        ps: Optional[Callable[[str], str]] = None,
     ):
         self.profile = profile
         self._run = run or osascript_runner()
+        self._ps = ps or _ps_on_tty
         self._known_profiles = known_profiles
 
     def address(self, ref: str) -> PaneAddress:
@@ -265,6 +291,23 @@ class ITermPanes:
 
     def stream_to_file(self, ref, path) -> None:
         raise PaneUnsupported("iTerm panes cannot be streamed to a file")
+
+    def pane_pids(self, ref) -> list[int]:
+        """The pids on the tab's tty (its login shell and what it runs), found through
+        iTerm's ``tty`` and ``ps -t``; ``[]`` when iTerm no longer has the tab."""
+        try:
+            tty = self._run(_TTY_SCRIPT, [ref]).strip()
+        except RuntimeError:
+            return []
+        if not tty.startswith("/dev/"):
+            return []
+        pids = []
+        for line in self._ps(tty.removeprefix("/dev/")).splitlines():
+            try:
+                pids.append(int(line.strip()))
+            except ValueError:
+                continue
+        return pids
 
 
 # --------------------------------------------------------------------------- #
