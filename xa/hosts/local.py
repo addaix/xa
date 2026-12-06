@@ -23,6 +23,13 @@ from xa import tmux as tm
 PRE_FIRST_TURN_GRACE_SEC = 120
 
 
+def _pane_fields(tmux_name: Optional[str], tmux_pane: Optional[str]) -> dict:
+    """The provider-neutral pane fields of a tmux session (``{}`` without a terminal),
+    kept beside the tmux-shaped ones while old readers still use those."""
+    ref = tmux_pane or tmux_name
+    return {"pane_provider": "tmux", "pane_ref": ref} if ref else {}
+
+
 class LocalHost:
     """The machine ``xa`` is running on."""
 
@@ -142,6 +149,7 @@ class LocalHost:
                     live_pid=pid if isinstance(pid, int) else None,
                     tmux_name=tmux_name,
                     tmux_pane=tmux_pane,
+                    **_pane_fields(tmux_name, tmux_pane),
                     bridge_session_id=bridge,
                     name=base.name or eph.get("name"),
                     url=f"{ccli.CLAUDE_WEB_BASE}/{bridge}" if bridge else None,
@@ -198,6 +206,7 @@ class LocalHost:
                 attention=attention,
                 attention_hint=attention_hint,
                 tmux_pane=tmux_pane,
+                **_pane_fields(tmux_name, tmux_pane),
             )
 
     # ------------------------------------------------------------------ #
