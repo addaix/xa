@@ -70,16 +70,20 @@ except ImportError:  # pragma: no cover
     pass
 
 
+def _capture_pane(session, *, lines: int) -> str:
+    """The text of ``session``'s pane through its own provider; "" when it cannot be
+    read (an unknown provider, one this server cannot run, a vanished pane)."""
+    address = session.pane_address
+    try:
+        return pn.pane_provider(address.provider).capture(address.ref, lines=lines)
+    except (ValueError, RuntimeError, OSError):  # PaneUnsupported is a RuntimeError
+        return ""
+
+
 # --------------------------------------------------------------------------- #
 # auth: reference HTTP Basic implementation (swappable)
 # --------------------------------------------------------------------------- #
 
-
-
-def _capture_pane(session, *, lines: int) -> str:
-    """The text of ``session``'s pane through its own provider ("" when unreadable)."""
-    address = session.pane_address
-    return pn.pane_provider(address.provider).capture(address.ref, lines=lines)
 
 def make_basic_auth(username: str, password: str) -> Callable[..., Any]:
     """Build a FastAPI dependency that enforces HTTP Basic auth.

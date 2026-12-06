@@ -15,10 +15,6 @@ provider-neutral way to name a pane, so ``Session`` need not carry tmux-shaped f
 
 >>> TmuxPanes().address("work").ref, TmuxPanes().address("work").provider
 ('work', 'tmux')
->>> parse_address("iterm:ABC-1")
-PaneAddress(provider='iterm', ref='ABC-1')
->>> parse_address("work")  # a bare ref is a tmux pane: how old session files read
-PaneAddress(provider='tmux', ref='work')
 >>> str(PaneAddress("iterm", "ABC-1"))
 'iterm:ABC-1'
 """
@@ -29,7 +25,7 @@ import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Protocol, runtime_checkable
+from typing import Optional, Protocol
 
 from xa import tmux as tm
 
@@ -52,25 +48,13 @@ class PaneAddress:
         return f"{self.provider}:{self.ref}"
 
 
-def parse_address(text: str, *, default_provider: str = DFLT_PROVIDER) -> PaneAddress:
-    """The address named by ``text``: ``"<provider>:<ref>"`` for a known provider, else
-    the whole text is a ``default_provider`` ref. A tmux pane ref (``work:@1.%2``) has a
-    colon too: what follows its colon starts with ``@``, which no provider ref does.
-
-    >>> parse_address("work:@1.%2")
-    PaneAddress(provider='tmux', ref='work:@1.%2')
-    """
-    head, sep, rest = text.partition(":")
-    if sep and rest and head in PROVIDERS and not rest.startswith("@"):
-        return PaneAddress(head, rest)
-    return PaneAddress(default_provider, text)
-
-
-@runtime_checkable
 class PaneProvider(Protocol):
     """Where panes live. Implementations: :class:`TmuxPanes`, :class:`ITermPanes`."""
 
     name: str
+
+    def address(self, ref: str) -> PaneAddress:
+        """The :class:`PaneAddress` of a pane of this provider."""
 
     def create(self, name: str, *, command: str, cwd: Optional[str] = None) -> PaneAddress:
         """Start a pane named ``name`` running the shell ``command``; return its address."""
@@ -110,7 +94,12 @@ class TmuxPanes:
         return tm.capture_pane(ref, lines=lines, binary=self.binary)
 
     def kill(self, ref) -> None:
-        tm.kill_session(ref.split(":", 1)[0], binary=self.binary)
+        """A bare session name closes that session; a pane ref
+        (``session:@window.%pane``) closes only that pane, never the workspace."""
+        if ":" in ref:
+            tm.kill_pane(ref, binary=self.binary)
+        else:
+            tm.kill_session(ref, binary=self.binary)
 
     def stream_to_file(self, ref, path) -> None:
         tm.pipe_pane_to_file(ref, path=Path(path), binary=self.binary)
@@ -177,25 +166,45 @@ _KILL_SCRIPT = (
 _NOT_FOUND = "iTerm has no session with that id (iTerm restarted, or the tab was closed)"
 
 
+#: What ``osascript`` says when the caller is outside the GUI's launchd namespace
+#: (an SSH login): only then is the ``launchctl asuser`` retry made, so a failure that
+#: already did something (a tab opened, then an error) is never repeated.
+NO_GUI_SESSION = ("-609", "-600", "Connection is invalid")
+DFLT_OSASCRIPT_TIMEOUT = 30.0  # seconds; a macOS permission prompt over SSH never answers
+
+
 def osascript_runner(
-    *, run=subprocess.run, uid: Optional[int] = None, osascript: str = "osascript"
+    *,
+    run=subprocess.run,
+    uid: Optional[int] = None,
+    osascript: str = "osascript",
+    timeout: float = DFLT_OSASCRIPT_TIMEOUT,
 ) -> Runner:
-    """A :data:`Runner` that tries ``osascript`` directly, then again through
-    ``launchctl asuser <uid>``: an SSH login is not in the GUI's launchd namespace and
-    which one is needed cannot be known up front, so it attempts rather than predicts.
-    ``run`` is the subprocess seam."""
+    """A :data:`Runner` for ``osascript``: directly first, and through
+    ``launchctl asuser <uid>`` (which needs root) only when the direct call says the
+    caller has no GUI session (:data:`NO_GUI_SESSION`). ``run`` is the subprocess seam."""
+
+    def attempt(command):
+        try:
+            return run(command, capture_output=True, text=True, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise RuntimeError(f"osascript could not run: {error}") from error
 
     def runner(script: str, args: Sequence[str]) -> str:
-        uid_ = os.getuid() if uid is None else uid
         direct = [osascript, "-e", script, *args]
-        via_gui = ["launchctl", "asuser", str(uid_), *direct]
-        errors = []
-        for command in (direct, via_gui):
-            done = run(command, capture_output=True, text=True)
-            if done.returncode == 0:
-                return done.stdout.strip()
-            errors.append(done.stderr.strip())
-        raise RuntimeError(f"osascript failed: {errors[-1] or errors[0]}")
+        done = attempt(direct)
+        if done.returncode == 0:
+            return done.stdout.strip()
+        first = done.stderr.strip()
+        if not any(marker in first for marker in NO_GUI_SESSION):
+            raise RuntimeError(f"osascript failed: {first}")
+        uid_ = os.getuid() if uid is None else uid
+        done = attempt(["launchctl", "asuser", str(uid_), *direct])
+        if done.returncode == 0:
+            return done.stdout.strip()
+        raise RuntimeError(
+            f"osascript failed: {first}; via launchctl asuser: {done.stderr.strip()}"
+        )
 
     return runner
 

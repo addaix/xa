@@ -450,7 +450,7 @@ def prepare_spawn(
     if pane_log is not None:
         pane_log.parent.mkdir(parents=True, exist_ok=True)
         try:
-            panes.stream_to_file(name, pane_log)
+            panes.stream_to_file(address.ref, pane_log)
         except pn.PaneUnsupported:
             pane_log = None  # a provider that cannot stream: no pane log
     if ctx is not None:

@@ -11,21 +11,13 @@ from xa.panes import (
     TmuxPanes,
     osascript_runner,
     pane_provider,
-    parse_address,
 )
 
 
-def test_both_providers_satisfy_the_protocol():
-    assert isinstance(TmuxPanes(), panes.PaneProvider)
-    assert isinstance(ITermPanes(run=lambda s, a: ""), panes.PaneProvider)
-
-
-def test_addresses_round_trip_and_old_bare_refs_read_as_tmux():
-    for address in (PaneAddress("iterm", "ABC-1"), PaneAddress("tmux", "work:@1.%2")):
-        assert parse_address(str(address)) == address
-    assert parse_address("work") == PaneAddress("tmux", "work")
-    assert parse_address("work:@1.%2") == PaneAddress("tmux", "work:@1.%2")
-    assert parse_address("iterm:@odd") == PaneAddress("tmux", "iterm:@odd")
+def test_each_provider_addresses_its_own_panes():
+    assert TmuxPanes().address("w") == PaneAddress("tmux", "w")
+    assert ITermPanes(run=lambda s, a: "").address("S") == PaneAddress("iterm", "S")
+    assert str(PaneAddress("iterm", "S")) == "iterm:S"
 
 
 def test_the_registry_builds_providers_and_refuses_unknown_ones():
@@ -40,15 +32,18 @@ def test_tmux_panes_delegate_to_xa_tmux(monkeypatch, tmp_path):
     monkeypatch.setattr(panes.tm, "new_session", lambda n, **k: calls.append(("new", n, k)))
     monkeypatch.setattr(panes.tm, "capture_pane", lambda r, **k: calls.append(("cap", r, k)) or "text")
     monkeypatch.setattr(panes.tm, "kill_session", lambda n, **k: calls.append(("kill", n, k)))
+    monkeypatch.setattr(panes.tm, "kill_pane", lambda n, **k: calls.append(("killpane", n, k)))
     monkeypatch.setattr(panes.tm, "pipe_pane_to_file", lambda n, **k: calls.append(("pipe", n, k)))
     p = TmuxPanes(binary="mytmux")
     assert p.create("w", command="claude") == PaneAddress("tmux", "w")
     assert p.capture("w:@1.%2", lines=5) == "text"
-    p.kill("w:@1.%2")  # a pane ref tears down its session
+    p.kill("w:@1.%2")  # a pane ref closes that pane only, never the shared workspace
+    p.kill("w")  # a bare name closes the session
     p.stream_to_file("w", tmp_path / "log")
     assert calls == [
         ("new", "w", {"command": "claude", "binary": "mytmux"}),
         ("cap", "w:@1.%2", {"lines": 5, "binary": "mytmux"}),
+        ("killpane", "w:@1.%2", {"binary": "mytmux"}),
         ("kill", "w", {"binary": "mytmux"}),
         ("pipe", "w", {"path": tmp_path / "log", "binary": "mytmux"}),
     ]
@@ -124,28 +119,59 @@ def test_iterm_cannot_stream_to_a_file(tmp_path):
         ITermPanes(run=Recorder()).stream_to_file("S1", tmp_path / "x")
 
 
-def test_osascript_runner_tries_direct_then_the_gui_namespace():
-    seen = []
+class Done:
+    def __init__(self, code, out="", err=""):
+        self.returncode, self.stdout, self.stderr = code, out, err
 
-    class Done:
-        def __init__(self, code, out="", err=""):
-            self.returncode, self.stdout, self.stderr = code, out, err
+
+def test_osascript_runner_retries_in_the_gui_namespace_only_when_it_has_none():
+    seen = []
 
     def run(command, **kw):
         seen.append(command)
-        return Done(1, err="no gui") if command[0] == "osascript" else Done(0, " ok \n")
+        if command[0] == "osascript":
+            return Done(1, err="execution error: Connection is invalid. (-609)")
+        return Done(0, " ok \n")
 
     assert osascript_runner(run=run, uid=501)("SCRIPT", ["a", "b"]) == "ok"
     assert seen[0] == ["osascript", "-e", "SCRIPT", "a", "b"]
     assert seen[1] == ["launchctl", "asuser", "501", "osascript", "-e", "SCRIPT", "a", "b"]
 
 
-def test_osascript_runner_reports_the_last_error_when_both_fail():
-    class Done:
-        returncode, stdout, stderr = 1, "", "not allowed (-1743)"
+def test_osascript_runner_does_not_repeat_a_call_that_already_acted():
+    seen = []
+
+    def run(command, **kw):
+        seen.append(command)
+        return Done(1, err="not allowed assistive access (-1743)")
 
     with pytest.raises(RuntimeError, match="-1743"):
-        osascript_runner(run=lambda c, **k: Done(), uid=1)("S", [])
+        osascript_runner(run=run, uid=1)("S", [])
+    assert len(seen) == 1  # no second tab
+
+
+def test_osascript_runner_reports_both_errors_when_the_retry_fails_too():
+    def run(command, **kw):
+        err = "(-609)" if command[0] == "osascript" else "must be root"
+        return Done(1, err=err)
+
+    with pytest.raises(RuntimeError, match=r"-609.*must be root"):
+        osascript_runner(run=run, uid=1)("S", [])
+
+
+def test_osascript_runner_turns_a_missing_binary_and_a_hang_into_runtime_errors():
+    import subprocess
+
+    def missing(command, **kw):
+        raise FileNotFoundError("osascript")
+
+    def hangs(command, **kw):
+        assert kw["timeout"] == 3
+        raise subprocess.TimeoutExpired(command, 3)
+
+    for run in (missing, hangs):
+        with pytest.raises(RuntimeError, match="could not run"):
+            osascript_runner(run=run, timeout=3)("S", [])
 
 
 # --- the seam in use: Session addresses, spawn through a provider ---------------------
@@ -179,12 +205,15 @@ def test_the_neutral_fields_win_and_name_any_provider():
 
 
 def test_the_http_host_reads_old_rows_and_new_rows(monkeypatch):
-    import inspect
+    from xa.hosts import HTTPHost
 
-    from xa.hosts import http
-
-    source = inspect.getsource(http)
-    assert 'row.get("pane_provider")' in source and 'row.get("tmux_pane")' in source
+    old = dict(id="a", state="live", tmux_name="w", tmux_pane="w:@1.%2")
+    new = dict(id="b", state="live", pane_provider="iterm", pane_ref="SID")
+    host = HTTPHost("remote", base_url="http://unused")
+    monkeypatch.setattr(host, "_request", lambda *a, **k: {"sessions": [old, new]})
+    a, b = list(host.iter_sessions())
+    assert a.pane_address == PaneAddress("tmux", "w:@1.%2")  # an old server's row
+    assert b.pane_address == PaneAddress("iterm", "SID")
 
 
 class FakeProvider:
@@ -227,15 +256,31 @@ def test_prepare_spawn_creates_the_pane_through_the_given_provider(tmp_path, mon
     provider = FakeProvider()
     pending = _spawn(tmp_path, provider)
     assert pending.address == PaneAddress("iterm", "SID")
-    assert provider.calls == [("create", "n1"), ("stream", "n1")]
+    assert provider.calls == [("create", "n1"), ("stream", "SID")]  # the ref, not the name
 
 
 def test_a_provider_that_cannot_stream_spawns_without_a_pane_log(tmp_path, monkeypatch):
     from xa import claude_cli as ccli
 
     monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+    emitted = []
+
+    class Ctx:
+        def emit_created(self, **kw):
+            emitted.append(kw)
+
+    monkeypatch.setattr(ccli, "_build_archive_ctx", lambda **k: (Ctx(), None, None))
     pending = _spawn(tmp_path, FakeProvider(streams=False))
     assert pending.address.provider == "iterm"
+    assert emitted[0]["pane_log"] is None  # nothing is claimed to be logged
+
+
+def test_the_service_reads_an_unreadable_pane_as_empty_not_as_an_error():
+    from xa import service as svc
+
+    for provider in ("iterm", "screen"):  # no osascript here / an unknown provider
+        s = _session(pane_provider=provider, pane_ref="x")
+        assert svc._capture_pane(s, lines=5) == ""
 
 
 def test_completing_a_spawn_is_refused_for_a_non_tmux_pane_until_it_is_implemented(
