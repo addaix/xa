@@ -143,6 +143,8 @@ class HTTPHost:
                     attention=row.get("attention"),
                     attention_hint=row.get("attention_hint"),
                     tmux_pane=row.get("tmux_pane"),
+                    pane_provider=row.get("pane_provider"),
+                    pane_ref=row.get("pane_ref"),
                 )
             except TypeError:
                 # Server's Session shape drifted — skip rather than raise.

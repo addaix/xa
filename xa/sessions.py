@@ -13,6 +13,7 @@ from typing import Iterable, Iterator, Literal, Mapping, Optional
 
 from xa import claude_cli as ccli
 from xa import claude_fs as cfs
+from xa.panes import DFLT_PROVIDER, PaneAddress
 
 
 SessionState = Literal["live", "archived", "transcript_only"]
@@ -70,6 +71,21 @@ class Session:
     # send-keys) — a bare session name resolves to the *active* pane,
     # which may be a different window in a shared workspace.
     tmux_pane: Optional[str] = None
+    # Provider-neutral address of the session's terminal pane (see
+    # :mod:`xa.panes`): the provider ("tmux", "iterm") and its own reference
+    # (a tmux pane ref, an iTerm session id). ``tmux_name`` / ``tmux_pane`` stay
+    # filled for tmux sessions (old servers and files only have those): read the
+    # address through :attr:`pane_address`, which falls back to them.
+    pane_provider: Optional[str] = None
+    pane_ref: Optional[str] = None
+
+    @property
+    def pane_address(self) -> Optional[PaneAddress]:
+        """Where this session's pane is, or ``None`` (a session with no terminal)."""
+        if self.pane_ref:
+            return PaneAddress(self.pane_provider or DFLT_PROVIDER, self.pane_ref)
+        ref = self.tmux_pane or self.tmux_name
+        return PaneAddress(DFLT_PROVIDER, ref) if ref else None
 
 
 def _session_from_transcript_meta(

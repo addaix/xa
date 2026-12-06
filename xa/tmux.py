@@ -147,6 +147,14 @@ def kill_session(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> None:
         raise RuntimeError(f"tmux kill-session failed: {out.stderr.strip()}")
 
 
+def kill_pane(ref: str, *, binary: str = DEFAULT_TMUX_BIN) -> None:
+    """Close exactly one pane (``session:@window.%pane``), leaving its session and the
+    other windows of a shared workspace alone."""
+    out = _run([binary, "kill-pane", "-t", pane_target(ref)])
+    if out.returncode != 0:
+        raise RuntimeError(f"tmux kill-pane failed: {out.stderr.strip()}")
+
+
 def rename_session(
     old_name: str, new_name: str, *, binary: str = DEFAULT_TMUX_BIN
 ) -> None:

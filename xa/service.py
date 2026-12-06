@@ -29,6 +29,7 @@ from typing import Any, Callable, Iterable, Optional
 from xa import archive as arch
 from xa import claude_cli as ccli
 from xa import claude_fs as cfs
+from xa import panes as pn
 from xa import revive as rv
 from xa import sessions as sess
 from xa import store as st
@@ -67,6 +68,16 @@ try:  # pragma: no cover - optional dep
         hidden: bool = True
 except ImportError:  # pragma: no cover
     pass
+
+
+def _capture_pane(session, *, lines: int) -> str:
+    """The text of ``session``'s pane through its own provider; "" when it cannot be
+    read (an unknown provider, one this server cannot run, a vanished pane)."""
+    address = session.pane_address
+    try:
+        return pn.pane_provider(address.provider).capture(address.ref, lines=lines)
+    except (ValueError, RuntimeError, OSError):  # PaneUnsupported is a RuntimeError
+        return ""
 
 
 # --------------------------------------------------------------------------- #
@@ -447,10 +458,10 @@ def build_api(
                 if out["forensics"]["transcript_path"]
                 else None
             )
-        if s.state == "live" and (s.tmux_pane or s.tmux_name):
-            # Prefer the exact claude pane — a bare session name targets
-            # the *active* pane, which may be a different window.
-            out["pane_tail"] = tm.capture_pane(s.tmux_pane or s.tmux_name, lines=80)
+        if s.state == "live" and s.pane_address:
+            # The exact claude pane (a tmux pane ref beats the bare session
+            # name, which targets the *active* pane of a shared workspace).
+            out["pane_tail"] = _capture_pane(s, lines=80)
         return out
 
     @app.get("/sessions/{id}/diagnose")
@@ -499,8 +510,8 @@ def build_api(
         # Pane tail. Live: capture from tmux. Archived: read from pane store.
         oom_markers: tuple[str, ...] = ()
         pane_tail: Optional[str] = None
-        if s.state == "live" and (s.tmux_pane or s.tmux_name):
-            pane_tail = tm.capture_pane(s.tmux_pane or s.tmux_name, lines=80)
+        if s.state == "live" and s.pane_address:
+            pane_tail = _capture_pane(s, lines=80)
         elif archive_rec is not None and archive_rec.id in panes:
             cap = max(1024, tail_kb * 1024)
             try:
