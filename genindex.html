@@ -213,6 +213,7 @@
 <li class="toctree-l4"><a class="reference internal" href="_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.panes.html">xa.panes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.push.html">xa.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.recovery.html">xa.recovery</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.revive.html">xa.revive</a></li>
@@ -275,20 +276,22 @@
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.ACTIONABLE">ACTIONABLE (in module xa.revive)</a>
 </li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.address">address() (xa.panes.PaneProvider method)</a>
+</li>
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.ALL_FLAGS">ALL_FLAGS (in module xa.claude_cli)</a>
 </li>
         <li><a href="_autosummary/xa.service.html#xa.service.allow_all">allow_all() (in module xa.service)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.API_STALLED">API_STALLED (in module xa.revive)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.append_hidden">append_hidden() (in module xa)</a>
 
         <ul>
           <li><a href="_autosummary/xa.archive.html#xa.archive.append_hidden">(in module xa.archive)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.append_label">append_label() (in module xa)</a>
 
         <ul>
@@ -341,6 +344,8 @@
 </li>
         <li><a href="_autosummary/xa.service.html#xa.service.Captcha">Captcha (class in xa.service)</a>
 </li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.capture">capture() (xa.panes.PaneProvider method)</a>
+</li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.capture_pane">capture_pane() (in module xa.tmux)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.check">check() (in module xa.revive)</a>
@@ -364,6 +369,8 @@
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.complete_spawn">complete_spawn() (in module xa.claude_cli)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.CONNECTED">CONNECTED (in module xa.revive)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.create">create() (xa.panes.PaneProvider method)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -573,6 +580,8 @@
           <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.iter_transcript_files">(in module xa.claude_fs)</a>
 </li>
         </ul></li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.ITermPanes">ITermPanes (class in xa.panes)</a>
+</li>
     </ul></td>
   </tr></table>
 </section>
@@ -595,7 +604,17 @@
   <h2>K</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.kill">kill() (xa.panes.PaneProvider method)</a>
+
+        <ul>
+          <li><a href="_autosummary/xa.panes.html#xa.panes.TmuxPanes.kill">(xa.panes.TmuxPanes method)</a>
+</li>
+        </ul></li>
         <li><a href="_autosummary/xa.cli.html#xa.cli.kill_cmd">kill_cmd() (in module xa.cli)</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.tmux.html#xa.tmux.kill_pane">kill_pane() (in module xa.tmux)</a>
 </li>
         <li><a href="_autosummary/xa.html#xa.kill_session">kill_session() (in module xa)</a>
 
@@ -603,8 +622,6 @@
           <li><a href="_autosummary/xa.sessions.html#xa.sessions.kill_session">(in module xa.sessions)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.KNOWN_MODES">KNOWN_MODES (in module xa.claude_env)</a>
 </li>
     </ul></td>
@@ -715,6 +732,8 @@
 </li>
           <li><a href="_autosummary/xa.hosts.ssh.html#module-xa.hosts.ssh">xa.hosts.ssh</a>
 </li>
+          <li><a href="_autosummary/xa.panes.html#module-xa.panes">xa.panes</a>
+</li>
           <li><a href="_autosummary/xa.push.html#module-xa.push">xa.push</a>
 </li>
           <li><a href="_autosummary/xa.recovery.html#module-xa.recovery">xa.recovery</a>
@@ -746,15 +765,17 @@
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.NEEDS_LOGIN">NEEDS_LOGIN (in module xa.revive)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.revive.html#xa.revive.NEEDS_TRUST">NEEDS_TRUST (in module xa.revive)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.new_archive_id">new_archive_id() (in module xa.claude_cli)</a>
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.new_session">new_session() (in module xa.tmux)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.NO_CLAUDE">NO_CLAUDE (in module xa.revive)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.NO_GUI_SESSION">NO_GUI_SESSION (in module xa.panes)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -764,12 +785,14 @@
   <h2>O</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.OTLP_HEADERS_VAR">OTLP_HEADERS_VAR (in module xa.claude_env)</a>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.osascript_runner">osascript_runner() (in module xa.panes)</a>
 </li>
-        <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.OtlpTraces">OtlpTraces (class in xa.claude_env)</a>
+        <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.OTLP_HEADERS_VAR">OTLP_HEADERS_VAR (in module xa.claude_env)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.OtlpTraces">OtlpTraces (class in xa.claude_env)</a>
+</li>
         <li><a href="_autosummary/xa.html#xa.overlays">overlays() (in module xa)</a>
 
         <ul>
@@ -784,6 +807,12 @@
   <h2>P</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.html#xa.Session.pane_address">pane_address (xa.Session property)</a>
+
+        <ul>
+          <li><a href="_autosummary/xa.sessions.html#xa.sessions.Session.pane_address">(xa.sessions.Session property)</a>
+</li>
+        </ul></li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.pane_count">pane_count() (in module xa.tmux)</a>
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.pane_current_path">pane_current_path() (in module xa.tmux)</a>
@@ -792,13 +821,21 @@
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.pane_pids">pane_pids() (in module xa.tmux)</a>
 </li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.pane_provider">pane_provider() (in module xa.panes)</a>
+</li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.pane_target">pane_target() (in module xa.tmux)</a>
 </li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneAddress">PaneAddress (class in xa.panes)</a>
+</li>
         <li><a href="_autosummary/xa.archive.html#xa.archive.PaneInspection">PaneInspection (class in xa.archive)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider">PaneProvider (class in xa.panes)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.PaneRef">PaneRef (class in xa.revive)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.PaneState">PaneState (class in xa.revive)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneUnsupported">PaneUnsupported</a>
 </li>
         <li><a href="_autosummary/xa.recovery.html#xa.recovery.parse_last_stamp">parse_last_stamp() (in module xa.recovery)</a>
 </li>
@@ -808,14 +845,14 @@
           <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.parse_project_slug">(in module xa.claude_fs)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.FileStore.path_for">path_for() (xa.FileStore method)</a>
 
         <ul>
           <li><a href="_autosummary/xa.store.html#xa.store.FileStore.path_for">(xa.store.FileStore method)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.PendingSpawn">PendingSpawn (class in xa.claude_cli)</a>
 </li>
         <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.permission_args">permission_args() (in module xa.claude_env)</a>
@@ -837,6 +874,8 @@
         <li><a href="_autosummary/xa.revive.html#xa.revive.prompt_is_clear">prompt_is_clear() (in module xa.revive)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.PROMPT_LINE">PROMPT_LINE (in module xa.revive)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PROVIDERS">PROVIDERS (in module xa.panes)</a>
 </li>
         <li><a href="_autosummary/xa.push.html#xa.push.push">push() (in module xa.push)</a>
 </li>
@@ -938,6 +977,8 @@
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.ReviveAction">ReviveAction (class in xa.revive)</a>
 </li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.Runner">Runner (in module xa.panes)</a>
+</li>
     </ul></td>
   </tr></table>
 </section>
@@ -1014,6 +1055,8 @@
         </ul></li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.PaneRef.status">status (xa.revive.PaneRef attribute)</a>
 </li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.stream_to_file">stream_to_file() (xa.panes.PaneProvider method)</a>
+</li>
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.supported_cli_flags">supported_cli_flags() (in module xa.claude_cli)</a>
 </li>
         <li><a href="_autosummary/xa.hosts.http.html#xa.hosts.http.HTTPHost.sync">sync() (xa.hosts.http.HTTPHost method)</a>
@@ -1059,6 +1102,8 @@
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.tmux_session_dedicated_to">tmux_session_dedicated_to() (in module xa.claude_cli)</a>
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.TmuxPane">TmuxPane (class in xa.tmux)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.TmuxPanes">TmuxPanes (class in xa.panes)</a>
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.TmuxSession">TmuxSession (class in xa.tmux)</a>
 </li>
@@ -1222,6 +1267,13 @@
 </li>
         </ul></li>
         <li>
+    xa.panes
+
+        <ul>
+          <li><a href="_autosummary/xa.panes.html#module-xa.panes">module</a>
+</li>
+        </ul></li>
+        <li>
     xa.push
 
         <ul>
@@ -1309,7 +1361,7 @@
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=0d95f3a7"></script>
+</div><script src="_static/documentation_options.js?v=a4d587c1"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

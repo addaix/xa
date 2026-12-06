@@ -214,6 +214,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.panes.html">xa.panes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.push.html">xa.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.recovery.html">xa.recovery</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.revive.html">xa.revive</a></li>
@@ -425,6 +426,17 @@
     <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"kill-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">session_target</span><span class="p">(</span><span class="n">name</span><span class="p">)])</span>
     <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tmux kill-session failed: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="kill_pane">
+<a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.kill_pane">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">kill_pane</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Close exactly one pane (``session:@window.%pane``), leaving its session and the</span>
+<span class="sd">    other windows of a shared workspace alone."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"kill-pane"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">pane_target</span><span class="p">(</span><span class="n">ref</span><span class="p">)])</span>
+    <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tmux kill-pane failed: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="rename_session">
@@ -728,7 +740,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=0d95f3a7"></script>
+</div><script src="../../_static/documentation_options.js?v=a4d587c1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

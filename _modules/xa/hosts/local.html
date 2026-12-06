@@ -214,6 +214,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.panes.html">xa.panes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.push.html">xa.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.recovery.html">xa.recovery</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.revive.html">xa.revive</a></li>
@@ -283,6 +284,13 @@
 <span class="c1"># it as likely wedged on a startup-time TUI prompt. Two minutes is well</span>
 <span class="c1"># past any normal first-turn latency.</span>
 <span class="n">PRE_FIRST_TURN_GRACE_SEC</span> <span class="o">=</span> <span class="mi">120</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pane_fields</span><span class="p">(</span><span class="n">tmux_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">tmux_pane</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The provider-neutral pane fields of a tmux session (``{}`` without a terminal),</span>
+<span class="sd">    kept beside the tmux-shaped ones while old readers still use those."""</span>
+    <span class="n">ref</span> <span class="o">=</span> <span class="n">tmux_pane</span> <span class="ow">or</span> <span class="n">tmux_name</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"pane_provider"</span><span class="p">:</span> <span class="s2">"tmux"</span><span class="p">,</span> <span class="s2">"pane_ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">}</span> <span class="k">if</span> <span class="n">ref</span> <span class="k">else</span> <span class="p">{}</span>
 
 
 <div class="viewcode-block" id="LocalHost">
@@ -406,6 +414,7 @@
                     <span class="n">live_pid</span><span class="o">=</span><span class="n">pid</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
                     <span class="n">tmux_name</span><span class="o">=</span><span class="n">tmux_name</span><span class="p">,</span>
                     <span class="n">tmux_pane</span><span class="o">=</span><span class="n">tmux_pane</span><span class="p">,</span>
+                    <span class="o">**</span><span class="n">_pane_fields</span><span class="p">(</span><span class="n">tmux_name</span><span class="p">,</span> <span class="n">tmux_pane</span><span class="p">),</span>
                     <span class="n">bridge_session_id</span><span class="o">=</span><span class="n">bridge</span><span class="p">,</span>
                     <span class="n">name</span><span class="o">=</span><span class="n">base</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
                     <span class="n">url</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ccli</span><span class="o">.</span><span class="n">CLAUDE_WEB_BASE</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">bridge</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">bridge</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
@@ -462,6 +471,7 @@
                 <span class="n">attention</span><span class="o">=</span><span class="n">attention</span><span class="p">,</span>
                 <span class="n">attention_hint</span><span class="o">=</span><span class="n">attention_hint</span><span class="p">,</span>
                 <span class="n">tmux_pane</span><span class="o">=</span><span class="n">tmux_pane</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">_pane_fields</span><span class="p">(</span><span class="n">tmux_name</span><span class="p">,</span> <span class="n">tmux_pane</span><span class="p">),</span>
             <span class="p">)</span>
 
     <span class="c1"># ------------------------------------------------------------------ #</span>
@@ -523,7 +533,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=0d95f3a7"></script>
+</div><script src="../../../_static/documentation_options.js?v=a4d587c1"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

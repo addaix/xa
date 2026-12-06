@@ -214,6 +214,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.panes.html">xa.panes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.push.html">xa.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.recovery.html">xa.recovery</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../_autosummary/xa.revive.html">xa.revive</a></li>
@@ -407,6 +408,8 @@
                     <span class="n">attention</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attention"</span><span class="p">),</span>
                     <span class="n">attention_hint</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attention_hint"</span><span class="p">),</span>
                     <span class="n">tmux_pane</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_pane"</span><span class="p">),</span>
+                    <span class="n">pane_provider</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pane_provider"</span><span class="p">),</span>
+                    <span class="n">pane_ref</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pane_ref"</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
                 <span class="c1"># Server's Session shape drifted — skip rather than raise.</span>
@@ -514,7 +517,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=0d95f3a7"></script>
+</div><script src="../../../_static/documentation_options.js?v=a4d587c1"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

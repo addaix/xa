@@ -10,6 +10,7 @@ xa.tmux
    
       capture_pane
       descendants
+      kill_pane
       kill_session
       list_panes
       list_sessions

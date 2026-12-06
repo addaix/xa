@@ -1,0 +1,36 @@
+xa.panes
+========
+
+.. automodule:: xa.panes
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Runner
+      NO_GUI_SESSION
+      PROVIDERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      osascript_runner
+      pane_provider
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ITermPanes
+      PaneAddress
+      PaneProvider
+      TmuxPanes
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      PaneUnsupported
+   

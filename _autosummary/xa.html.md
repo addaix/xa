@@ -168,7 +168,7 @@ Non-existent remote directories are tolerated (rsync returns 23).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* xa.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None)
+### *class* xa.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None, pane_provider=None, pane_ref=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -177,6 +177,10 @@ Canonical session record — valid across hosts and states.
 Fields that don’t apply to a given state are `None`. Discovery
 functions return fresh instances; callers should treat it as
 immutable.
+
+#### *property* pane_address *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[PaneAddress](xa.panes.html.md#xa.panes.PaneAddress)]*
+
+Where this session’s pane is, or `None` (a session with no terminal).
 
 ### *class* xa.Settings(cache_dir, stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux')
 
@@ -566,6 +570,7 @@ True
 | [`cli`](xa.cli.html.md#module-xa.cli)               | Command-line interface for `xa`.                                                                    |
 | [`config`](xa.config.html.md#module-xa.config)         | TOML config loader for `xa`.                                                                        |
 | [`hosts`](xa.hosts.html.md#module-xa.hosts)           | Host abstraction — local, SSH, HTTP backends.                                                       |
+| [`panes`](xa.panes.html.md#module-xa.panes)           | Pane providers: where a session's terminal lives (tmux on a server, iTerm on a Mac).                |
 | [`push`](xa.push.html.md#module-xa.push)             | `xa push`: mirror this machine's live sessions into another host's xa cache.                        |
 | [`recovery`](xa.recovery.html.md#module-xa.recovery)     | Bring back the sessions a shutdown killed, each as it was launched.                                 |
 | [`revive`](xa.revive.html.md#module-xa.revive)         | Detect — and reconnect — Claude Code panes whose Remote Control dropped.                            |

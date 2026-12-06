@@ -1,4 +1,4 @@
-> built 2026-12-05 18:04 UTC from ade1af6 (main) · xa 0.1.20. Details: build_info.json
+> built 2026-12-06 10:49 UTC from f69a554 (main) · xa 0.1.21. Details: build_info.json
 
 # index.html.md
 
@@ -429,6 +429,10 @@ api = build_api(
 outer_app.mount("/api/xa", api)
 ```
 
+### Where a session’s terminal lives (pane providers)
+
+`xa.panes` is the one seam between xa and a terminal: a `PaneProvider` creates a pane running a command, captures its text, and tears it down, and a `PaneAddress` (`provider` + `ref`) names a pane. tmux is the default (`TmuxPanes`); `ITermPanes` drives an iTerm2 tab on a Mac through `osascript` (values reach AppleScript as arguments, never in the script text). `Session.pane_address` reads the new `pane_provider` / `pane_ref` fields and falls back to the older `tmux_name` / `tmux_pane`, so existing session files and servers keep working. Spawning a session on a Mac host through this seam is not wired up yet.
+
 ## HTTP API surface
 
 | Method   | Path                      | Purpose                                                      |
@@ -676,7 +680,7 @@ anything.
 | [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...]) | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
 | [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.             |
 | [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.             |
-| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the tmux session and return without waiting for the URL.                  |
+| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the session's pane and return without waiting for the URL.                |
 | [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])       | Return `(url, source)` for a live tmux-hosted claude session.                    |
 | [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...]) | Launch `claude --resume <id>` in a new detached tmux session.                    |
 | [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])   | Create a detached tmux session running `claude` in `cwd`.                        |
@@ -686,15 +690,15 @@ anything.
 
 ### Classes
 
-| [`PendingSpawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.PendingSpawn)(name, cwd, claude_home, ...)      | A launched tmux session whose bridge-URL handshake hasn't finished.   |
-|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)(name, cwd, claude_pid, ...[, ...]) | What `spawn_session` / `resume_session` return to the caller.         |
+| [`PendingSpawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.PendingSpawn)(name, cwd, claude_home, ...[, ...])   | A launched tmux session whose bridge-URL handshake hasn't finished.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)(name, cwd, claude_pid, ...[, ...])     | What `spawn_session` / `resume_session` return to the caller.         |
 
 ### xa.claude_cli.ALL_FLAGS *= frozenset({'--allow-dangerously-skip-permissions', '--dangerously-skip-permissions', '--effort', '--model', '--name', '--permission-mode', '--remote-control'})*
 
 Every flag `_claude_argv()` can write, for a command composed without probing a binary.
 
-### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx)
+### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -719,6 +723,10 @@ Blocking half of the spawn: wait for the URL, then report.
 Safe to call from a background thread — all state it touches (tmux,
 `~/.claude/sessions/`, the append-only events log) is shared
 machine-wide, not per-process.
+
+The URL wait and the pid walk read tmux, so a pane hosted by another provider is
+refused here until that provider can answer them (a Mac host, part 2 of the
+pane-provider work).
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -785,9 +793,12 @@ unrelated process. Uses `/proc` where available, `ps` otherwise.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
 
-Launch the tmux session and return without waiting for the URL.
+Launch the session’s pane and return without waiting for the URL.
+
+`panes` is the [`xa.panes.PaneProvider`](_autosummary/xa.panes.html.md#xa.panes.PaneProvider) that hosts the pane (default:
+tmux, with `tmux_bin`).
 
 Composes per-session claude flags (`--name` / `--model` /
 `--effort` / `--remote-control`) when the installed binary
@@ -2319,7 +2330,7 @@ Non-existent remote directories are tolerated (rsync returns 23).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* xa.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None)
+### *class* xa.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None, pane_provider=None, pane_ref=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2328,6 +2339,10 @@ Canonical session record — valid across hosts and states.
 Fields that don’t apply to a given state are `None`. Discovery
 functions return fresh instances; callers should treat it as
 immutable.
+
+#### *property* pane_address *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[PaneAddress](_autosummary/xa.panes.html.md#xa.panes.PaneAddress)]*
+
+Where this session’s pane is, or `None` (a session with no terminal).
 
 ### *class* xa.Settings(cache_dir, stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux')
 
@@ -2717,6 +2732,7 @@ True
 | [`cli`](_autosummary/xa.cli.html.md#module-xa.cli)               | Command-line interface for `xa`.                                                                    |
 | [`config`](_autosummary/xa.config.html.md#module-xa.config)         | TOML config loader for `xa`.                                                                        |
 | [`hosts`](_autosummary/xa.hosts.html.md#module-xa.hosts)           | Host abstraction — local, SSH, HTTP backends.                                                       |
+| [`panes`](_autosummary/xa.panes.html.md#module-xa.panes)           | Pane providers: where a session's terminal lives (tmux on a server, iTerm on a Mac).                |
 | [`push`](_autosummary/xa.push.html.md#module-xa.push)             | `xa push`: mirror this machine's live sessions into another host's xa cache.                        |
 | [`recovery`](_autosummary/xa.recovery.html.md#module-xa.recovery)     | Bring back the sessions a shutdown killed, each as it was launched.                                 |
 | [`revive`](_autosummary/xa.revive.html.md#module-xa.revive)         | Detect — and reconnect — Claude Code panes whose Remote Control dropped.                            |
@@ -2725,6 +2741,176 @@ True
 | [`store`](_autosummary/xa.store.html.md#module-xa.store)           | Minimal key-value and append-log storage.                                                           |
 | [`telemetry`](_autosummary/xa.telemetry.html.md#module-xa.telemetry)   | Named telemetry profiles: where a session's OTLP trace export goes, and where its credentials live. |
 | [`tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux)             | Pure tmux wrappers.                                                                                 |
+
+
+# _autosummary/xa.panes.html.md
+
+# xa.panes
+
+Pane providers: where a session’s terminal lives (tmux on a server, iTerm on a Mac).
+
+Everything xa does with a session’s terminal is four verbs: **create** a pane running a
+command, **capture** its text, **address** it later, **tear it down**. A
+[`PaneProvider`](_autosummary/xa.panes.html.md#xa.panes.PaneProvider) is that, and a [`PaneAddress`](_autosummary/xa.panes.html.md#xa.panes.PaneAddress) (`provider` + `ref`) is the
+provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fields.
+
+- [`TmuxPanes`](_autosummary/xa.panes.html.md#xa.panes.TmuxPanes): the default; a thin layer over [`xa.tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux). Its `ref` is the
+  tmux session name or a full pane ref (`session:@window.%pane`). Panes survive
+  disconnection.
+- [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes): an iTerm2 tab on a Mac, driven through an injected `osascript`
+  runner. Its `ref` is the iTerm session id, valid while iTerm runs. Every value
+  reaches AppleScript through `on run argv`, never spliced into the script text, so a
+  directory or name containing a quote cannot break out.
+
+```pycon
+>>> TmuxPanes().address("work").ref, TmuxPanes().address("work").provider
+('work', 'tmux')
+>>> str(PaneAddress("iterm", "ABC-1"))
+'iterm:ABC-1'
+```
+
+### Module Attributes
+
+| [`Runner`](_autosummary/xa.panes.html.md#xa.panes.Runner)         | runs AppleScript with `args` as `argv`.                                                                                                                                                                                               |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NO_GUI_SESSION`](_autosummary/xa.panes.html.md#xa.panes.NO_GUI_SESSION) | What `osascript` says when the caller is outside the GUI's launchd namespace (an SSH login): only then is the `launchctl asuser` retry made, so a failure that already did something (a tab opened, then an error) is never repeated. |
+| [`PROVIDERS`](_autosummary/xa.panes.html.md#xa.panes.PROVIDERS)      | Provider name -> factory (keyword arguments are the provider's own options).                                                                                                                                                          |
+
+### Functions
+
+| [`osascript_runner`](_autosummary/xa.panes.html.md#xa.panes.osascript_runner)(\*[, run, uid, osascript, ...])   | A [`Runner`](_autosummary/xa.panes.html.md#xa.panes.Runner) for `osascript`: directly first, and through `launchctl asuser <uid>` (which needs root) only when the direct call says the caller has no GUI session ([`NO_GUI_SESSION`](_autosummary/xa.panes.html.md#xa.panes.NO_GUI_SESSION)).   |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`pane_provider`](_autosummary/xa.panes.html.md#xa.panes.pane_provider)([name])                              | The provider called `name` (`tmux` or `iterm`), built with `options`.                                                                                                                                                                                                                |
+
+### Classes
+
+| [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes)(\*[, profile, run, known_profiles])   | iTerm2 tabs on a Mac.                                                                                                          |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| [`PaneAddress`](_autosummary/xa.panes.html.md#xa.panes.PaneAddress)(provider, ref)                       | Provider-neutral name of one pane: which provider, and its own reference.                                                      |
+| [`PaneProvider`](_autosummary/xa.panes.html.md#xa.panes.PaneProvider)(\*args, \*\*kwargs)                 | Where panes live.                                                                                                              |
+| [`TmuxPanes`](_autosummary/xa.panes.html.md#xa.panes.TmuxPanes)(\*[, binary])                          | tmux panes, through [`xa.tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux) (`binary` is the tmux executable). |
+
+### Exceptions
+
+| [`PaneUnsupported`](_autosummary/xa.panes.html.md#xa.panes.PaneUnsupported)   | The provider cannot do this (e.g. stream a pane to a file).   |
+|--------------------------------------------------------------------|---------------------------------------------------------------|
+
+### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+iTerm2 tabs on a Mac. `run` is the AppleScript runner (default:
+[`osascript_runner()`](_autosummary/xa.panes.html.md#xa.panes.osascript_runner)); `known_profiles` optionally lists the profile names
+iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens
+a Default tab and looks like it worked).
+
+### xa.panes.NO_GUI_SESSION *= ('-609', '-600', 'Connection is invalid')*
+
+What `osascript` says when the caller is outside the GUI’s launchd namespace
+(an SSH login): only then is the `launchctl asuser` retry made, so a failure that
+already did something (a tab opened, then an error) is never repeated.
+
+### xa.panes.PROVIDERS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [PaneProvider](_autosummary/xa.panes.html.md#xa.panes.PaneProvider)]]* *= {'iterm': <class 'xa.panes.ITermPanes'>, 'tmux': <class 'xa.panes.TmuxPanes'>}*
+
+Provider name -> factory (keyword arguments are the provider’s own options).
+
+### *class* xa.panes.PaneAddress(provider, ref)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Provider-neutral name of one pane: which provider, and its own reference.
+
+### *class* xa.panes.PaneProvider(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+Where panes live. Implementations: [`TmuxPanes`](_autosummary/xa.panes.html.md#xa.panes.TmuxPanes), [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes).
+
+#### address(ref)
+
+The [`PaneAddress`](_autosummary/xa.panes.html.md#xa.panes.PaneAddress) of a pane of this provider.
+
+* **Return type:**
+  [`PaneAddress`](_autosummary/xa.panes.html.md#xa.panes.PaneAddress)
+
+#### capture(ref, , lines=200)
+
+The last `lines` of the pane’s text, or “” when it cannot be read.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### create(name, , command, cwd=None)
+
+Start a pane named `name` running the shell `command`; return its address.
+
+* **Return type:**
+  [`PaneAddress`](_autosummary/xa.panes.html.md#xa.panes.PaneAddress)
+
+#### kill(ref)
+
+Tear the pane down.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### stream_to_file(ref, path)
+
+Append the pane’s output to `path` as it appears (may raise
+[`PaneUnsupported`](_autosummary/xa.panes.html.md#xa.panes.PaneUnsupported)).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### *exception* xa.panes.PaneUnsupported
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+The provider cannot do this (e.g. stream a pane to a file).
+
+### xa.panes.Runner
+
+runs AppleScript with `args` as `argv`.
+
+* **Type:**
+  `Runner(script, args) -> stdout`
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### *class* xa.panes.TmuxPanes(, binary='tmux')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+tmux panes, through [`xa.tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux) (`binary` is the tmux executable).
+
+#### kill(ref)
+
+A bare session name closes that session; a pane ref
+(`session:@window.%pane`) closes only that pane, never the workspace.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### xa.panes.osascript_runner(\*, run=<function run>, uid=None, osascript='osascript', timeout=30.0)
+
+A [`Runner`](_autosummary/xa.panes.html.md#xa.panes.Runner) for `osascript`: directly first, and through
+`launchctl asuser <uid>` (which needs root) only when the direct call says the
+caller has no GUI session ([`NO_GUI_SESSION`](_autosummary/xa.panes.html.md#xa.panes.NO_GUI_SESSION)). `run` is the subprocess seam.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### xa.panes.pane_provider(name='tmux', \*\*options)
+
+The provider called `name` (`tmux` or `iterm`), built with `options`.
+
+```pycon
+>>> pane_provider("tmux", binary="tmux").name
+'tmux'
+```
+
+* **Return type:**
+  [`PaneProvider`](_autosummary/xa.panes.html.md#xa.panes.PaneProvider)
 
 
 # _autosummary/xa.push.html.md
@@ -3762,7 +3948,7 @@ composes them into a host-agnostic API.
 | [`Session`](_autosummary/xa.sessions.html.md#xa.sessions.Session)(id, claude_session_id, ...[, ...])   | Canonical session record — valid across hosts and states.   |
 |-----------------------------------------------------------------------------------------------|-------------------------------------------------------------|
 
-### *class* xa.sessions.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None)
+### *class* xa.sessions.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None, pane_provider=None, pane_ref=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3771,6 +3957,10 @@ Canonical session record — valid across hosts and states.
 Fields that don’t apply to a given state are `None`. Discovery
 functions return fresh instances; callers should treat it as
 immutable.
+
+#### *property* pane_address *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[PaneAddress](_autosummary/xa.panes.html.md#xa.panes.PaneAddress)]*
+
+Where this session’s pane is, or `None` (a session with no terminal).
 
 ### xa.sessions.get_session(session_id, , hosts=None, claude_home=None)
 
@@ -4128,23 +4318,24 @@ Key gotchas encoded below:
 
 ### Functions
 
-| [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                       |
-| `kill_session`(name, \*[, binary])                                                                |                                                                                |
-| [`list_panes`](_autosummary/xa.tmux.html.md#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                   |
-| [`list_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if server isn't running.             |
-| [`new_session`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.        |
-| [`pane_count`](_autosummary/xa.tmux.html.md#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                |
-| [`pane_current_path`](_autosummary/xa.tmux.html.md#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                     |
-| [`pane_pid`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pid)(name, \*[, binary])                     | Return the pid of the first pane's program, or None if the session is gone.    |
-| [`pane_pids`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pids)(name, \*[, binary])                    | PIDs of every pane program in the session (all windows, all panes).            |
-| [`pane_target`](_autosummary/xa.tmux.html.md#xa.tmux.pane_target)(ref)                                 | Target string for pane-scoped commands (capture, send-keys).                   |
-| [`pipe_pane_to_file`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file)(name, \*, path[, binary])      | Start streaming the pane's output to `path` (append mode).                     |
-| [`proc_comm`](_autosummary/xa.tmux.html.md#xa.tmux.proc_comm)(pid)                                   | Return the `comm` name of a pid (kernel-level process name), '' if unreadable. |
-| [`rename_session`](_autosummary/xa.tmux.html.md#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                    |
-| [`send_keys`](_autosummary/xa.tmux.html.md#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                            |
-| [`session_target`](_autosummary/xa.tmux.html.md#xa.tmux.session_target)(name)                             | Return the canonical target string for a session.                              |
+| [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                          |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                 |
+| [`kill_pane`](_autosummary/xa.tmux.html.md#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone. |
+| `kill_session`(name, \*[, binary])                                                                |                                                                                                                          |
+| [`list_panes`](_autosummary/xa.tmux.html.md#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                                                             |
+| [`list_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if server isn't running.                                                       |
+| [`new_session`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.                                                  |
+| [`pane_count`](_autosummary/xa.tmux.html.md#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                                                          |
+| [`pane_current_path`](_autosummary/xa.tmux.html.md#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                                                               |
+| [`pane_pid`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pid)(name, \*[, binary])                     | Return the pid of the first pane's program, or None if the session is gone.                                              |
+| [`pane_pids`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pids)(name, \*[, binary])                    | PIDs of every pane program in the session (all windows, all panes).                                                      |
+| [`pane_target`](_autosummary/xa.tmux.html.md#xa.tmux.pane_target)(ref)                                 | Target string for pane-scoped commands (capture, send-keys).                                                             |
+| [`pipe_pane_to_file`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file)(name, \*, path[, binary])      | Start streaming the pane's output to `path` (append mode).                                                               |
+| [`proc_comm`](_autosummary/xa.tmux.html.md#xa.tmux.proc_comm)(pid)                                   | Return the `comm` name of a pid (kernel-level process name), '' if unreadable.                                           |
+| [`rename_session`](_autosummary/xa.tmux.html.md#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                                                              |
+| [`send_keys`](_autosummary/xa.tmux.html.md#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                                                                      |
+| [`session_target`](_autosummary/xa.tmux.html.md#xa.tmux.session_target)(name)                             | Return the canonical target string for a session.                                                                        |
 
 ### Classes
 
@@ -4185,6 +4376,14 @@ on. Silently tolerates races (processes dying mid-scan) and returns
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### xa.tmux.kill_pane(ref, , binary='tmux')
+
+Close exactly one pane (`session:@window.%pane`), leaving its session and the
+other windows of a shared workspace alone.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### xa.tmux.list_panes(, binary='tmux')
 
@@ -4330,16 +4529,18 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-12-05 18:04 UTC** from commit <a href="https://github.com/addaix/xa/commit/ade1af60e4ec48395cbd469f52287f1f17400555"><code>ade1af6</code></a> on branch <code>main</code>, for **xa 0.1.20** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 10:49 UTC** from commit <a href="https://github.com/addaix/xa/commit/f69a5541e992f338519ffd5c846493cc1e4fedc8"><code>f69a554</code></a> on branch <code>main</code>, for **xa 0.1.21** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.21) is behind the latest release on PyPI (0.1.22): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/ade1af60e4ec48395cbd469f52287f1f17400555"><code>ade1af60e4ec48395cbd469f52287f1f17400555</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/f69a5541e992f338519ffd5c846493cc1e4fedc8"><code>f69a5541e992f338519ffd5c846493cc1e4fedc8</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4350,9 +4551,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47551324096">47551324096</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47640348884">47640348884</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ade1af60e4ec48395cbd469f52287f1f17400555</code> (in the history of the built commit) |
+| Event commit | <code>f69a5541e992f338519ffd5c846493cc1e4fedc8</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4377,13 +4578,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.20/">0.1.20</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.22/">0.1.22</a>, newer than the documented version (0.1.21).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout ade1af60e4ec48395cbd469f52287f1f17400555
+git checkout f69a5541e992f338519ffd5c846493cc1e4fedc8
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

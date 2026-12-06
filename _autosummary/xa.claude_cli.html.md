@@ -25,7 +25,7 @@ anything.
 | [`launch_command`](#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...]) | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account. |
 | [`new_archive_id`](#xa.claude_cli.new_archive_id)()                                  | Fresh 12-char hex id used as the key for pane logs + archive events.             |
 | [`pid_is_claude`](#xa.claude_cli.pid_is_claude)(pid)                                | Portable positive identity check — used before ever signaling a pid.             |
-| [`prepare_spawn`](#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the tmux session and return without waiting for the URL.                  |
+| [`prepare_spawn`](#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])    | Launch the session's pane and return without waiting for the URL.                |
 | [`resolve_bridge_url`](#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])       | Return `(url, source)` for a live tmux-hosted claude session.                    |
 | [`resume_session`](#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...]) | Launch `claude --resume <id>` in a new detached tmux session.                    |
 | [`spawn_session`](#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])   | Create a detached tmux session running `claude` in `cwd`.                        |
@@ -35,15 +35,15 @@ anything.
 
 ### Classes
 
-| [`PendingSpawn`](#xa.claude_cli.PendingSpawn)(name, cwd, claude_home, ...)      | A launched tmux session whose bridge-URL handshake hasn't finished.   |
-|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`SpawnResult`](#xa.claude_cli.SpawnResult)(name, cwd, claude_pid, ...[, ...]) | What `spawn_session` / `resume_session` return to the caller.         |
+| [`PendingSpawn`](#xa.claude_cli.PendingSpawn)(name, cwd, claude_home, ...[, ...])   | A launched tmux session whose bridge-URL handshake hasn't finished.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`SpawnResult`](#xa.claude_cli.SpawnResult)(name, cwd, claude_pid, ...[, ...])     | What `spawn_session` / `resume_session` return to the caller.         |
 
 ### xa.claude_cli.ALL_FLAGS *= frozenset({'--allow-dangerously-skip-permissions', '--dangerously-skip-permissions', '--effort', '--model', '--name', '--permission-mode', '--remote-control'})*
 
 Every flag `_claude_argv()` can write, for a command composed without probing a binary.
 
-### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx)
+### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -68,6 +68,10 @@ Blocking half of the spawn: wait for the URL, then report.
 Safe to call from a background thread — all state it touches (tmux,
 `~/.claude/sessions/`, the append-only events log) is shared
 machine-wide, not per-process.
+
+The URL wait and the pid walk read tmux, so a pane hosted by another provider is
+refused here until that provider can answer them (a Mac host, part 2 of the
+pane-provider work).
 
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
@@ -134,9 +138,12 @@ unrelated process. Uses `/proc` where available, `ps` otherwise.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
 
-Launch the tmux session and return without waiting for the URL.
+Launch the session’s pane and return without waiting for the URL.
+
+`panes` is the [`xa.panes.PaneProvider`](xa.panes.html.md#xa.panes.PaneProvider) that hosts the pane (default:
+tmux, with `tmux_bin`).
 
 Composes per-session claude flags (`--name` / `--model` /
 `--effort` / `--remote-control`) when the installed binary

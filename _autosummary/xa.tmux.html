@@ -217,6 +217,7 @@
 <li class="toctree-l4"><a class="reference internal" href="xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="xa.panes.html">xa.panes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="xa.push.html">xa.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="xa.recovery.html">xa.recovery</a></li>
 <li class="toctree-l3"><a class="reference internal" href="xa.revive.html">xa.revive</a></li>
@@ -292,46 +293,49 @@ server isn’t running; tmux exits non-zero in that case and we absorb it.</p></
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.descendants" title="xa.tmux.descendants"><code class="xref py py-obj docutils literal notranslate"><span class="pre">descendants</span></code></a>(pid)</p></td>
 <td><p>All transitive descendant PIDs of <code class="docutils literal notranslate"><span class="pre">pid</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_session</span></code>(name, *[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.kill_pane" title="xa.tmux.kill_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_pane</span></code></a>(ref, *[, binary])</p></td>
+<td><p>Close exactly one pane (<code class="docutils literal notranslate"><span class="pre">session:&#64;window.%pane</span></code>), leaving its session and the other windows of a shared workspace alone.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_session</span></code>(name, *[, binary])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.list_panes" title="xa.tmux.list_panes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_panes</span></code></a>(*[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.list_panes" title="xa.tmux.list_panes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_panes</span></code></a>(*[, binary])</p></td>
 <td><p>Every pane on the server, or <code class="docutils literal notranslate"><span class="pre">[]</span></code> when no server is running.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.list_sessions" title="xa.tmux.list_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_sessions</span></code></a>(*[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.list_sessions" title="xa.tmux.list_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_sessions</span></code></a>(*[, binary])</p></td>
 <td><p>Return all live tmux sessions; empty list if server isn't running.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.new_session" title="xa.tmux.new_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_session</span></code></a>(name, *, command[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.new_session" title="xa.tmux.new_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_session</span></code></a>(name, *, command[, binary])</p></td>
 <td><p>Create a detached tmux session running <code class="docutils literal notranslate"><span class="pre">command</span></code> as its pane's program.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_count" title="xa.tmux.pane_count"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_count</span></code></a>(name, *[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_count" title="xa.tmux.pane_count"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_count</span></code></a>(name, *[, binary])</p></td>
 <td><p>Number of panes (across all windows) in the session; 0 if gone.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_current_path" title="xa.tmux.pane_current_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_current_path</span></code></a>(name, *[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_current_path" title="xa.tmux.pane_current_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_current_path</span></code></a>(name, *[, binary])</p></td>
 <td><p>Working directory of the targeted pane's program, or None.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_pid" title="xa.tmux.pane_pid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_pid</span></code></a>(name, *[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_pid" title="xa.tmux.pane_pid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_pid</span></code></a>(name, *[, binary])</p></td>
 <td><p>Return the pid of the first pane's program, or None if the session is gone.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_pids" title="xa.tmux.pane_pids"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_pids</span></code></a>(name, *[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_pids" title="xa.tmux.pane_pids"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_pids</span></code></a>(name, *[, binary])</p></td>
 <td><p>PIDs of every pane program in the session (all windows, all panes).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_target" title="xa.tmux.pane_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_target</span></code></a>(ref)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_target" title="xa.tmux.pane_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_target</span></code></a>(ref)</p></td>
 <td><p>Target string for pane-scoped commands (capture, send-keys).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pipe_pane_to_file" title="xa.tmux.pipe_pane_to_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pipe_pane_to_file</span></code></a>(name, *, path[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pipe_pane_to_file" title="xa.tmux.pipe_pane_to_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pipe_pane_to_file</span></code></a>(name, *, path[, binary])</p></td>
 <td><p>Start streaming the pane's output to <code class="docutils literal notranslate"><span class="pre">path</span></code> (append mode).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.proc_comm" title="xa.tmux.proc_comm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">proc_comm</span></code></a>(pid)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.proc_comm" title="xa.tmux.proc_comm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">proc_comm</span></code></a>(pid)</p></td>
 <td><p>Return the <code class="docutils literal notranslate"><span class="pre">comm</span></code> name of a pid (kernel-level process name), '' if unreadable.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.rename_session" title="xa.tmux.rename_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rename_session</span></code></a>(old_name, new_name, *[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.rename_session" title="xa.tmux.rename_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rename_session</span></code></a>(old_name, new_name, *[, binary])</p></td>
 <td><p>Rename a live tmux session.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.send_keys" title="xa.tmux.send_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_keys</span></code></a>(name, *keys[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.send_keys" title="xa.tmux.send_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_keys</span></code></a>(name, *keys[, binary])</p></td>
 <td><p>Send one or more keys/strings to the targeted pane.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.session_target" title="xa.tmux.session_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_target</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.session_target" title="xa.tmux.session_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_target</span></code></a>(name)</p></td>
 <td><p>Return the canonical target string for a session.</p></td>
 </tr>
 </tbody>
@@ -392,6 +396,18 @@ on. Silently tolerates races (processes dying mid-scan) and returns
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="xa.tmux.kill_pane">
+<span class="sig-prename descclassname"><span class="pre">xa.tmux.</span></span><span class="sig-name descname"><span class="pre">kill_pane</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">binary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tmux'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/tmux.html#kill_pane"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.tmux.kill_pane" title="Link to this definition">¶</a></dt>
+<dd><p>Close exactly one pane (<code class="docutils literal notranslate"><span class="pre">session:&#64;window.%pane</span></code>), leaving its session and the
+other windows of a shared workspace alone.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -632,6 +648,7 @@ used elsewhere in <code class="docutils literal notranslate"><span class="pre">x
 <li><a class="reference internal" href="#xa.tmux.TmuxSession"><code class="docutils literal notranslate"><span class="pre">TmuxSession</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.capture_pane"><code class="docutils literal notranslate"><span class="pre">capture_pane()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.descendants"><code class="docutils literal notranslate"><span class="pre">descendants()</span></code></a></li>
+<li><a class="reference internal" href="#xa.tmux.kill_pane"><code class="docutils literal notranslate"><span class="pre">kill_pane()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.list_panes"><code class="docutils literal notranslate"><span class="pre">list_panes()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.list_sessions"><code class="docutils literal notranslate"><span class="pre">list_sessions()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.new_session"><code class="docutils literal notranslate"><span class="pre">new_session()</span></code></a></li>
@@ -656,7 +673,7 @@ used elsewhere in <code class="docutils literal notranslate"><span class="pre">x
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=0d95f3a7"></script>
+</div><script src="../_static/documentation_options.js?v=a4d587c1"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

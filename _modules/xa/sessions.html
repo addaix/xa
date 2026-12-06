@@ -214,6 +214,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.panes.html">xa.panes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.push.html">xa.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.recovery.html">xa.recovery</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.revive.html">xa.revive</a></li>
@@ -275,6 +276,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa.panes</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="n">PaneAddress</span>
 
 
 <span class="n">SessionState</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"live"</span><span class="p">,</span> <span class="s2">"archived"</span><span class="p">,</span> <span class="s2">"transcript_only"</span><span class="p">]</span>
@@ -333,7 +335,22 @@
     <span class="c1"># (kill, attach hints); this targets the exact pane (capture,</span>
     <span class="c1"># send-keys) — a bare session name resolves to the *active* pane,</span>
     <span class="c1"># which may be a different window in a shared workspace.</span>
-    <span class="n">tmux_pane</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">tmux_pane</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># Provider-neutral address of the session's terminal pane (see</span>
+    <span class="c1"># :mod:`xa.panes`): the provider ("tmux", "iterm") and its own reference</span>
+    <span class="c1"># (a tmux pane ref, an iTerm session id). ``tmux_name`` / ``tmux_pane`` stay</span>
+    <span class="c1"># filled for tmux sessions (old servers and files only have those): read the</span>
+    <span class="c1"># address through :attr:`pane_address`, which falls back to them.</span>
+    <span class="n">pane_provider</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">pane_ref</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pane_address</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">PaneAddress</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Where this session's pane is, or ``None`` (a session with no terminal)."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pane_ref</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">PaneAddress</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pane_provider</span> <span class="ow">or</span> <span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pane_ref</span><span class="p">)</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tmux_pane</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">tmux_name</span>
+        <span class="k">return</span> <span class="n">PaneAddress</span><span class="p">(</span><span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="k">if</span> <span class="n">ref</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 
 
@@ -725,7 +742,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=0d95f3a7"></script>
+</div><script src="../../_static/documentation_options.js?v=a4d587c1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

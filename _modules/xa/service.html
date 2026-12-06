@@ -214,6 +214,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.panes.html">xa.panes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.push.html">xa.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.recovery.html">xa.recovery</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.revive.html">xa.revive</a></li>
@@ -291,6 +292,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">archive</span> <span class="k">as</span> <span class="n">arch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">panes</span> <span class="k">as</span> <span class="n">pn</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">revive</span> <span class="k">as</span> <span class="n">rv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">sessions</span> <span class="k">as</span> <span class="n">sess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">store</span> <span class="k">as</span> <span class="n">st</span>
@@ -329,6 +331,16 @@
         <span class="n">hidden</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># pragma: no cover</span>
     <span class="k">pass</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_capture_pane</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lines</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The text of ``session``'s pane through its own provider; "" when it cannot be</span>
+<span class="sd">    read (an unknown provider, one this server cannot run, a vanished pane)."""</span>
+    <span class="n">address</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">pane_address</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">pn</span><span class="o">.</span><span class="n">pane_provider</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="p">)</span><span class="o">.</span><span class="n">capture</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="n">lines</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>  <span class="c1"># PaneUnsupported is a RuntimeError</span>
+        <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="c1"># --------------------------------------------------------------------------- #</span>
@@ -723,10 +735,10 @@
                 <span class="k">if</span> <span class="n">out</span><span class="p">[</span><span class="s2">"forensics"</span><span class="p">][</span><span class="s2">"transcript_path"</span><span class="p">]</span>
                 <span class="k">else</span> <span class="kc">None</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">tmux_pane</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">):</span>
-            <span class="c1"># Prefer the exact claude pane — a bare session name targets</span>
-            <span class="c1"># the *active* pane, which may be a different window.</span>
-            <span class="n">out</span><span class="p">[</span><span class="s2">"pane_tail"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">capture_pane</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">tmux_pane</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">pane_address</span><span class="p">:</span>
+            <span class="c1"># The exact claude pane (a tmux pane ref beats the bare session</span>
+            <span class="c1"># name, which targets the *active* pane of a shared workspace).</span>
+            <span class="n">out</span><span class="p">[</span><span class="s2">"pane_tail"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_pane</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/sessions/</span><span class="si">{id}</span><span class="s2">/diagnose"</span><span class="p">)</span>
@@ -775,8 +787,8 @@
         <span class="c1"># Pane tail. Live: capture from tmux. Archived: read from pane store.</span>
         <span class="n">oom_markers</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
         <span class="n">pane_tail</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">tmux_pane</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">):</span>
-            <span class="n">pane_tail</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">capture_pane</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">tmux_pane</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">pane_address</span><span class="p">:</span>
+            <span class="n">pane_tail</span> <span class="o">=</span> <span class="n">_capture_pane</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">80</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">archive_rec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">archive_rec</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">panes</span><span class="p">:</span>
             <span class="n">cap</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1024</span><span class="p">,</span> <span class="n">tail_kb</span> <span class="o">*</span> <span class="mi">1024</span><span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
@@ -1148,7 +1160,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=0d95f3a7"></script>
+</div><script src="../../_static/documentation_options.js?v=a4d587c1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
