@@ -23,6 +23,7 @@ from typing import Literal, Optional
 
 from xa import claude_env as cenv
 from xa import claude_fs as cfs
+from xa import panes as pn
 from xa import tmux as tm
 from xa.claude_env import account_env_tokens  # noqa: F401  (re-export)
 
@@ -348,6 +349,9 @@ class PendingSpawn:
     deadline: float
     warning: Optional[str]
     archive_ctx: Optional["_ArchiveCtx"]
+    # Where the pane lives (``None`` reads as tmux, which every caller made before
+    # pane providers existed).
+    address: Optional[pn.PaneAddress] = None
 
 
 def launch_command(
@@ -395,8 +399,12 @@ def prepare_spawn(
     pane_store=None,
     archive_id: Optional[str] = None,
     telemetry=None,
+    panes: Optional["pn.PaneProvider"] = None,
 ) -> PendingSpawn:
-    """Launch the tmux session and return without waiting for the URL.
+    """Launch the session's pane and return without waiting for the URL.
+
+    ``panes`` is the :class:`xa.panes.PaneProvider` that hosts the pane (default:
+    tmux, with ``tmux_bin``).
 
     Composes per-session claude flags (``--name`` / ``--model`` /
     ``--effort`` / ``--remote-control``) when the installed binary
@@ -436,11 +444,15 @@ def prepare_spawn(
     ctx, ctx_pane_log, _sid = _build_archive_ctx(
         archive_store=archive_store, pane_store=pane_store, archive_id=archive_id
     )
-    tm.new_session(name, command=shell_cmd, binary=tmux_bin)
+    panes = panes or pn.TmuxPanes(binary=tmux_bin)
+    address = panes.create(name, command=shell_cmd)
     pane_log = pane_log_path or ctx_pane_log
     if pane_log is not None:
         pane_log.parent.mkdir(parents=True, exist_ok=True)
-        tm.pipe_pane_to_file(name, path=pane_log, binary=tmux_bin)
+        try:
+            panes.stream_to_file(name, pane_log)
+        except pn.PaneUnsupported:
+            pane_log = None  # a provider that cannot stream: no pane log
     if ctx is not None:
         ctx.emit_created(name=name, cwd=cwd, pane_log=pane_log, tmux_bin=tmux_bin)
 
@@ -488,6 +500,7 @@ def prepare_spawn(
         deadline=time.time() + url_timeout_sec,
         warning=warning,
         archive_ctx=ctx,
+        address=address,
     )
 
 
@@ -497,7 +510,16 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     Safe to call from a background thread — all state it touches (tmux,
     ``~/.claude/sessions/``, the append-only events log) is shared
     machine-wide, not per-process.
+
+    The URL wait and the pid walk read tmux, so a pane hosted by another provider is
+    refused here until that provider can answer them (a Mac host, part 2 of the
+    pane-provider work).
     """
+    if pending.address is not None and pending.address.provider != pn.DFLT_PROVIDER:
+        raise pn.PaneUnsupported(
+            f"completing a spawn is only implemented for tmux panes, not "
+            f"{pending.address.provider!r}"
+        )
     url, src = wait_for_bridge_url(
         pending.name,
         claude_home=pending.claude_home,
