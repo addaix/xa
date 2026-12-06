@@ -56,7 +56,9 @@ class PaneProvider(Protocol):
     def address(self, ref: str) -> PaneAddress:
         """The :class:`PaneAddress` of a pane of this provider."""
 
-    def create(self, name: str, *, command: str, cwd: Optional[str] = None) -> PaneAddress:
+    def create(
+        self, name: str, *, command: str, cwd: Optional[str] = None
+    ) -> PaneAddress:
         """Start a pane named ``name`` running the shell ``command``; return its address."""
 
     def capture(self, ref: str, *, lines: int = 200) -> str:
@@ -150,27 +152,33 @@ _FIND_SESSION = """\
 """
 
 _CAPTURE_SCRIPT = (
-    "on run argv\n    set theId to item 1 of argv\n    tell application \"iTerm\"\n"
-    + _FIND_SESSION.format(action="                        return contents of theSession")
-    + "    end tell\nend run\n"
-)
-
-_KILL_SCRIPT = (
-    "on run argv\n    set theId to item 1 of argv\n    tell application \"iTerm\"\n"
+    'on run argv\n    set theId to item 1 of argv\n    tell application "iTerm"\n'
     + _FIND_SESSION.format(
-        action="                        close theSession\n                        return \"closed\""
+        action="                        return contents of theSession"
     )
     + "    end tell\nend run\n"
 )
 
-_NOT_FOUND = "iTerm has no session with that id (iTerm restarted, or the tab was closed)"
+_KILL_SCRIPT = (
+    'on run argv\n    set theId to item 1 of argv\n    tell application "iTerm"\n'
+    + _FIND_SESSION.format(
+        action='                        close theSession\n                        return "closed"'
+    )
+    + "    end tell\nend run\n"
+)
+
+_NOT_FOUND = (
+    "iTerm has no session with that id (iTerm restarted, or the tab was closed)"
+)
 
 
 #: What ``osascript`` says when the caller is outside the GUI's launchd namespace
 #: (an SSH login): only then is the ``launchctl asuser`` retry made, so a failure that
 #: already did something (a tab opened, then an error) is never repeated.
 NO_GUI_SESSION = ("-609", "-600", "Connection is invalid")
-DFLT_OSASCRIPT_TIMEOUT = 30.0  # seconds; a macOS permission prompt over SSH never answers
+DFLT_OSASCRIPT_TIMEOUT = (
+    30.0  # seconds; a macOS permission prompt over SSH never answers
+)
 
 
 def osascript_runner(
@@ -235,7 +243,9 @@ class ITermPanes:
         if self._known_profiles is not None:
             known = sorted(self._known_profiles())
             if self.profile not in known:
-                raise ValueError(f"unknown iTerm profile {self.profile!r}; known: {known}")
+                raise ValueError(
+                    f"unknown iTerm profile {self.profile!r}; known: {known}"
+                )
         line = command if cwd is None else f"cd {shlex.quote(cwd)} && {command}"
         ref = self._run(_CREATE_SCRIPT, [self.profile, name, line])
         if not ref:
@@ -277,5 +287,7 @@ def pane_provider(name: str = DFLT_PROVIDER, **options) -> PaneProvider:
     try:
         factory = PROVIDERS[name]
     except KeyError:
-        raise ValueError(f"unknown pane provider {name!r}; known: {sorted(PROVIDERS)}") from None
+        raise ValueError(
+            f"unknown pane provider {name!r}; known: {sorted(PROVIDERS)}"
+        ) from None
     return factory(**options)
