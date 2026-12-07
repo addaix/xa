@@ -429,7 +429,7 @@ outer_app.mount("/api/xa", api)
 
 ### Where a session's terminal lives (pane providers)
 
-`xa.panes` is the one seam between xa and a terminal: a `PaneProvider` creates a pane running a command, captures its text, and tears it down, and a `PaneAddress` (`provider` + `ref`) names a pane. tmux is the default (`TmuxPanes`); `ITermPanes` drives an iTerm2 tab on a Mac through `osascript` (values reach AppleScript as arguments, never in the script text). `Session.pane_address` reads the new `pane_provider` / `pane_ref` fields and falls back to the older `tmux_name` / `tmux_pane`, so existing session files and servers keep working. Spawning a session on a Mac host through this seam is not wired up yet.
+`xa.panes` is the one seam between xa and a terminal: a `PaneProvider` creates a pane running a command, captures its text, and tears it down, and a `PaneAddress` (`provider` + `ref`) names a pane. tmux is the default (`TmuxPanes`); `ITermPanes` drives an iTerm2 tab on a Mac through `osascript` (values reach AppleScript as arguments, never in the script text). `Session.pane_address` reads the new `pane_provider` / `pane_ref` fields and falls back to the older `tmux_name` / `tmux_pane`, so existing session files and servers keep working. Every session `xa` lists (`list_sessions`, whichever host it came from) has `pane_provider` / `pane_ref` filled from them (`with_pane_fields`, the migrate step), so a reader can use the pane fields alone; the tmux-shaped ones are still written until no old server reads them. Spawning a session on a Mac host through this seam is not wired up yet.
 
 ## HTTP API surface
 

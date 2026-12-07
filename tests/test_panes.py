@@ -382,3 +382,33 @@ def test_iterm_send_text_passes_text_as_argv_and_says_when_the_tab_is_gone():
     assert nasty not in script and "write text theText newline theNewline" in script
     with pytest.raises(RuntimeError, match="no session"):
         ITermPanes(run=Recorder("")).send_text("S1", "hi")
+
+
+# --- migrate: the pane fields are filled wherever a session comes from (#19) ---------------------------------------
+
+def test_with_pane_fields_fills_the_new_fields_from_the_tmux_ones_and_is_idempotent():
+    from xa.sessions import with_pane_fields
+
+    old = _session(tmux_name="w", tmux_pane="w:@1.%2")
+    new = with_pane_fields(old)
+    assert (new.pane_provider, new.pane_ref) == ("tmux", "w:@1.%2")
+    assert new.tmux_name == "w" and new.tmux_pane == "w:@1.%2"  # expand step: still written
+    assert with_pane_fields(new) is new
+    assert with_pane_fields(_session(tmux_name="w")).pane_ref == "w"
+    bare = _session(tmux_name=None)
+    assert with_pane_fields(bare) is bare  # no terminal: nothing to fill
+    other = _session(tmux_name="w", pane_provider="iterm", pane_ref="ABC")
+    assert with_pane_fields(other) is other
+
+
+def test_list_sessions_migrates_rows_from_a_host_that_only_knows_tmux_names():
+    from xa import sessions as sess
+
+    class OldHost:
+        name = "old"
+
+        def iter_sessions(self, **kw):
+            yield _session(tmux_name="w")
+
+    [row] = sess.list_sessions(hosts=[OldHost()])
+    assert (row.pane_provider, row.pane_ref) == ("tmux", "w")

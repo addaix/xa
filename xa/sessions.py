@@ -7,7 +7,7 @@ composes them into a host-agnostic API.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable, Iterator, Literal, Mapping, Optional
 
@@ -86,6 +86,22 @@ class Session:
             return PaneAddress(self.pane_provider or DFLT_PROVIDER, self.pane_ref)
         ref = self.tmux_pane or self.tmux_name
         return PaneAddress(DFLT_PROVIDER, ref) if ref else None
+
+
+def with_pane_fields(session: Session) -> Session:
+    """The session with ``pane_provider`` / ``pane_ref`` filled from ``tmux_pane`` / ``tmux_name`` when absent.
+
+    The *migrate* step of the pane-address change (#19): rows from an older server or an
+    older session file carry only the tmux-shaped fields, and a host that builds a session
+    from tmux facts (ssh) may not fill the new ones. Idempotent; a session that already has
+    ``pane_ref``, or no terminal at all, is returned as it is.
+    """
+    if session.pane_ref:
+        return session
+    address = session.pane_address
+    if address is None:
+        return session
+    return replace(session, pane_provider=address.provider, pane_ref=address.ref)
 
 
 def _session_from_transcript_meta(
@@ -168,7 +184,7 @@ def list_sessions(
     rows: list[Session] = []
     for h in hosts:
         for s in h.iter_sessions(include_live=include_live):
-            rows.append(s)
+            rows.append(with_pane_fields(s))  # migrate: every consumer reads the pane fields
 
     if project is not None:
         needle = project.lower()

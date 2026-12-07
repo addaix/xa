@@ -626,7 +626,8 @@ def build_api(
             }
         # Target the exact claude pane when known: sending keystrokes at
         # the bare session name would type into whatever pane is active.
-        target = s.tmux_pane or s.tmux_name
+        address = s.pane_address
+        target = address.ref if address and address.provider == pn.DFLT_PROVIDER else None
         if not target:
             raise HTTPException(
                 409,
