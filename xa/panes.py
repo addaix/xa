@@ -182,10 +182,10 @@ _KILL_SCRIPT = (
 )
 
 _SEND_SCRIPT = (
-    'on run argv\n    set theId to item 1 of argv\n    set theText to item 2 of argv\n'
+    "on run argv\n    set theId to item 1 of argv\n    set theText to item 2 of argv\n"
     '    set theNewline to (item 3 of argv is "yes")\n    tell application "iTerm"\n'
     + _FIND_SESSION.format(
-        action='                        write text theText newline theNewline\n'
+        action="                        write text theText newline theNewline\n"
         '                        return "sent"'
     )
     + "    end tell\nend run\n"
