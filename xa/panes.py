@@ -75,6 +75,10 @@ class PaneProvider(Protocol):
         """Append the pane's output to ``path`` as it appears (may raise
         :class:`PaneUnsupported`)."""
 
+    def send_text(self, ref: str, text: str, *, enter: bool = True) -> None:
+        """Type ``text`` into the pane, then Enter unless ``enter`` is false. Raises
+        ``RuntimeError`` when the pane is gone."""
+
 
 # --------------------------------------------------------------------------- #
 # tmux
@@ -112,6 +116,9 @@ class TmuxPanes:
 
     def pane_pids(self, ref) -> list[int]:
         return tm.pane_pids(ref, binary=self.binary)
+
+    def send_text(self, ref, text, *, enter=True) -> None:
+        tm.send_keys(ref, text, *(("Enter",) if enter else ()), binary=self.binary)
 
 
 # --------------------------------------------------------------------------- #
@@ -170,6 +177,16 @@ _KILL_SCRIPT = (
     'on run argv\n    set theId to item 1 of argv\n    tell application "iTerm"\n'
     + _FIND_SESSION.format(
         action='                        close theSession\n                        return "closed"'
+    )
+    + "    end tell\nend run\n"
+)
+
+_SEND_SCRIPT = (
+    'on run argv\n    set theId to item 1 of argv\n    set theText to item 2 of argv\n'
+    '    set theNewline to (item 3 of argv is "yes")\n    tell application "iTerm"\n'
+    + _FIND_SESSION.format(
+        action='                        write text theText newline theNewline\n'
+        '                        return "sent"'
     )
     + "    end tell\nend run\n"
 )
@@ -291,6 +308,10 @@ class ITermPanes:
 
     def stream_to_file(self, ref, path) -> None:
         raise PaneUnsupported("iTerm panes cannot be streamed to a file")
+
+    def send_text(self, ref, text, *, enter=True) -> None:
+        if self._run(_SEND_SCRIPT, [ref, text, "yes" if enter else "no"]) != "sent":
+            raise RuntimeError(_NOT_FOUND)
 
     def pane_pids(self, ref) -> list[int]:
         """The pids on the tab's tty (its login shell and what it runs), found through

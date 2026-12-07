@@ -320,6 +320,27 @@ def test_kill_session_rejects_non_live() -> None:
         sess.kill_session(s)
 
 
+def test_kill_session_closes_a_non_tmux_pane_through_its_provider(monkeypatch) -> None:
+    s = sess.Session(
+        id="x", claude_session_id="x", bridge_session_id=None, host="local",
+        cwd="/", project_slug="/", state="live", live_pid=4242,
+        tmux_name=None, name=None, summary=None, first_user_message=None,
+        turn_count=0, forked_from=None, created=None, modified=None,
+        url=None, url_source=None, transcript_path=None,
+        pane_provider="iterm", pane_ref="TAB-9",
+    )
+    closed = []
+
+    class Fake:
+        def kill(self, ref):
+            closed.append(ref)
+
+    monkeypatch.setattr(sess, "pane_provider", lambda name, **kw: Fake())
+    monkeypatch.setattr("os.kill", lambda *a: pytest.fail("a pane of another provider is never signalled"))
+    assert sess.kill_session(s) == "iterm:TAB-9"
+    assert closed == ["TAB-9"]
+
+
 # --------------------------------------------------------------------------- #
 # resume_shell_command (#27)
 # --------------------------------------------------------------------------- #
