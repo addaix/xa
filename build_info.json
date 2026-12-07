@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-07T09:11:02Z",
+  "built_at": "2026-12-07T10:04:02Z",
   "package": {
     "name": "xa",
-    "version": "0.1.24",
+    "version": "0.1.25",
     "display_name": "xa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3",
-    "short_commit": "0a3a055",
+    "commit": "b976d3a90f0abffe48699e894f3503e332691d54",
+    "short_commit": "b976d3a",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3",
+    "commit_url": "https://github.com/addaix/xa/commit/b976d3a90f0abffe48699e894f3503e332691d54",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3",
+    "sha": "b976d3a90f0abffe48699e894f3503e332691d54",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47787102248",
-    "run_url": "https://github.com/addaix/xa/actions/runs/47787102248",
+    "run_id": "47796050376",
+    "run_url": "https://github.com/addaix/xa/actions/runs/47796050376",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 21,
-    "objects_documented": 289
+    "objects_documented": 290
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.24",
-    "relation": "same",
+    "latest": "0.1.26",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout b976d3a90f0abffe48699e894f3503e332691d54\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.25) is behind the latest release on PyPI (0.1.26): `pip install xa` gives newer code than these docs describe."
+    ]
   }
 }

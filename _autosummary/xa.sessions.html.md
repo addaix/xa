@@ -8,14 +8,15 @@ composes them into a host-agnostic API.
 
 ### Functions
 
-| [`get_session`](#xa.sessions.get_session)(session_id, \*[, hosts, claude_home])   | Find one session by full ID or unique prefix.                                       |
-|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`iter_local_sessions`](#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                         |
-| [`kill_session`](#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                       |
-| [`launch_opts`](#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.              |
-| [`list_sessions`](#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).               |
-| [`resume`](#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched. |
-| [`resume_shell_command`](#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.        |
+| [`get_session`](#xa.sessions.get_session)(session_id, \*[, hosts, claude_home])   | Find one session by full ID or unique prefix.                                                    |
+|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`iter_local_sessions`](#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                                      |
+| [`kill_session`](#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                                    |
+| [`launch_opts`](#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
+| [`list_sessions`](#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).                            |
+| [`resume`](#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched.              |
+| [`resume_shell_command`](#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
+| [`with_pane_fields`](#xa.sessions.with_pane_fields)(session)                           | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
 
 ### Classes
 
@@ -142,3 +143,15 @@ be dropped (bypass refused to root), else `None`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.sessions.with_pane_fields(session)
+
+The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent.
+
+The *migrate* step of the pane-address change (#19): rows from an older server or an
+older session file carry only the tmux-shaped fields, and a host that builds a session
+from tmux facts (ssh) may not fill the new ones. Idempotent; a session that already has
+`pane_ref`, or no terminal at all, is returned as it is.
+
+* **Return type:**
+  [`Session`](#xa.sessions.Session)

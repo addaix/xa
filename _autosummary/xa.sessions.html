@@ -301,6 +301,9 @@ composes them into a host-agnostic API.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.sessions.resume_shell_command" title="xa.sessions.resume_shell_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_shell_command</span></code></a>(facts, *[, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(shell</span> <span class="pre">command,</span> <span class="pre">warning)</span></code> that resumes <code class="docutils literal notranslate"><span class="pre">facts</span></code>' session as it was launched.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.sessions.with_pane_fields" title="xa.sessions.with_pane_fields"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_pane_fields</span></code></a>(session)</p></td>
+<td><p>The session with <code class="docutils literal notranslate"><span class="pre">pane_provider</span></code> / <code class="docutils literal notranslate"><span class="pre">pane_ref</span></code> filled from <code class="docutils literal notranslate"><span class="pre">tmux_pane</span></code> / <code class="docutils literal notranslate"><span class="pre">tmux_name</span></code> when absent.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -458,6 +461,21 @@ be dropped (bypass refused to root), else <code class="docutils literal notransl
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="xa.sessions.with_pane_fields">
+<span class="sig-prename descclassname"><span class="pre">xa.sessions.</span></span><span class="sig-name descname"><span class="pre">with_pane_fields</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#with_pane_fields"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.sessions.with_pane_fields" title="Link to this definition">¶</a></dt>
+<dd><p>The session with <code class="docutils literal notranslate"><span class="pre">pane_provider</span></code> / <code class="docutils literal notranslate"><span class="pre">pane_ref</span></code> filled from <code class="docutils literal notranslate"><span class="pre">tmux_pane</span></code> / <code class="docutils literal notranslate"><span class="pre">tmux_name</span></code> when absent.</p>
+<p>The <em>migrate</em> step of the pane-address change (#19): rows from an older server or an
+older session file carry only the tmux-shaped fields, and a host that builds a session
+from tmux facts (ssh) may not fill the new ones. Idempotent; a session that already has
+<code class="docutils literal notranslate"><span class="pre">pane_ref</span></code>, or no terminal at all, is returned as it is.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#xa.sessions.Session" title="xa.sessions.Session"><code class="xref py py-class docutils literal notranslate"><span class="pre">Session</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article>
@@ -523,6 +541,7 @@ be dropped (bypass refused to root), else <code class="docutils literal notransl
 <li><a class="reference internal" href="#xa.sessions.list_sessions"><code class="docutils literal notranslate"><span class="pre">list_sessions()</span></code></a></li>
 <li><a class="reference internal" href="#xa.sessions.resume"><code class="docutils literal notranslate"><span class="pre">resume()</span></code></a></li>
 <li><a class="reference internal" href="#xa.sessions.resume_shell_command"><code class="docutils literal notranslate"><span class="pre">resume_shell_command()</span></code></a></li>
+<li><a class="reference internal" href="#xa.sessions.with_pane_fields"><code class="docutils literal notranslate"><span class="pre">with_pane_fields()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -534,7 +553,7 @@ be dropped (bypass refused to root), else <code class="docutils literal notransl
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=c50728fc"></script>
+</div><script src="../_static/documentation_options.js?v=6c475c9a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

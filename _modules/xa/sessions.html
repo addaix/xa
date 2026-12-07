@@ -271,7 +271,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
 
@@ -352,6 +352,25 @@
             <span class="k">return</span> <span class="n">PaneAddress</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pane_provider</span> <span class="ow">or</span> <span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pane_ref</span><span class="p">)</span>
         <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tmux_pane</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">tmux_name</span>
         <span class="k">return</span> <span class="n">PaneAddress</span><span class="p">(</span><span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="k">if</span> <span class="n">ref</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="with_pane_fields">
+<a class="viewcode-back" href="../../_autosummary/xa.sessions.html#xa.with_pane_fields">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">with_pane_fields</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Session</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Session</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The session with ``pane_provider`` / ``pane_ref`` filled from ``tmux_pane`` / ``tmux_name`` when absent.</span>
+
+<span class="sd">    The *migrate* step of the pane-address change (#19): rows from an older server or an</span>
+<span class="sd">    older session file carry only the tmux-shaped fields, and a host that builds a session</span>
+<span class="sd">    from tmux facts (ssh) may not fill the new ones. Idempotent; a session that already has</span>
+<span class="sd">    ``pane_ref``, or no terminal at all, is returned as it is.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">pane_ref</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">session</span>
+    <span class="n">address</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">pane_address</span>
+    <span class="k">if</span> <span class="n">address</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">session</span>
+    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">pane_provider</span><span class="o">=</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="p">,</span> <span class="n">pane_ref</span><span class="o">=</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span><span class="p">)</span></div>
 
 
 
@@ -437,7 +456,7 @@
     <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Session</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hosts</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">h</span><span class="o">.</span><span class="n">iter_sessions</span><span class="p">(</span><span class="n">include_live</span><span class="o">=</span><span class="n">include_live</span><span class="p">):</span>
-            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">with_pane_fields</span><span class="p">(</span><span class="n">s</span><span class="p">))</span>  <span class="c1"># migrate: every consumer reads the pane fields</span>
 
     <span class="k">if</span> <span class="n">project</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">needle</span> <span class="o">=</span> <span class="n">project</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
@@ -753,7 +772,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=c50728fc"></script>
+</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

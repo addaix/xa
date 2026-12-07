@@ -15,6 +15,7 @@ xa.sessions
       list_sessions
       resume
       resume_shell_command
+      with_pane_fields
    
    .. rubric:: Classes
 

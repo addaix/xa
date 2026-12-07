@@ -1,4 +1,4 @@
-> built 2026-12-07 09:11 UTC from 0a3a055 (main) · xa 0.1.24. Details: build_info.json
+> built 2026-12-07 10:04 UTC from b976d3a (main) · xa 0.1.25. Details: build_info.json
 
 # index.html.md
 
@@ -431,7 +431,7 @@ outer_app.mount("/api/xa", api)
 
 ### Where a session’s terminal lives (pane providers)
 
-`xa.panes` is the one seam between xa and a terminal: a `PaneProvider` creates a pane running a command, captures its text, and tears it down, and a `PaneAddress` (`provider` + `ref`) names a pane. tmux is the default (`TmuxPanes`); `ITermPanes` drives an iTerm2 tab on a Mac through `osascript` (values reach AppleScript as arguments, never in the script text). `Session.pane_address` reads the new `pane_provider` / `pane_ref` fields and falls back to the older `tmux_name` / `tmux_pane`, so existing session files and servers keep working. Spawning a session on a Mac host through this seam is not wired up yet.
+`xa.panes` is the one seam between xa and a terminal: a `PaneProvider` creates a pane running a command, captures its text, and tears it down, and a `PaneAddress` (`provider` + `ref`) names a pane. tmux is the default (`TmuxPanes`); `ITermPanes` drives an iTerm2 tab on a Mac through `osascript` (values reach AppleScript as arguments, never in the script text). `Session.pane_address` reads the new `pane_provider` / `pane_ref` fields and falls back to the older `tmux_name` / `tmux_pane`, so existing session files and servers keep working. Every session `xa` lists (`list_sessions`, whichever host it came from) has `pane_provider` / `pane_ref` filled from them (`with_pane_fields`, the migrate step), so a reader can use the pane fields alone; the tmux-shaped ones are still written until no old server reads them. Spawning a session on a Mac host through this seam is not wired up yet.
 
 ## HTTP API surface
 
@@ -3967,14 +3967,15 @@ composes them into a host-agnostic API.
 
 ### Functions
 
-| [`get_session`](_autosummary/xa.sessions.html.md#xa.sessions.get_session)(session_id, \*[, hosts, claude_home])   | Find one session by full ID or unique prefix.                                       |
-|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`iter_local_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                         |
-| [`kill_session`](_autosummary/xa.sessions.html.md#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                       |
-| [`launch_opts`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.              |
-| [`list_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).               |
-| [`resume`](_autosummary/xa.sessions.html.md#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched. |
-| [`resume_shell_command`](_autosummary/xa.sessions.html.md#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.        |
+| [`get_session`](_autosummary/xa.sessions.html.md#xa.sessions.get_session)(session_id, \*[, hosts, claude_home])   | Find one session by full ID or unique prefix.                                                    |
+|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`iter_local_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                                      |
+| [`kill_session`](_autosummary/xa.sessions.html.md#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                                    |
+| [`launch_opts`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
+| [`list_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).                            |
+| [`resume`](_autosummary/xa.sessions.html.md#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched.              |
+| [`resume_shell_command`](_autosummary/xa.sessions.html.md#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
+| [`with_pane_fields`](_autosummary/xa.sessions.html.md#xa.sessions.with_pane_fields)(session)                           | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
 
 ### Classes
 
@@ -4101,6 +4102,18 @@ be dropped (bypass refused to root), else `None`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.sessions.with_pane_fields(session)
+
+The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent.
+
+The *migrate* step of the pane-address change (#19): rows from an older server or an
+older session file carry only the tmux-shaped fields, and a host that builds a session
+from tmux facts (ssh) may not fill the new ones. Idempotent; a session that already has
+`pane_ref`, or no terminal at all, is returned as it is.
+
+* **Return type:**
+  [`Session`](_autosummary/xa.sessions.html.md#xa.sessions.Session)
 
 
 # _autosummary/xa.store.html.md
@@ -4639,16 +4652,18 @@ object, and leaves it untouched.
 
 # About this build
 
-This documentation was built on **2026-12-07 09:11 UTC** from commit <a href="https://github.com/addaix/xa/commit/0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3"><code>0a3a055</code></a> on branch <code>main</code>, for **xa 0.1.24** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 10:04 UTC** from commit <a href="https://github.com/addaix/xa/commit/b976d3a90f0abffe48699e894f3503e332691d54"><code>b976d3a</code></a> on branch <code>main</code>, for **xa 0.1.25** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.25) is behind the latest release on PyPI (0.1.26): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3"><code>0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/b976d3a90f0abffe48699e894f3503e332691d54"><code>b976d3a90f0abffe48699e894f3503e332691d54</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4659,9 +4674,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47787102248">47787102248</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47796050376">47796050376</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3</code> (in the history of the built commit) |
+| Event commit | <code>b976d3a90f0abffe48699e894f3503e332691d54</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4686,13 +4701,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.24/">0.1.24</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.26/">0.1.26</a>, newer than the documented version (0.1.25).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3
+git checkout b976d3a90f0abffe48699e894f3503e332691d54
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
