@@ -494,9 +494,11 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False)
 
 Create a detached tmux session running `claude` in `cwd`.
+
+`trust_folder` is passed to `prepare_spawn()` (off by default).
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the
@@ -579,3 +581,4 @@ True
 | [`store`](xa.store.html.md#module-xa.store)           | Minimal key-value and append-log storage.                                                           |
 | [`telemetry`](xa.telemetry.html.md#module-xa.telemetry)   | Named telemetry profiles: where a session's OTLP trace export goes, and where its credentials live. |
 | [`tmux`](xa.tmux.html.md#module-xa.tmux)             | Pure tmux wrappers.                                                                                 |
+| [`trust`](xa.trust.html.md#module-xa.trust)           | Pre-accept Claude Code's workspace-trust prompt for a folder, safely.                               |

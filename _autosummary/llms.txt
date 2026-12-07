@@ -25,6 +25,7 @@
 - [xa.store](xa.store.html.md): Minimal key-value and append-log storage.
 - [xa.telemetry](xa.telemetry.html.md): Named telemetry profiles: where a session’s OTLP trace export goes, and where its credentials live.
 - [xa.tmux](xa.tmux.html.md): Pure tmux wrappers.
+- [xa.trust](xa.trust.html.md): Pre-accept Claude Code’s workspace-trust prompt for a folder, safely.
 
 ## Optional
 

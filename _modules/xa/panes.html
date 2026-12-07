@@ -223,6 +223,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.store.html">xa.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.telemetry.html">xa.telemetry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.tmux.html">xa.tmux</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.trust.html">xa.trust</a></li>
 </ul>
 </li>
 </ul>
@@ -481,10 +482,10 @@
 <span class="p">)</span>
 
 <span class="n">_SEND_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s1">'on run argv</span><span class="se">\n</span><span class="s1">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s1">    set theText to item 2 of argv</span><span class="se">\n</span><span class="s1">'</span>
+    <span class="s2">"on run argv</span><span class="se">\n</span><span class="s2">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s2">    set theText to item 2 of argv</span><span class="se">\n</span><span class="s2">"</span>
     <span class="s1">'    set theNewline to (item 3 of argv is "yes")</span><span class="se">\n</span><span class="s1">    tell application "iTerm"</span><span class="se">\n</span><span class="s1">'</span>
     <span class="o">+</span> <span class="n">_FIND_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-        <span class="n">action</span><span class="o">=</span><span class="s1">'                        write text theText newline theNewline</span><span class="se">\n</span><span class="s1">'</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"                        write text theText newline theNewline</span><span class="se">\n</span><span class="s2">"</span>
         <span class="s1">'                        return "sent"'</span>
     <span class="p">)</span>
     <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
@@ -694,7 +695,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=2d24694c"></script>
+</div><script src="../../_static/documentation_options.js?v=c50728fc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

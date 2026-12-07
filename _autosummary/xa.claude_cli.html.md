@@ -139,7 +139,7 @@ unrelated process. Uses `/proc` where available, `ps` otherwise.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
+### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None, trust_folder=False)
 
 Launch the session’s pane and return without waiting for the URL.
 
@@ -161,7 +161,9 @@ warning says so rather than falling back to typing.
 under it (`account_env_tokens()`), whatever the tmux server’s own
 environment says. `permission_mode` / `allow_bypass` are passed to
 `_claude_argv()`. `telemetry` is a [`xa.telemetry.TelemetryProfile`](xa.telemetry.html.md#xa.telemetry.TelemetryProfile)
-(opt-in OTLP trace export; see [`launch_command()`](#xa.claude_cli.launch_command)).
+(opt-in OTLP trace export; see [`launch_command()`](#xa.claude_cli.launch_command)). `trust_folder` pre-accepts the
+workspace-trust prompt for `cwd` ([`xa.trust.preseed_trust()`](xa.trust.html.md#xa.trust.preseed_trust)) so a headless pane is not
+left waiting on it; off by default, since trusting a folder lets it run its hooks.
 
 * **Return type:**
   [`PendingSpawn`](#xa.claude_cli.PendingSpawn)
@@ -188,9 +190,11 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False)
 
 Create a detached tmux session running `claude` in `cwd`.
+
+`trust_folder` is passed to [`prepare_spawn()`](#xa.claude_cli.prepare_spawn) (off by default).
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the

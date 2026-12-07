@@ -1,0 +1,19 @@
+xa.trust
+========
+
+.. automodule:: xa.trust
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      claude_config_path
+      preseed_trust
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      TrustConfigError
+   

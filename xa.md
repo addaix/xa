@@ -1,4 +1,4 @@
-> built 2026-12-07 08:26 UTC from d7d1ffb (main) · xa 0.1.23. Details: build_info.json
+> built 2026-12-07 09:11 UTC from 0a3a055 (main) · xa 0.1.24. Details: build_info.json
 
 # index.html.md
 
@@ -794,7 +794,7 @@ unrelated process. Uses `/proc` where available, `ps` otherwise.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
+### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None, trust_folder=False)
 
 Launch the session’s pane and return without waiting for the URL.
 
@@ -816,7 +816,9 @@ warning says so rather than falling back to typing.
 under it (`account_env_tokens()`), whatever the tmux server’s own
 environment says. `permission_mode` / `allow_bypass` are passed to
 `_claude_argv()`. `telemetry` is a [`xa.telemetry.TelemetryProfile`](_autosummary/xa.telemetry.html.md#xa.telemetry.TelemetryProfile)
-(opt-in OTLP trace export; see [`launch_command()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)).
+(opt-in OTLP trace export; see [`launch_command()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)). `trust_folder` pre-accepts the
+workspace-trust prompt for `cwd` ([`xa.trust.preseed_trust()`](_autosummary/xa.trust.html.md#xa.trust.preseed_trust)) so a headless pane is not
+left waiting on it; off by default, since trusting a folder lets it run its hooks.
 
 * **Return type:**
   [`PendingSpawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.PendingSpawn)
@@ -843,9 +845,11 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False)
 
 Create a detached tmux session running `claude` in `cwd`.
+
+`trust_folder` is passed to [`prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn) (off by default).
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the
@@ -1777,7 +1781,7 @@ behind an mTLS-terminating proxy).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None)
+### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None, trust=False)
 
 Spawn a detached claude-in-tmux session and print its remote URL.
 
@@ -1791,6 +1795,7 @@ Spawn a detached claude-in-tmux session and print its remote URL.
   * **home** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
   * **permission_mode** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `claude --permission-mode` (`bypass` → `--dangerously-skip-permissions`).
   * **telemetry** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Name of a `[telemetry.<name>]` profile in the xa config: export this session’s OTLP traces there (off by default).
+  * **trust** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Pre-accept the workspace-trust prompt for `cwd` (off by default: a trusted folder may run its own hooks).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -2657,9 +2662,11 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False)
 
 Create a detached tmux session running `claude` in `cwd`.
+
+`trust_folder` is passed to `prepare_spawn()` (off by default).
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the
@@ -2742,6 +2749,7 @@ True
 | [`store`](_autosummary/xa.store.html.md#module-xa.store)           | Minimal key-value and append-log storage.                                                           |
 | [`telemetry`](_autosummary/xa.telemetry.html.md#module-xa.telemetry)   | Named telemetry profiles: where a session's OTLP trace export goes, and where its credentials live. |
 | [`tmux`](_autosummary/xa.tmux.html.md#module-xa.tmux)             | Pure tmux wrappers.                                                                                 |
+| [`trust`](_autosummary/xa.trust.html.md#module-xa.trust)           | Pre-accept Claude Code's workspace-trust prompt for a folder, safely.                               |
 
 
 # _autosummary/xa.panes.html.md
@@ -4548,13 +4556,90 @@ Return the canonical target string for a session.
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
+# _autosummary/xa.trust.html.md
+
+# xa.trust
+
+Pre-accept Claude Code’s workspace-trust prompt for a folder, safely.
+
+A first `claude` launch in a folder the account has not trusted waits on “do you trust the
+files in this folder?” until a human answers. From a phone that is a dead pane. Claude Code
+records the answer as `projects["<abs path>"].hasTrustDialogAccepted` in its global config
+file, so [`preseed_trust()`](_autosummary/xa.trust.html.md#xa.trust.preseed_trust) sets that one key before the launch.
+
+That file is large, live and shared with every running `claude` of the account, so the write is
+a read-modify-write that touches one key, keeps the file’s mode, and lands by atomic replace; a
+file that is not a JSON object is refused, never overwritten. Pre-accepting trust is a security
+decision (a trusted folder may run its hooks and project settings), so nothing here is on by
+default: [`xa.claude_cli.prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn) calls it only for `trust_folder=True`.
+
+```pycon
+>>> import json, tempfile, pathlib
+>>> d = pathlib.Path(tempfile.mkdtemp()); cfg = d / ".claude.json"
+>>> _ = cfg.write_text(json.dumps({"numStartups": 3}))
+>>> preseed_trust(d, config_path=cfg)
+True
+>>> json.loads(cfg.read_text())["projects"][str(d)]["hasTrustDialogAccepted"]
+True
+>>> preseed_trust(d, config_path=cfg)  # already trusted: nothing to write
+False
+```
+
+### Functions
+
+| [`claude_config_path`](_autosummary/xa.trust.html.md#xa.trust.claude_config_path)([claude_home, default_home])    | Where Claude Code keeps its global config for the account at `claude_home`.   |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`preseed_trust`](_autosummary/xa.trust.html.md#xa.trust.preseed_trust)(cwd, \*[, claude_home, config_path]) | Mark `cwd` trusted in the account's config.                                   |
+
+### Exceptions
+
+| [`TrustConfigError`](_autosummary/xa.trust.html.md#xa.trust.TrustConfigError)   | The account's config file cannot be edited safely (not a JSON object, unreadable).   |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+
+### *exception* xa.trust.TrustConfigError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+The account’s config file cannot be edited safely (not a JSON object, unreadable).
+
+### xa.trust.claude_config_path(claude_home=None, , default_home=None)
+
+Where Claude Code keeps its global config for the account at `claude_home`.
+
+The default account’s file is `~/.claude.json` (beside `~/.claude`); any other
+`CLAUDE_CONFIG_DIR` holds it inside (`<dir>/.claude.json`).
+
+```pycon
+>>> from pathlib import Path
+>>> claude_config_path(Path('/h/.claude'), default_home=Path('/h/.claude'))
+PosixPath('/h/.claude.json')
+>>> claude_config_path(Path('/h/second'), default_home=Path('/h/.claude'))
+PosixPath('/h/second/.claude.json')
+```
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### xa.trust.preseed_trust(cwd, , claude_home=None, config_path=None)
+
+Mark `cwd` trusted in the account’s config. `True` if the file changed.
+
+`config_path` overrides the file (tests, a non-standard install); otherwise it is
+derived from `claude_home` by [`claude_config_path()`](_autosummary/xa.trust.html.md#xa.trust.claude_config_path). A missing file is created
+holding just the one key. Raises [`TrustConfigError`](_autosummary/xa.trust.html.md#xa.trust.TrustConfigError) for a file that is not a JSON
+object, and leaves it untouched.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+
 # about-this-build.html.md
 
 <!-- generated by epythet -->
 
 # About this build
 
-This documentation was built on **2026-12-07 08:26 UTC** from commit <a href="https://github.com/addaix/xa/commit/d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded"><code>d7d1ffb</code></a> on branch <code>main</code>, for **xa 0.1.23** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 09:11 UTC** from commit <a href="https://github.com/addaix/xa/commit/0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3"><code>0a3a055</code></a> on branch <code>main</code>, for **xa 0.1.24** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4563,7 +4648,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded"><code>d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3"><code>0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4574,9 +4659,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47780139605">47780139605</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47787102248">47787102248</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded</code> (in the history of the built commit) |
+| Event commit | <code>0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4601,13 +4686,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.23/">0.1.23</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.24/">0.1.24</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded
+git checkout 0a3a055dc3a2ae3d780cb20e3ce4b32f6c312cf3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

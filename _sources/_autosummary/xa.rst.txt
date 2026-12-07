@@ -83,3 +83,4 @@
    store
    telemetry
    tmux
+   trust
