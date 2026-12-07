@@ -420,6 +420,7 @@ def prepare_spawn(
     archive_id: Optional[str] = None,
     telemetry=None,
     panes: Optional["pn.PaneProvider"] = None,
+    trust_folder: bool = False,
 ) -> PendingSpawn:
     """Launch the session's pane and return without waiting for the URL.
 
@@ -441,10 +442,16 @@ def prepare_spawn(
     under it (:func:`account_env_tokens`), whatever the tmux server's own
     environment says. ``permission_mode`` / ``allow_bypass`` are passed to
     :func:`_claude_argv`. ``telemetry`` is a :class:`xa.telemetry.TelemetryProfile`
-    (opt-in OTLP trace export; see :func:`launch_command`).
+    (opt-in OTLP trace export; see :func:`launch_command`). ``trust_folder`` pre-accepts the
+    workspace-trust prompt for ``cwd`` (:func:`xa.trust.preseed_trust`) so a headless pane is not
+    left waiting on it; off by default, since trusting a folder lets it run its hooks.
     """
     if not Path(cwd).is_dir():
         raise FileNotFoundError(f"cwd does not exist: {cwd}")
+    if trust_folder:
+        from xa.trust import preseed_trust
+
+        preseed_trust(cwd, claude_home=Path(claude_home))
     supported = supported_cli_flags(claude_bin)
     argv, skipped = _claude_argv(
         claude_bin,
@@ -665,8 +672,11 @@ def spawn_session(
     pane_store=None,
     archive_id: Optional[str] = None,
     telemetry=None,
+    trust_folder: bool = False,
 ) -> SpawnResult:
     """Create a detached tmux session running ``claude`` in ``cwd``.
+
+    ``trust_folder`` is passed to :func:`prepare_spawn` (off by default).
 
     Waits up to ``url_timeout_sec`` for the bridge URL to appear, dismissing
     the "trust this folder" prompt and enabling remote control (via the
@@ -700,6 +710,7 @@ def spawn_session(
         pane_store=pane_store,
         archive_id=archive_id,
         telemetry=telemetry,
+        trust_folder=trust_folder,
     )
     return complete_spawn(pending)
 

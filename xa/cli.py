@@ -345,6 +345,7 @@ def spawn_cmd(
     home: "Optional[str]" = None,
     permission_mode: "Optional[str]" = None,
     telemetry: "Optional[str]" = None,
+    trust: bool = False,
 ) -> None:
     """Spawn a detached claude-in-tmux session and print its remote URL.
 
@@ -357,6 +358,7 @@ def spawn_cmd(
     :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
     :param permission_mode: ``claude --permission-mode`` (``bypass`` → ``--dangerously-skip-permissions``).
     :param telemetry: Name of a ``[telemetry.<name>]`` profile in the xa config: export this session's OTLP traces there (off by default).
+    :param trust: Pre-accept the workspace-trust prompt for ``cwd`` (off by default: a trusted folder may run its own hooks).
     """
     import secrets
     from xa import claude_cli as ccli
@@ -386,6 +388,7 @@ def spawn_cmd(
             effort=effort,
             permission_mode=mode,
             telemetry=profile,
+            trust_folder=trust,
         )
     except (FileNotFoundError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
