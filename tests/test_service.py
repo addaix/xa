@@ -687,3 +687,11 @@ def test_delete_closes_an_iterm_session_through_its_provider(
     r = client.delete("/sessions/aaaa1111-2222-3333-4444-555555555555")
     assert r.status_code == 200 and r.json() == {"killed": "iterm:TAB-1"}
     assert closed == ["TAB-1"] and sig == []
+
+
+def test_enable_remote_control_reads_the_pane_address_not_the_tmux_fields(app_and_stores, monkeypatch) -> None:
+    client, *_ = app_and_stores
+    # a tab of another provider is not a tmux pane: nothing to type /remote-control into
+    s = _fake_session(tmux_name=None, pane_provider="iterm", pane_ref="ABC")
+    monkeypatch.setattr(svc.sess, "get_session", lambda i, **kw: s)
+    assert client.post(f"/sessions/{s.id}/remote-control").status_code == 409
