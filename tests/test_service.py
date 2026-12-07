@@ -663,3 +663,27 @@ def test_nav_is_empty_by_default_and_lists_the_configured_links(tmp_path: Path) 
         {"label": "Tasks", "href": "/tasks/"},
         {"label": "Docs", "href": "https://d.example/"},
     ]
+
+
+def test_delete_closes_an_iterm_session_through_its_provider(
+    app_and_stores, monkeypatch
+) -> None:
+    """A session in an iTerm tab is closed by the provider, never by a tmux call or a signal."""
+    client, *_ = app_and_stores
+    import dataclasses
+
+    s = dataclasses.replace(_fake_session(live_pid=1234), pane_provider="iterm", pane_ref="TAB-1")
+    monkeypatch.setattr(svc.tm, "list_sessions", lambda binary=None: [])
+    closed: list = []
+
+    class Fake:
+        def kill(self, ref):
+            closed.append(ref)
+
+    monkeypatch.setattr(svc.pn, "pane_provider", lambda name, **kw: Fake())
+    monkeypatch.setattr(svc.sess, "get_session", lambda i, **kw: s)
+    sig: list = []
+    monkeypatch.setattr(svc.os, "kill", lambda pid, sig_: sig.append(pid))
+    r = client.delete("/sessions/aaaa1111-2222-3333-4444-555555555555")
+    assert r.status_code == 200 and r.json() == {"killed": "iterm:TAB-1"}
+    assert closed == ["TAB-1"] and sig == []

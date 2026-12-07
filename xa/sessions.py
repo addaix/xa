@@ -13,7 +13,7 @@ from typing import Iterable, Iterator, Literal, Mapping, Optional
 
 from xa import claude_cli as ccli
 from xa import claude_fs as cfs
-from xa.panes import DFLT_PROVIDER, PaneAddress
+from xa.panes import DFLT_PROVIDER, PaneAddress, pane_provider
 
 
 SessionState = Literal["live", "archived", "transcript_only"]
@@ -257,11 +257,21 @@ def kill_session(
     workspace down, so there we SIGTERM the identity-verified pid
     instead. Remote hosts keep the name-kill contract (their server
     applies its own scoping). Returns a short description of what was
-    killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"``).
+    killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` / ``"iterm:<session id>"``).
     """
     if session.state != "live":
         raise ValueError("session is not live — nothing to kill")
     h = _host_for(session, hosts)
+    address = session.pane_address
+    if (
+        getattr(h, "kind", None) == "local"
+        and address is not None
+        and address.provider != DFLT_PROVIDER
+    ):
+        # A tab of another provider (iTerm) holds exactly the one claude it was made for:
+        # there is no shared workspace to protect, so the provider closes it.
+        pane_provider(address.provider).kill(address.ref)
+        return str(address)
     if getattr(h, "kind", None) == "local":
         import os
         import signal

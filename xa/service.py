@@ -415,6 +415,14 @@ def build_api(
         except LookupError as e:
             raise HTTPException(400, str(e))
         if s is not None and s.state == "live":
+            address = s.pane_address
+            if address is not None and address.provider != pn.DFLT_PROVIDER:
+                # another provider's tab (iTerm) holds only this claude: it closes it
+                try:
+                    pn.pane_provider(address.provider).kill(address.ref)
+                except (RuntimeError, ValueError) as e:
+                    raise HTTPException(500, str(e))
+                return {"killed": str(address)}
             # Kill the whole tmux session only when it is DEDICATED to
             # this claude (single pane, claude verified in it) — a claude
             # living in one window of a shared workspace must not take

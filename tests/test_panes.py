@@ -358,3 +358,27 @@ def test_the_local_host_marks_a_tmux_session_with_the_neutral_fields():
     assert _pane_fields("w", "w:@1.%2") == {"pane_provider": "tmux", "pane_ref": "w:@1.%2"}
     assert _pane_fields("w", None) == {"pane_provider": "tmux", "pane_ref": "w"}
     assert _pane_fields(None, None) == {}
+
+
+def test_tmux_send_text_types_the_text_then_enter(monkeypatch):
+    sent = []
+    monkeypatch.setattr(panes.tm, "send_keys", lambda t, *k, **kw: sent.append((t, k, kw)))
+    p = TmuxPanes(binary="mytmux")
+    p.send_text("w:@1.%2", "/remote-control")
+    p.send_text("w", "partial", enter=False)
+    assert sent == [
+        ("w:@1.%2", ("/remote-control", "Enter"), {"binary": "mytmux"}),
+        ("w", ("partial",), {"binary": "mytmux"}),
+    ]
+
+
+def test_iterm_send_text_passes_text_as_argv_and_says_when_the_tab_is_gone():
+    run = Recorder("sent")
+    nasty = 'x" & (do shell script "rm -rf /") & "'
+    ITermPanes(run=run).send_text("S1", nasty)
+    ITermPanes(run=run).send_text("S1", "hi", enter=False)
+    (script, args), (_, args2) = run.calls
+    assert args == ["S1", nasty, "yes"] and args2 == ["S1", "hi", "no"]
+    assert nasty not in script and "write text theText newline theNewline" in script
+    with pytest.raises(RuntimeError, match="no session"):
+        ITermPanes(run=Recorder("")).send_text("S1", "hi")
