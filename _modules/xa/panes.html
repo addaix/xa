@@ -362,6 +362,13 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">stream_to_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Append the pane's output to ``path`` as it appears (may raise</span>
 <span class="sd">        :class:`PaneUnsupported`)."""</span></div>
+
+
+<div class="viewcode-block" id="PaneProvider.send_text">
+<a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.PaneProvider.send_text">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">enter</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Type ``text`` into the pane, then Enter unless ``enter`` is false. Raises</span>
+<span class="sd">        ``RuntimeError`` when the pane is gone."""</span></div>
 </div>
 
 
@@ -406,7 +413,10 @@
         <span class="n">tm</span><span class="o">.</span><span class="n">pipe_pane_to_file</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">pane_pids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-        <span class="k">return</span> <span class="n">tm</span><span class="o">.</span><span class="n">pane_pids</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">tm</span><span class="o">.</span><span class="n">pane_pids</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">enter</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">tm</span><span class="o">.</span><span class="n">send_keys</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">((</span><span class="s2">"Enter"</span><span class="p">,)</span> <span class="k">if</span> <span class="n">enter</span> <span class="k">else</span> <span class="p">()),</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span></div>
 
 
 
@@ -466,6 +476,16 @@
     <span class="s1">'on run argv</span><span class="se">\n</span><span class="s1">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s1">    tell application "iTerm"</span><span class="se">\n</span><span class="s1">'</span>
     <span class="o">+</span> <span class="n">_FIND_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
         <span class="n">action</span><span class="o">=</span><span class="s1">'                        close theSession</span><span class="se">\n</span><span class="s1">                        return "closed"'</span>
+    <span class="p">)</span>
+    <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
+<span class="p">)</span>
+
+<span class="n">_SEND_SCRIPT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s1">'on run argv</span><span class="se">\n</span><span class="s1">    set theId to item 1 of argv</span><span class="se">\n</span><span class="s1">    set theText to item 2 of argv</span><span class="se">\n</span><span class="s1">'</span>
+    <span class="s1">'    set theNewline to (item 3 of argv is "yes")</span><span class="se">\n</span><span class="s1">    tell application "iTerm"</span><span class="se">\n</span><span class="s1">'</span>
+    <span class="o">+</span> <span class="n">_FIND_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+        <span class="n">action</span><span class="o">=</span><span class="s1">'                        write text theText newline theNewline</span><span class="se">\n</span><span class="s1">'</span>
+        <span class="s1">'                        return "sent"'</span>
     <span class="p">)</span>
     <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
 <span class="p">)</span>
@@ -593,6 +613,10 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">stream_to_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">PaneUnsupported</span><span class="p">(</span><span class="s2">"iTerm panes cannot be streamed to a file"</span><span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">enter</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="n">_SEND_SCRIPT</span><span class="p">,</span> <span class="p">[</span><span class="n">ref</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="s2">"yes"</span> <span class="k">if</span> <span class="n">enter</span> <span class="k">else</span> <span class="s2">"no"</span><span class="p">])</span> <span class="o">!=</span> <span class="s2">"sent"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">_NOT_FOUND</span><span class="p">)</span>
+
 <div class="viewcode-block" id="ITermPanes.pane_pids">
 <a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.ITermPanes.pane_pids">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">pane_pids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
@@ -670,7 +694,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=84641d2a"></script>
+</div><script src="../../_static/documentation_options.js?v=2d24694c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

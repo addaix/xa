@@ -276,7 +276,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">xa.panes</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="n">PaneAddress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa.panes</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="n">PaneAddress</span><span class="p">,</span> <span class="n">pane_provider</span>
 
 
 <span class="n">SessionState</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"live"</span><span class="p">,</span> <span class="s2">"archived"</span><span class="p">,</span> <span class="s2">"transcript_only"</span><span class="p">]</span>
@@ -534,11 +534,21 @@
 <span class="sd">    workspace down, so there we SIGTERM the identity-verified pid</span>
 <span class="sd">    instead. Remote hosts keep the name-kill contract (their server</span>
 <span class="sd">    applies its own scoping). Returns a short description of what was</span>
-<span class="sd">    killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"``).</span>
+<span class="sd">    killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` / ``"iterm:&lt;session id&gt;"``).</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"live"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"session is not live — nothing to kill"</span><span class="p">)</span>
     <span class="n">h</span> <span class="o">=</span> <span class="n">_host_for</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">hosts</span><span class="p">)</span>
+    <span class="n">address</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">pane_address</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"local"</span>
+        <span class="ow">and</span> <span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="n">address</span><span class="o">.</span><span class="n">provider</span> <span class="o">!=</span> <span class="n">DFLT_PROVIDER</span>
+    <span class="p">):</span>
+        <span class="c1"># A tab of another provider (iTerm) holds exactly the one claude it was made for:</span>
+        <span class="c1"># there is no shared workspace to protect, so the provider closes it.</span>
+        <span class="n">pane_provider</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="p">)</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">address</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"local"</span><span class="p">:</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">signal</span>
@@ -742,7 +752,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=84641d2a"></script>
+</div><script src="../../_static/documentation_options.js?v=2d24694c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

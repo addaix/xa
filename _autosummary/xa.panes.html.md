@@ -123,6 +123,14 @@ claude process is one of them or below one). `[]` when the pane is gone.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
+#### send_text(ref, text, , enter=True)
+
+Type `text` into the pane, then Enter unless `enter` is false. Raises
+`RuntimeError` when the pane is gone.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 #### stream_to_file(ref, path)
 
 Append the pane’s output to `path` as it appears (may raise

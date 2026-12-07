@@ -66,7 +66,7 @@ window of a shared multi-window workspace must not take the whole
 workspace down, so there we SIGTERM the identity-verified pid
 instead. Remote hosts keep the name-kill contract (their server
 applies its own scoping). Returns a short description of what was
-killed (e.g. `"tmux:mysess"` / `"pid:1234"`).
+killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

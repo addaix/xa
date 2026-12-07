@@ -759,7 +759,9 @@
     <span class="n">ctx</span><span class="p">,</span> <span class="n">ctx_pane_log</span><span class="p">,</span> <span class="n">_sid</span> <span class="o">=</span> <span class="n">_build_archive_ctx</span><span class="p">(</span>
         <span class="n">archive_store</span><span class="o">=</span><span class="n">archive_store</span><span class="p">,</span> <span class="n">pane_store</span><span class="o">=</span><span class="n">pane_store</span><span class="p">,</span> <span class="n">archive_id</span><span class="o">=</span><span class="n">archive_id</span>
     <span class="p">)</span>
-    <span class="n">explicit_panes</span> <span class="o">=</span> <span class="n">panes</span>  <span class="c1"># None: the default tmux, which the handshake reads as before</span>
+    <span class="n">explicit_panes</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">panes</span>  <span class="c1"># None: the default tmux, which the handshake reads as before</span>
+    <span class="p">)</span>
     <span class="n">panes</span> <span class="o">=</span> <span class="n">panes</span> <span class="ow">or</span> <span class="n">pn</span><span class="o">.</span><span class="n">TmuxPanes</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
     <span class="n">address</span> <span class="o">=</span> <span class="n">panes</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">shell_cmd</span><span class="p">)</span>
     <span class="n">pane_log</span> <span class="o">=</span> <span class="n">pane_log_path</span> <span class="ow">or</span> <span class="n">ctx_pane_log</span>
@@ -1095,7 +1097,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=84641d2a"></script>
+</div><script src="../../_static/documentation_options.js?v=2d24694c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

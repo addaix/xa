@@ -692,6 +692,14 @@
         <span class="k">except</span> <span class="ne">LookupError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span><span class="p">:</span>
+            <span class="n">address</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">pane_address</span>
+            <span class="k">if</span> <span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">address</span><span class="o">.</span><span class="n">provider</span> <span class="o">!=</span> <span class="n">pn</span><span class="o">.</span><span class="n">DFLT_PROVIDER</span><span class="p">:</span>
+                <span class="c1"># another provider's tab (iTerm) holds only this claude: it closes it</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">pn</span><span class="o">.</span><span class="n">pane_provider</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="p">)</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span><span class="p">)</span>
+                <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">500</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+                <span class="k">return</span> <span class="p">{</span><span class="s2">"killed"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">address</span><span class="p">)}</span>
             <span class="c1"># Kill the whole tmux session only when it is DEDICATED to</span>
             <span class="c1"># this claude (single pane, claude verified in it) — a claude</span>
             <span class="c1"># living in one window of a shared workspace must not take</span>
@@ -1160,7 +1168,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=84641d2a"></script>
+</div><script src="../../_static/documentation_options.js?v=2d24694c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

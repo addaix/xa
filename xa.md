@@ -1,4 +1,4 @@
-> built 2026-12-06 21:29 UTC from 6070869 (main) · xa 0.1.22. Details: build_info.json
+> built 2026-12-07 08:26 UTC from d7d1ffb (main) · xa 0.1.23. Details: build_info.json
 
 # index.html.md
 
@@ -2524,7 +2524,7 @@ window of a shared multi-window workspace must not take the whole
 workspace down, so there we SIGTERM the identity-verified pid
 instead. Remote hosts keep the name-kill contract (their server
 applies its own scoping). Returns a short description of what was
-killed (e.g. `"tmux:mysess"` / `"pid:1234"`).
+killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -2870,6 +2870,14 @@ claude process is one of them or below one). `[]` when the pane is gone.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+#### send_text(ref, text, , enter=True)
+
+Type `text` into the pane, then Enter unless `enter` is false. Raises
+`RuntimeError` when the pane is gone.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### stream_to_file(ref, path)
 
@@ -4009,7 +4017,7 @@ window of a shared multi-window workspace must not take the whole
 workspace down, so there we SIGTERM the identity-verified pid
 instead. Remote hosts keep the name-kill contract (their server
 applies its own scoping). Returns a short description of what was
-killed (e.g. `"tmux:mysess"` / `"pid:1234"`).
+killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -4546,7 +4554,7 @@ Return the canonical target string for a session.
 
 # About this build
 
-This documentation was built on **2026-12-06 21:29 UTC** from commit <a href="https://github.com/addaix/xa/commit/60708691c022def80c61ccecf6eca8ee9a58d7c5"><code>6070869</code></a> on branch <code>main</code>, for **xa 0.1.22** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 08:26 UTC** from commit <a href="https://github.com/addaix/xa/commit/d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded"><code>d7d1ffb</code></a> on branch <code>main</code>, for **xa 0.1.23** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4555,7 +4563,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/60708691c022def80c61ccecf6eca8ee9a58d7c5"><code>60708691c022def80c61ccecf6eca8ee9a58d7c5</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded"><code>d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4566,9 +4574,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47704021661">47704021661</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/47780139605">47780139605</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>60708691c022def80c61ccecf6eca8ee9a58d7c5</code> (in the history of the built commit) |
+| Event commit | <code>d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4593,13 +4601,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.22/">0.1.22</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/xa/0.1.23/">0.1.23</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 60708691c022def80c61ccecf6eca8ee9a58d7c5
+git checkout d7d1ffb0b9c9ab5f331aa8849886ccea66b2bded
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
