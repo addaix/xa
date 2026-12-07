@@ -184,7 +184,9 @@ def list_sessions(
     rows: list[Session] = []
     for h in hosts:
         for s in h.iter_sessions(include_live=include_live):
-            rows.append(with_pane_fields(s))  # migrate: every consumer reads the pane fields
+            rows.append(
+                with_pane_fields(s)
+            )  # migrate: every consumer reads the pane fields
 
     if project is not None:
         needle = project.lower()
