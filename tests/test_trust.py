@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+import sys
 
 import pytest
 
@@ -68,6 +69,7 @@ def test_already_trusted_writes_nothing(tmp_path):
     assert path.stat().st_mtime_ns == before
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
 def test_missing_file_is_created_private(tmp_path):
     work = tmp_path / "w"
     work.mkdir()
@@ -79,6 +81,7 @@ def test_missing_file_is_created_private(tmp_path):
     }
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
 def test_existing_file_mode_is_kept(tmp_path):
     work = tmp_path / "w"
     work.mkdir()
