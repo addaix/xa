@@ -673,10 +673,12 @@ def spawn_session(
     archive_id: Optional[str] = None,
     telemetry=None,
     trust_folder: bool = False,
+    panes: Optional["pn.PaneProvider"] = None,
 ) -> SpawnResult:
     """Create a detached tmux session running ``claude`` in ``cwd``.
 
-    ``trust_folder`` is passed to :func:`prepare_spawn` (off by default).
+    ``trust_folder`` and ``panes`` (a pane provider other than tmux, e.g. iTerm on a
+    Mac) are passed to :func:`prepare_spawn`.
 
     Waits up to ``url_timeout_sec`` for the bridge URL to appear, dismissing
     the "trust this folder" prompt and enabling remote control (via the
@@ -711,6 +713,7 @@ def spawn_session(
         archive_id=archive_id,
         telemetry=telemetry,
         trust_folder=trust_folder,
+        panes=panes,
     )
     return complete_spawn(pending)
 
@@ -734,8 +737,10 @@ def resume_session(
     pane_store=None,
     archive_id: Optional[str] = None,
     telemetry=None,
+    panes: Optional["pn.PaneProvider"] = None,
 ) -> SpawnResult:
-    """Launch ``claude --resume <id>`` in a new detached tmux session.
+    """Launch ``claude --resume <id>`` in a new detached tmux session (or in a pane of
+    ``panes``, see :func:`prepare_spawn`).
 
     A user-supplied ``name`` is also passed to ``claude --name`` (renaming
     the resumed session's display name); the auto-generated fallback name
@@ -770,5 +775,6 @@ def resume_session(
         pane_store=pane_store,
         archive_id=archive_id,
         telemetry=telemetry,
+        panes=panes,
     )
     return complete_spawn(pending)

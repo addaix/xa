@@ -286,9 +286,23 @@ def kill_session(
         and address is not None
         and address.provider != DFLT_PROVIDER
     ):
+        if getattr(h, "signals_claude", False):
+            # This host also finds tabs it did not make (a claude typed into the
+            # user's own shell), so only the claude is stopped, never the tab. A tab
+            # xa made ran ``exec claude`` and ends with it.
+            import os
+            import signal
+
+            if session.live_pid and ccli.pid_is_claude(session.live_pid):
+                os.kill(session.live_pid, signal.SIGTERM)
+                return f"pid:{session.live_pid}"
+            raise ValueError("cannot kill safely: no verified claude pid in that tab")
         # A tab of another provider (iTerm) holds exactly the one claude it was made for:
         # there is no shared workspace to protect, so the provider closes it.
-        pane_provider(address.provider).kill(address.ref)
+        panes = getattr(h, "panes", None)
+        if getattr(panes, "name", None) != address.provider:
+            panes = pane_provider(address.provider)
+        panes.kill(address.ref)
         return str(address)
     if getattr(h, "kind", None) == "local":
         import os

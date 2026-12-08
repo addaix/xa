@@ -335,6 +335,13 @@ def telemetry_headers_cmd(profile: str) -> None:
     sys.stdout.write(p.headers_env_value())
 
 
+def _iterm_panes(profile: "Optional[str]"):
+    """The iTerm pane provider of ``xa spawn --iterm``."""
+    from xa.hosts.mac import iterm_panes
+
+    return iterm_panes(profile)
+
+
 def spawn_cmd(
     cwd: str,
     name: "Optional[str]" = None,
@@ -346,8 +353,10 @@ def spawn_cmd(
     permission_mode: "Optional[str]" = None,
     telemetry: "Optional[str]" = None,
     trust: bool = False,
+    iterm: bool = False,
+    iterm_profile: "Optional[str]" = None,
 ) -> None:
-    """Spawn a detached claude-in-tmux session and print its remote URL.
+    """Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.
 
     :param cwd: Working directory to start claude in.
     :param name: Session name — tmux session and claude display name (auto if omitted).
@@ -359,6 +368,8 @@ def spawn_cmd(
     :param permission_mode: ``claude --permission-mode`` (``bypass`` → ``--dangerously-skip-permissions``).
     :param telemetry: Name of a ``[telemetry.<name>]`` profile in the xa config: export this session's OTLP traces there (off by default).
     :param trust: Pre-accept the workspace-trust prompt for ``cwd`` (off by default: a trusted folder may run its own hooks).
+    :param iterm: Open the session in an iTerm2 tab on this Mac instead of tmux.
+    :param iterm_profile: iTerm profile for that tab (implies ``--iterm``).
     """
     import secrets
     from xa import claude_cli as ccli
@@ -389,8 +400,9 @@ def spawn_cmd(
             permission_mode=mode,
             telemetry=profile,
             trust_folder=trust,
+            panes=_iterm_panes(iterm_profile) if iterm or iterm_profile else None,
         )
-    except (FileNotFoundError, RuntimeError) as e:
+    except (FileNotFoundError, RuntimeError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(1)
 

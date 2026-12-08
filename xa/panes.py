@@ -19,7 +19,9 @@ provider-neutral way to name a pane, so ``Session`` need not carry tmux-shaped f
 'iterm:ABC-1'
 """
 
+import json
 import os
+import plistlib
 import shlex
 import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -197,6 +199,56 @@ _TTY_SCRIPT = (
     + "    end tell\nend run\n"
 )
 
+_LIST_SCRIPT = """\
+on run argv
+    if application "iTerm" is not running then return ""
+    set out to ""
+    tell application "iTerm"
+        repeat with theWindow in windows
+            repeat with theTab in tabs of theWindow
+                repeat with theSession in sessions of theTab
+                    set out to out & (id of theSession) & (character id 9) & (tty of theSession) & linefeed
+                end repeat
+            end repeat
+        end repeat
+    end tell
+    return out
+end run
+"""
+
+#: where iTerm keeps its profiles on macOS
+ITERM_PLIST = Path("~/Library/Preferences/com.googlecode.iterm2.plist")
+ITERM_DYNAMIC_PROFILES = Path("~/Library/Application Support/iTerm2/DynamicProfiles")
+
+
+def iterm_profile_names(
+    *, plist: Path = ITERM_PLIST, dynamic_dir: Path = ITERM_DYNAMIC_PROFILES
+) -> set[str]:
+    """The names of the iTerm profiles on this Mac: those in its preferences file and the
+    JSON dynamic profiles. Empty when the preferences cannot be read (then there is
+    nothing to check a name against, rather than every name being wrong)."""
+    try:
+        prefs = plistlib.loads(Path(plist).expanduser().read_bytes())
+        names = {b["Name"] for b in prefs["New Bookmarks"] if "Name" in b}
+    except Exception:  # missing, unreadable or unexpected shape: cannot check
+        return set()
+    for path in Path(dynamic_dir).expanduser().glob("*"):
+        if path.name.startswith(".") or not path.is_file():
+            continue
+        try:
+            data = path.read_bytes()
+            try:
+                profiles = json.loads(data)
+            except ValueError:  # iTerm also takes these written as a plist
+                profiles = plistlib.loads(data)
+            names |= {p["Name"] for p in profiles["Profiles"]}
+        except Exception:
+            # a dynamic profile we cannot read: the list would be incomplete, so do
+            # not use it to refuse a name
+            return set()
+    return names
+
+
 _NOT_FOUND = (
     "iTerm has no session with that id (iTerm restarted, or the tab was closed)"
 )
@@ -261,7 +313,7 @@ def _ps_on_tty(tty: str) -> str:
 class ITermPanes:
     """iTerm2 tabs on a Mac. ``run`` is the AppleScript runner (default:
     :func:`osascript_runner`); ``known_profiles`` optionally lists the profile names
-    iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens
+    iTerm has (:func:`iterm_profile_names`; an empty list means "cannot tell"), so a typo is an error before the GUI is touched (a typo otherwise opens
     a Default tab and looks like it worked)."""
 
     name = "iterm"
@@ -285,7 +337,7 @@ class ITermPanes:
     def create(self, name, *, command, cwd=None) -> PaneAddress:
         if self._known_profiles is not None:
             known = sorted(self._known_profiles())
-            if self.profile not in known:
+            if known and self.profile not in known:
                 raise ValueError(
                     f"unknown iTerm profile {self.profile!r}; known: {known}"
                 )
@@ -320,6 +372,19 @@ class ITermPanes:
             tty = self._run(_TTY_SCRIPT, [ref]).strip()
         except RuntimeError:
             return []
+        return self._pids_on(tty)
+
+    def pids_by_ref(self) -> dict[str, list[int]]:
+        """Every open tab's pids by session id (one AppleScript call); ``{}`` when iTerm
+        is not running or cannot be asked. Does not start iTerm."""
+        try:
+            listing = self._run(_LIST_SCRIPT, [])
+        except RuntimeError:
+            return {}
+        rows = (line.partition("\t") for line in listing.splitlines())
+        return {ref: self._pids_on(tty.strip()) for ref, sep, tty in rows if sep}
+
+    def _pids_on(self, tty: str) -> list[int]:
         if not tty.startswith("/dev/"):
             return []
         pids = []
