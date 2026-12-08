@@ -52,6 +52,7 @@ class Host(Protocol):
 # Concrete hosts. Imports are guarded so that installing xa without
 # e.g. fastapi doesn't break the basic Host protocol import.
 from xa.hosts.local import LocalHost  # noqa: E402
+from xa.hosts.mac import MacHost  # noqa: E402
 from xa.hosts.ssh import SSHHost  # noqa: E402
 from xa.hosts.http import HTTPHost  # noqa: E402
 
@@ -61,4 +62,4 @@ def default_hosts() -> dict[str, Host]:
     return {"local": LocalHost()}
 
 
-__all__ = ["Host", "LocalHost", "SSHHost", "HTTPHost", "default_hosts"]
+__all__ = ["Host", "LocalHost", "MacHost", "SSHHost", "HTTPHost", "default_hosts"]

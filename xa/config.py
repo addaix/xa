@@ -124,6 +124,15 @@ def _build_host(name: str, entry: dict, settings: Settings):
             claude_bin=settings.claude_bin,
             tmux_bin=settings.tmux_bin,
         )
+    if kind == "mac":
+        from xa.hosts import MacHost
+
+        return MacHost(
+            name=name,
+            profile=entry.get("profile"),
+            claude_bin=settings.claude_bin,
+            tmux_bin=settings.tmux_bin,
+        )
     if kind == "ssh":
         from xa.hosts import SSHHost
 

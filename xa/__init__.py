@@ -55,6 +55,7 @@ from xa.hosts import (
     HTTPHost,
     Host,
     LocalHost,
+    MacHost,
     SSHHost,
     default_hosts,
 )
@@ -113,6 +114,7 @@ __all__ = [
     "HTTPHost",
     "Host",
     "LocalHost",
+    "MacHost",
     "SSHHost",
     "default_hosts",
     # config
