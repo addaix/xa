@@ -214,6 +214,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -299,10 +300,13 @@ directory or name containing a quote cannot break out.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.Runner" title="xa.panes.Runner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Runner</span></code></a></p></td>
 <td><p>runs AppleScript with <code class="docutils literal notranslate"><span class="pre">args</span></code> as <code class="docutils literal notranslate"><span class="pre">argv</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.panes.NO_GUI_SESSION" title="xa.panes.NO_GUI_SESSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NO_GUI_SESSION</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.panes.ITERM_PLIST" title="xa.panes.ITERM_PLIST"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ITERM_PLIST</span></code></a></p></td>
+<td><p>where iTerm keeps its profiles on macOS</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.NO_GUI_SESSION" title="xa.panes.NO_GUI_SESSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NO_GUI_SESSION</span></code></a></p></td>
 <td><p>What <code class="docutils literal notranslate"><span class="pre">osascript</span></code> says when the caller is outside the GUI's launchd namespace (an SSH login): only then is the <code class="docutils literal notranslate"><span class="pre">launchctl</span> <span class="pre">asuser</span></code> retry made, so a failure that already did something (a tab opened, then an error) is never repeated.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.PROVIDERS" title="xa.panes.PROVIDERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROVIDERS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.panes.PROVIDERS" title="xa.panes.PROVIDERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROVIDERS</span></code></a></p></td>
 <td><p>Provider name -&gt; factory (keyword arguments are the provider's own options).</p></td>
 </tr>
 </tbody>
@@ -312,10 +316,13 @@ directory or name containing a quote cannot break out.</p></li>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.osascript_runner" title="xa.panes.osascript_runner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">osascript_runner</span></code></a>(*[, run, uid, osascript, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.iterm_profile_names" title="xa.panes.iterm_profile_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iterm_profile_names</span></code></a>(*[, plist, dynamic_dir])</p></td>
+<td><p>The names of the iTerm profiles on this Mac: those in its preferences file and the JSON dynamic profiles.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.panes.osascript_runner" title="xa.panes.osascript_runner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">osascript_runner</span></code></a>(*[, run, uid, osascript, ...])</p></td>
 <td><p>A <a class="reference internal" href="#xa.panes.Runner" title="xa.panes.Runner"><code class="xref py py-data docutils literal notranslate"><span class="pre">Runner</span></code></a> for <code class="docutils literal notranslate"><span class="pre">osascript</span></code>: directly first, and through <code class="docutils literal notranslate"><span class="pre">launchctl</span> <span class="pre">asuser</span> <span class="pre">&lt;uid&gt;</span></code> (which needs root) only when the direct call says the caller has no GUI session (<a class="reference internal" href="#xa.panes.NO_GUI_SESSION" title="xa.panes.NO_GUI_SESSION"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_GUI_SESSION</span></code></a>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.panes.pane_provider" title="xa.panes.pane_provider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_provider</span></code></a>([name])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.panes.pane_provider" title="xa.panes.pane_provider"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_provider</span></code></a>([name])</p></td>
 <td><p>The provider called <code class="docutils literal notranslate"><span class="pre">name</span></code> (<code class="docutils literal notranslate"><span class="pre">tmux</span></code> or <code class="docutils literal notranslate"><span class="pre">iterm</span></code>), built with <code class="docutils literal notranslate"><span class="pre">options</span></code>.</p></td>
 </tr>
 </tbody>
@@ -350,13 +357,19 @@ directory or name containing a quote cannot break out.</p></li>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="xa.panes.ITERM_PLIST">
+<span class="sig-prename descclassname"><span class="pre">xa.panes.</span></span><span class="sig-name descname"><span class="pre">ITERM_PLIST</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist')</span></span><a class="headerlink" href="#xa.panes.ITERM_PLIST" title="Link to this definition">¶</a></dt>
+<dd><p>where iTerm keeps its profiles on macOS</p>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="xa.panes.ITermPanes">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">xa.panes.</span></span><span class="sig-name descname"><span class="pre">ITermPanes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known_profiles</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#ITermPanes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.ITermPanes" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>iTerm2 tabs on a Mac. <code class="docutils literal notranslate"><span class="pre">run</span></code> is the AppleScript runner (default:
 <a class="reference internal" href="#xa.panes.osascript_runner" title="xa.panes.osascript_runner"><code class="xref py py-func docutils literal notranslate"><span class="pre">osascript_runner()</span></code></a>); <code class="docutils literal notranslate"><span class="pre">known_profiles</span></code> optionally lists the profile names
-iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens
+iTerm has (<a class="reference internal" href="#xa.panes.iterm_profile_names" title="xa.panes.iterm_profile_names"><code class="xref py py-func docutils literal notranslate"><span class="pre">iterm_profile_names()</span></code></a>; an empty list means “cannot tell”), so a typo is an error before the GUI is touched (a typo otherwise opens
 a Default tab and looks like it worked).</p>
 <dl class="field-list simple">
 </dl>
@@ -368,6 +381,18 @@ iTerm’s <code class="docutils literal notranslate"><span class="pre">tty</span
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.panes.ITermPanes.pids_by_ref">
+<span class="sig-name descname"><span class="pre">pids_by_ref</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#ITermPanes.pids_by_ref"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.ITermPanes.pids_by_ref" title="Link to this definition">¶</a></dt>
+<dd><p>Every open tab’s pids by session id (one AppleScript call); <code class="docutils literal notranslate"><span class="pre">{}</span></code> when iTerm
+is not running or cannot be asked. Does not start iTerm.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -525,6 +550,19 @@ claude process is one of them or below one). <code class="docutils literal notra
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="xa.panes.iterm_profile_names">
+<span class="sig-prename descclassname"><span class="pre">xa.panes.</span></span><span class="sig-name descname"><span class="pre">iterm_profile_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">plist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dynamic_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('~/Library/Application</span> <span class="pre">Support/iTerm2/DynamicProfiles')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#iterm_profile_names"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.iterm_profile_names" title="Link to this definition">¶</a></dt>
+<dd><p>The names of the iTerm profiles on this Mac: those in its preferences file and the
+JSON dynamic profiles. Empty when the preferences cannot be read (then there is
+nothing to check a name against, rather than every name being wrong).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#set" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="xa.panes.osascript_runner">
 <span class="sig-prename descclassname"><span class="pre">xa.panes.</span></span><span class="sig-name descname"><span class="pre">osascript_runner</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">uid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">osascript</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'osascript'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#osascript_runner"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.osascript_runner" title="Link to this definition">¶</a></dt>
 <dd><p>A <a class="reference internal" href="#xa.panes.Runner" title="xa.panes.Runner"><code class="xref py py-data docutils literal notranslate"><span class="pre">Runner</span></code></a> for <code class="docutils literal notranslate"><span class="pre">osascript</span></code>: directly first, and through
@@ -606,8 +644,10 @@ caller has no GUI session (<a class="reference internal" href="#xa.panes.NO_GUI_
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">xa.panes</a><ul>
+<li><a class="reference internal" href="#xa.panes.ITERM_PLIST"><code class="docutils literal notranslate"><span class="pre">ITERM_PLIST</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.ITermPanes"><code class="docutils literal notranslate"><span class="pre">ITermPanes</span></code></a><ul>
 <li><a class="reference internal" href="#xa.panes.ITermPanes.pane_pids"><code class="docutils literal notranslate"><span class="pre">ITermPanes.pane_pids()</span></code></a></li>
+<li><a class="reference internal" href="#xa.panes.ITermPanes.pids_by_ref"><code class="docutils literal notranslate"><span class="pre">ITermPanes.pids_by_ref()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#xa.panes.NO_GUI_SESSION"><code class="docutils literal notranslate"><span class="pre">NO_GUI_SESSION</span></code></a></li>
@@ -629,6 +669,7 @@ caller has no GUI session (<a class="reference internal" href="#xa.panes.NO_GUI_
 <li><a class="reference internal" href="#xa.panes.TmuxPanes.kill"><code class="docutils literal notranslate"><span class="pre">TmuxPanes.kill()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#xa.panes.iterm_profile_names"><code class="docutils literal notranslate"><span class="pre">iterm_profile_names()</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.osascript_runner"><code class="docutils literal notranslate"><span class="pre">osascript_runner()</span></code></a></li>
 <li><a class="reference internal" href="#xa.panes.pane_provider"><code class="docutils literal notranslate"><span class="pre">pane_provider()</span></code></a></li>
 </ul>
@@ -642,7 +683,7 @@ caller has no GUI session (<a class="reference internal" href="#xa.panes.NO_GUI_
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

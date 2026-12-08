@@ -210,6 +210,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -348,15 +349,23 @@
         <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.capture">capture() (xa.panes.PaneProvider method)</a>
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.capture_pane">capture_pane() (in module xa.tmux)</a>
+
+        <ul>
+          <li><a href="_autosummary/xa.hosts.mac.html#xa.hosts.mac.MacHost.capture_pane">(xa.hosts.mac.MacHost method)</a>
 </li>
+          <li><a href="_autosummary/xa.hosts.html#xa.hosts.MacHost.capture_pane">(xa.hosts.MacHost method)</a>
+</li>
+          <li><a href="_autosummary/xa.html#xa.MacHost.capture_pane">(xa.MacHost method)</a>
+</li>
+        </ul></li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.check">check() (in module xa.revive)</a>
 </li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.CheckResult">CheckResult (class in xa.revive)</a>
 </li>
-        <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.child_env">child_env() (in module xa.claude_env)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.claude_env.html#xa.claude_env.child_env">child_env() (in module xa.claude_env)</a>
+</li>
         <li><a href="_autosummary/xa.revive.html#xa.revive.classify">classify() (in module xa.revive)</a>
 </li>
         <li><a href="_autosummary/xa.html#xa.classify_death">classify_death() (in module xa)</a>
@@ -563,14 +572,14 @@
           <li><a href="_autosummary/xa.sessions.html#xa.sessions.iter_local_sessions">(in module xa.sessions)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.iter_project_slugs">iter_project_slugs() (in module xa)</a>
 
         <ul>
           <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.iter_project_slugs">(in module xa.claude_fs)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.iter_transcript_events">iter_transcript_events() (in module xa)</a>
 
         <ul>
@@ -583,6 +592,12 @@
           <li><a href="_autosummary/xa.claude_fs.html#xa.claude_fs.iter_transcript_files">(in module xa.claude_fs)</a>
 </li>
         </ul></li>
+        <li><a href="_autosummary/xa.hosts.mac.html#xa.hosts.mac.iterm_panes">iterm_panes() (in module xa.hosts.mac)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.ITERM_PLIST">ITERM_PLIST (in module xa.panes)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.iterm_profile_names">iterm_profile_names() (in module xa.panes)</a>
+</li>
         <li><a href="_autosummary/xa.panes.html#xa.panes.ITermPanes">ITermPanes (class in xa.panes)</a>
 </li>
     </ul></td>
@@ -607,16 +622,22 @@
   <h2>K</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.kill">kill() (xa.panes.PaneProvider method)</a>
+        <li><a href="_autosummary/xa.hosts.mac.html#xa.hosts.mac.MacHost.kill">kill() (xa.hosts.mac.MacHost method)</a>
 
         <ul>
+          <li><a href="_autosummary/xa.hosts.html#xa.hosts.MacHost.kill">(xa.hosts.MacHost method)</a>
+</li>
+          <li><a href="_autosummary/xa.html#xa.MacHost.kill">(xa.MacHost method)</a>
+</li>
+          <li><a href="_autosummary/xa.panes.html#xa.panes.PaneProvider.kill">(xa.panes.PaneProvider method)</a>
+</li>
           <li><a href="_autosummary/xa.panes.html#xa.panes.TmuxPanes.kill">(xa.panes.TmuxPanes method)</a>
 </li>
         </ul></li>
-        <li><a href="_autosummary/xa.cli.html#xa.cli.kill_cmd">kill_cmd() (in module xa.cli)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.cli.html#xa.cli.kill_cmd">kill_cmd() (in module xa.cli)</a>
+</li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.kill_pane">kill_pane() (in module xa.tmux)</a>
 </li>
         <li><a href="_autosummary/xa.html#xa.kill_session">kill_session() (in module xa)</a>
@@ -699,6 +720,14 @@
   <h2>M</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/xa.html#xa.MacHost">MacHost (class in xa)</a>
+
+        <ul>
+          <li><a href="_autosummary/xa.hosts.html#xa.hosts.MacHost">(class in xa.hosts)</a>
+</li>
+          <li><a href="_autosummary/xa.hosts.mac.html#xa.hosts.mac.MacHost">(class in xa.hosts.mac)</a>
+</li>
+        </ul></li>
         <li><a href="_autosummary/xa.cli.html#xa.cli.main">main() (in module xa.cli)</a>
 </li>
         <li><a href="_autosummary/xa.service.html#xa.service.make_basic_auth">make_basic_auth() (in module xa.service)</a>
@@ -732,6 +761,8 @@
           <li><a href="_autosummary/xa.hosts.http.html#module-xa.hosts.http">xa.hosts.http</a>
 </li>
           <li><a href="_autosummary/xa.hosts.local.html#module-xa.hosts.local">xa.hosts.local</a>
+</li>
+          <li><a href="_autosummary/xa.hosts.mac.html#module-xa.hosts.mac">xa.hosts.mac</a>
 </li>
           <li><a href="_autosummary/xa.hosts.ssh.html#module-xa.hosts.ssh">xa.hosts.ssh</a>
 </li>
@@ -871,6 +902,8 @@
         <li><a href="_autosummary/xa.cli.html#xa.cli.pick_cmd">pick_cmd() (in module xa.cli)</a>
 </li>
         <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.pid_is_claude">pid_is_claude() (in module xa.claude_cli)</a>
+</li>
+        <li><a href="_autosummary/xa.panes.html#xa.panes.ITermPanes.pids_by_ref">pids_by_ref() (xa.panes.ITermPanes method)</a>
 </li>
         <li><a href="_autosummary/xa.tmux.html#xa.tmux.pipe_pane_to_file">pipe_pane_to_file() (in module xa.tmux)</a>
 </li>
@@ -1036,6 +1069,14 @@
 </li>
         <li><a href="_autosummary/xa.recovery.html#xa.recovery.ShutdownScan">ShutdownScan (class in xa.recovery)</a>
 </li>
+        <li><a href="_autosummary/xa.hosts.mac.html#xa.hosts.mac.MacHost.signals_claude">signals_claude (xa.hosts.mac.MacHost attribute)</a>
+
+        <ul>
+          <li><a href="_autosummary/xa.hosts.html#xa.hosts.MacHost.signals_claude">(xa.hosts.MacHost attribute)</a>
+</li>
+          <li><a href="_autosummary/xa.html#xa.MacHost.signals_claude">(xa.MacHost attribute)</a>
+</li>
+        </ul></li>
         <li><a href="_autosummary/xa.hosts.ssh.html#xa.hosts.ssh.SSHHost.spawn">spawn() (xa.hosts.ssh.SSHHost method)</a>
 
         <ul>
@@ -1044,6 +1085,8 @@
           <li><a href="_autosummary/xa.html#xa.SSHHost.spawn">(xa.SSHHost method)</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.cli.html#xa.cli.spawn_cmd">spawn_cmd() (in module xa.cli)</a>
 </li>
         <li><a href="_autosummary/xa.html#xa.spawn_session">spawn_session() (in module xa)</a>
@@ -1052,8 +1095,6 @@
           <li><a href="_autosummary/xa.claude_cli.html#xa.claude_cli.spawn_session">(in module xa.claude_cli)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/xa.html#xa.SpawnResult">SpawnResult (class in xa)</a>
 
         <ul>
@@ -1277,14 +1318,21 @@
 </li>
         </ul></li>
         <li>
+    xa.hosts.mac
+
+        <ul>
+          <li><a href="_autosummary/xa.hosts.mac.html#module-xa.hosts.mac">module</a>
+</li>
+        </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li>
     xa.hosts.ssh
 
         <ul>
           <li><a href="_autosummary/xa.hosts.ssh.html#module-xa.hosts.ssh">module</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     xa.panes
 
@@ -1387,7 +1435,7 @@
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="_static/documentation_options.js?v=4cf6c671"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

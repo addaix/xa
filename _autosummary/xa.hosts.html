@@ -214,6 +214,7 @@
 <li class="toctree-l3 current has-children current-page"><a class="current reference internal" href="#">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -301,10 +302,13 @@ can raise <code class="docutils literal notranslate"><span class="pre">NotImplem
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.hosts.LocalHost" title="xa.hosts.LocalHost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalHost</span></code></a>([name, claude_home, claude_bin, ...])</p></td>
 <td><p>The machine <code class="docutils literal notranslate"><span class="pre">xa</span></code> is running on.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.hosts.SSHHost" title="xa.hosts.SSHHost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SSHHost</span></code></a>(name, *, host[, user, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.hosts.MacHost" title="xa.hosts.MacHost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MacHost</span></code></a>([name, profile, panes])</p></td>
+<td><p>This Mac, spawning into iTerm2.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.hosts.SSHHost" title="xa.hosts.SSHHost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SSHHost</span></code></a>(name, *, host[, user, ...])</p></td>
 <td><p>Transcripts via rsync; actions via ssh exec.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.hosts.HTTPHost" title="xa.hosts.HTTPHost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HTTPHost</span></code></a>(name, *, base_url[, auth, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.hosts.HTTPHost" title="xa.hosts.HTTPHost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HTTPHost</span></code></a>(name, *, base_url[, auth, ...])</p></td>
 <td><p>Client for a remote <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">serve</span></code> instance.</p></td>
 </tr>
 </tbody>
@@ -353,6 +357,44 @@ can raise <code class="docutils literal notranslate"><span class="pre">NotImplem
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="xa.hosts.MacHost">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">xa.hosts.</span></span><span class="sig-name descname"><span class="pre">MacHost</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'local'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">panes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">local_options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/mac.html#MacHost"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.MacHost" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="xa.hosts.local.html#xa.hosts.local.LocalHost" title="xa.hosts.local.LocalHost"><code class="xref py py-class docutils literal notranslate"><span class="pre">LocalHost</span></code></a></p>
+<p>This Mac, spawning into iTerm2. <code class="docutils literal notranslate"><span class="pre">panes</span></code> is the tab provider (default:
+<code class="xref py py-func docutils literal notranslate"><span class="pre">iterm_panes()</span></code> with <code class="docutils literal notranslate"><span class="pre">profile</span></code>); other arguments are <a class="reference internal" href="#xa.hosts.LocalHost" title="xa.hosts.LocalHost"><code class="xref py py-class docutils literal notranslate"><span class="pre">LocalHost</span></code></a>’s.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.hosts.MacHost.capture_pane">
+<span class="sig-name descname"><span class="pre">capture_pane</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">lines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/mac.html#MacHost.capture_pane"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.MacHost.capture_pane" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">name</span></code> as in <a class="reference internal" href="#xa.hosts.MacHost.kill" title="xa.hosts.MacHost.kill"><code class="xref py py-meth docutils literal notranslate"><span class="pre">kill()</span></code></a>; “” when there is no such pane.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.hosts.MacHost.kill">
+<span class="sig-name descname"><span class="pre">kill</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/mac.html#MacHost.kill"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.MacHost.kill" title="Link to this definition">¶</a></dt>
+<dd><p>Close the tmux session called <code class="docutils literal notranslate"><span class="pre">name</span></code>, else the iTerm tab with that id.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="xa.hosts.MacHost.signals_claude">
+<span class="sig-name descname"><span class="pre">signals_claude</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#xa.hosts.MacHost.signals_claude" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">xa.sessions.kill_session</span></code> stops the claude process rather than closing its tab</p>
 </dd></dl>
 
 </dd></dl>
@@ -426,7 +468,10 @@ hold an SSH connection open for up to 2 minutes).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="xa.hosts.local.html#module-xa.hosts.local" title="xa.hosts.local"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local</span></code></a></p></td>
 <td><p>Local in-process host.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="xa.hosts.ssh.html#module-xa.hosts.ssh" title="xa.hosts.ssh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ssh</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="xa.hosts.mac.html#module-xa.hosts.mac" title="xa.hosts.mac"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mac</span></code></a></p></td>
+<td><p>The local machine, when it is a Mac: new sessions open in iTerm2 tabs.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="xa.hosts.ssh.html#module-xa.hosts.ssh" title="xa.hosts.ssh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ssh</span></code></a></p></td>
 <td><p>SSH-backed host.</p></td>
 </tr>
 </tbody>
@@ -495,6 +540,12 @@ hold an SSH connection open for up to 2 minutes).</p>
 <li><a class="reference internal" href="#xa.hosts.LocalHost.sync"><code class="docutils literal notranslate"><span class="pre">LocalHost.sync()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#xa.hosts.MacHost"><code class="docutils literal notranslate"><span class="pre">MacHost</span></code></a><ul>
+<li><a class="reference internal" href="#xa.hosts.MacHost.capture_pane"><code class="docutils literal notranslate"><span class="pre">MacHost.capture_pane()</span></code></a></li>
+<li><a class="reference internal" href="#xa.hosts.MacHost.kill"><code class="docutils literal notranslate"><span class="pre">MacHost.kill()</span></code></a></li>
+<li><a class="reference internal" href="#xa.hosts.MacHost.signals_claude"><code class="docutils literal notranslate"><span class="pre">MacHost.signals_claude</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#xa.hosts.SSHHost"><code class="docutils literal notranslate"><span class="pre">SSHHost</span></code></a><ul>
 <li><a class="reference internal" href="#xa.hosts.SSHHost.spawn"><code class="docutils literal notranslate"><span class="pre">SSHHost.spawn()</span></code></a></li>
 <li><a class="reference internal" href="#xa.hosts.SSHHost.sync"><code class="docutils literal notranslate"><span class="pre">SSHHost.sync()</span></code></a></li>
@@ -512,7 +563,7 @@ hold an SSH connection open for up to 2 minutes).</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

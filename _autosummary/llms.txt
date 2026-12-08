@@ -15,6 +15,7 @@
 - [xa.hosts](xa.hosts.html.md): Host abstraction — local, SSH, HTTP backends.
 - [xa.hosts.http](xa.hosts.http.html.md): HTTP host — a remote &#96;xa serve&#96; instance.
 - [xa.hosts.local](xa.hosts.local.html.md): Local in-process host.
+- [xa.hosts.mac](xa.hosts.mac.html.md): The local machine, when it is a Mac: new sessions open in iTerm2 tabs.
 - [xa.hosts.ssh](xa.hosts.ssh.html.md): SSH-backed host.
 - [xa.panes](xa.panes.html.md): Pane providers: where a session’s terminal lives (tmux on a server, iTerm on a Mac).
 - [xa.push](xa.push.html.md): &#96;xa push&#96;: mirror this machine’s live sessions into another host’s xa cache.

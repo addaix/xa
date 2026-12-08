@@ -27,7 +27,7 @@ Entry point: `xa` (see `[project.scripts]` in `pyproject.toml`).
 | [`revive_check_cmd`](#xa.cli.revive_check_cmd)([ticks, json_out])              | Report-only revive check for a timer: silent when quiet, exit 1 when a pane needs eyes.                                                          |
 | [`revive_cmd`](#xa.cli.revive_cmd)([apply, include_held_elsewhere, ...]) | Report — and optionally reconnect — panes whose Remote Control dropped.                                                                          |
 | [`serve_cmd`](#xa.cli.serve_cmd)([host, port, mount, username, ...])    | Run the xa HTTP service (requires the `xa[service]` extra).                                                                                      |
-| [`spawn_cmd`](#xa.cli.spawn_cmd)(cwd[, name, timeout, ...])             | Spawn a detached claude-in-tmux session and print its remote URL.                                                                                |
+| [`spawn_cmd`](#xa.cli.spawn_cmd)(cwd[, name, timeout, ...])             | Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.                                                                |
 | [`sync_cmd`](#xa.cli.sync_cmd)([host, force])                          | Refresh remote-host caches (SSH hosts; HTTP is always fresh).                                                                                    |
 | [`telemetry_headers_cmd`](#xa.cli.telemetry_headers_cmd)(profile)                   | Print a telemetry profile's `OTEL_EXPORTER_OTLP_HEADERS` value (a credential).                                                                   |
 
@@ -248,9 +248,9 @@ behind an mTLS-terminating proxy).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None, trust=False)
+### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None, trust=False, iterm=False, iterm_profile=None)
 
-Spawn a detached claude-in-tmux session and print its remote URL.
+Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.
 
 * **Parameters:**
   * **cwd** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Working directory to start claude in.
@@ -263,6 +263,8 @@ Spawn a detached claude-in-tmux session and print its remote URL.
   * **permission_mode** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `claude --permission-mode` (`bypass` → `--dangerously-skip-permissions`).
   * **telemetry** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Name of a `[telemetry.<name>]` profile in the xa config: export this session’s OTLP traces there (off by default).
   * **trust** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Pre-accept the workspace-trust prompt for `cwd` (off by default: a trusted folder may run its own hooks).
+  * **iterm** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Open the session in an iTerm2 tab on this Mac instead of tmux.
+  * **iterm_profile** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – iTerm profile for that tab (implies `--iterm`).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 

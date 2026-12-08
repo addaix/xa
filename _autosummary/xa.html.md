@@ -4,41 +4,41 @@ xa — tools for managing remote Claude Code sessions.
 
 ### Functions
 
-| [`encode_project_slug`](#xa.encode_project_slug)(cwd)                           | Encode a cwd into the `~/.claude/projects/` slug form.                              |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`history_iter`](#xa.history_iter)(\*[, claude_home])                    | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).          |
-| [`iter_ephemeral_sessions`](#xa.iter_ephemeral_sessions)(\*[, claude_home])         | Yield all live ephemeral session dicts.                                             |
-| [`iter_project_slugs`](#xa.iter_project_slugs)(\*[, claude_home])              | Yield slugs (directory names) under `~/.claude/projects/`.                          |
-| [`iter_transcript_events`](#xa.iter_transcript_events)(path)                       | Yield every event from a transcript JSONL.                                          |
-| [`iter_transcript_files`](#xa.iter_transcript_files)(\*[, claude_home, ...])      | Yield transcript JSONL paths, optionally restricted to one project.                 |
-| [`parse_project_slug`](#xa.parse_project_slug)(slug)                           | Decode a `~/.claude/projects/` slug back to a cwd.                                  |
-| [`read_ephemeral_session`](#xa.read_ephemeral_session)(pid, \*[, claude_home])     | Read the per-process session file for `pid` if present.                             |
-| [`transcript_forensics`](#xa.transcript_forensics)(path)                         | Extract postmortem-relevant facts from the tail of a transcript.                    |
-| [`transcript_metadata`](#xa.transcript_metadata)(path)                          | Summarise a transcript without holding it all in memory.                            |
-| [`transcript_path`](#xa.transcript_path)(cwd, session_id, \*[, ...])        | Return the transcript path for `(cwd, session_id)` if it exists.                    |
-| [`resolve_bridge_url`](#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                  |
-| [`resume_session`](#xa.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session.                       |
-| [`spawn_session`](#xa.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                           |
-| [`get_session`](#xa.get_session)(session_id, \*[, hosts, claude_home])  | Find one session by full ID or unique prefix.                                       |
-| [`iter_local_sessions`](#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                         |
-| [`kill_session`](#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                       |
-| [`list_sessions`](#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).               |
-| [`resume`](#xa.resume)(session, \*[, cwd, name, hosts])            | Resume a transcript / archived session on its originating host, as it was launched. |
-| [`default_events_store`](#xa.default_events_store)([state_dir])                  | The event log at `<state_dir>/events.jsonl`.                                        |
-| [`default_pane_store`](#xa.default_pane_store)([state_dir])                    | Per-session pane logs at `<state_dir>/panes/<id>.log`.                              |
-| `append_created`(events, \*, id, name, cwd, ...)                                                    |                                                                                     |
-| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                     |
-| [`append_hidden`](#xa.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                 |
-| [`append_label`](#xa.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                           |
-| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                                     |
-| [`classify_death`](#xa.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.                         |
-| [`overlays`](#xa.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.                      |
-| [`reconcile`](#xa.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.              |
-| [`records`](#xa.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).                      |
-| [`default_hosts`](#xa.default_hosts)()                                    | The out-of-the-box registry: one local host, nothing else.                          |
-| `default_config_path`()                                                                             |                                                                                     |
-| [`load`](#xa.load)([path])                                       | Return `(settings, hosts_registry)` from a config file.                             |
-| [`load_hosts`](#xa.load_hosts)([path])                                 | Shortcut: just the host registry.                                                   |
+| [`encode_project_slug`](#xa.encode_project_slug)(cwd)                           | Encode a cwd into the `~/.claude/projects/` slug form.                                                         |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| [`history_iter`](#xa.history_iter)(\*[, claude_home])                    | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).                                     |
+| [`iter_ephemeral_sessions`](#xa.iter_ephemeral_sessions)(\*[, claude_home])         | Yield all live ephemeral session dicts.                                                                        |
+| [`iter_project_slugs`](#xa.iter_project_slugs)(\*[, claude_home])              | Yield slugs (directory names) under `~/.claude/projects/`.                                                     |
+| [`iter_transcript_events`](#xa.iter_transcript_events)(path)                       | Yield every event from a transcript JSONL.                                                                     |
+| [`iter_transcript_files`](#xa.iter_transcript_files)(\*[, claude_home, ...])      | Yield transcript JSONL paths, optionally restricted to one project.                                            |
+| [`parse_project_slug`](#xa.parse_project_slug)(slug)                           | Decode a `~/.claude/projects/` slug back to a cwd.                                                             |
+| [`read_ephemeral_session`](#xa.read_ephemeral_session)(pid, \*[, claude_home])     | Read the per-process session file for `pid` if present.                                                        |
+| [`transcript_forensics`](#xa.transcript_forensics)(path)                         | Extract postmortem-relevant facts from the tail of a transcript.                                               |
+| [`transcript_metadata`](#xa.transcript_metadata)(path)                          | Summarise a transcript without holding it all in memory.                                                       |
+| [`transcript_path`](#xa.transcript_path)(cwd, session_id, \*[, ...])        | Return the transcript path for `(cwd, session_id)` if it exists.                                               |
+| [`resolve_bridge_url`](#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                             |
+| [`resume_session`](#xa.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session (or in a pane of `panes`, see `prepare_spawn()`). |
+| [`spawn_session`](#xa.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                      |
+| [`get_session`](#xa.get_session)(session_id, \*[, hosts, claude_home])  | Find one session by full ID or unique prefix.                                                                  |
+| [`iter_local_sessions`](#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                                    |
+| [`kill_session`](#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                                  |
+| [`list_sessions`](#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                                          |
+| [`resume`](#xa.resume)(session, \*[, cwd, name, hosts])            | Resume a transcript / archived session on its originating host, as it was launched.                            |
+| [`default_events_store`](#xa.default_events_store)([state_dir])                  | The event log at `<state_dir>/events.jsonl`.                                                                   |
+| [`default_pane_store`](#xa.default_pane_store)([state_dir])                    | Per-session pane logs at `<state_dir>/panes/<id>.log`.                                                         |
+| `append_created`(events, \*, id, name, cwd, ...)                                                    |                                                                                                                |
+| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                                                |
+| [`append_hidden`](#xa.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                                            |
+| [`append_label`](#xa.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                                                      |
+| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                                                                |
+| [`classify_death`](#xa.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.                                                    |
+| [`overlays`](#xa.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.                                                 |
+| [`reconcile`](#xa.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.                                         |
+| [`records`](#xa.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).                                                 |
+| [`default_hosts`](#xa.default_hosts)()                                    | The out-of-the-box registry: one local host, nothing else.                                                     |
+| `default_config_path`()                                                                             |                                                                                                                |
+| [`load`](#xa.load)([path])                                       | Return `(settings, hosts_registry)` from a config file.                                                        |
+| [`load_hosts`](#xa.load_hosts)([path])                                 | Shortcut: just the host registry.                                                                              |
 
 ### Classes
 
@@ -54,6 +54,7 @@ xa — tools for managing remote Claude Code sessions.
 | [`HTTPHost`](#xa.HTTPHost)(name, \*, base_url[, auth, ...])       | Client for a remote `xa serve` instance.                             |
 | [`Host`](#xa.Host)(\*args, \*\*kwargs)                        | Duck-typed interface every transport satisfies.                      |
 | [`LocalHost`](#xa.LocalHost)([name, claude_home, claude_bin, ...]) | The machine `xa` is running on.                                      |
+| [`MacHost`](#xa.MacHost)([name, profile, panes])                 | This Mac, spawning into iTerm2.                                      |
 | [`SSHHost`](#xa.SSHHost)(name, \*, host[, user, ...])            | Transcripts via rsync; actions via ssh exec.                         |
 | [`Settings`](#xa.Settings)(cache_dir[, stale_threshold_sec, ...]) |                                                                      |
 
@@ -130,6 +131,31 @@ No-op — local has nothing to sync.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### *class* xa.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+
+Bases: [`LocalHost`](xa.hosts.local.html.md#xa.hosts.local.LocalHost)
+
+This Mac, spawning into iTerm2. `panes` is the tab provider (default:
+`iterm_panes()` with `profile`); other arguments are [`LocalHost`](#xa.LocalHost)’s.
+
+#### capture_pane(name, , lines=200)
+
+`name` as in [`kill()`](#xa.MacHost.kill); “” when there is no such pane.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### kill(name)
+
+Close the tmux session called `name`, else the iTerm tab with that id.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### signals_claude *= True*
+
+`xa.sessions.kill_session` stops the claude process rather than closing its tab
 
 ### *class* xa.SSHHost(name, , host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
 
@@ -483,9 +509,10 @@ its own xa reads its own transcript the same way.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
 
-Launch `claude --resume <id>` in a new detached tmux session.
+Launch `claude --resume <id>` in a new detached tmux session (or in a pane of
+`panes`, see `prepare_spawn()`).
 
 A user-supplied `name` is also passed to `claude --name` (renaming
 the resumed session’s display name); the auto-generated fallback name
@@ -494,11 +521,12 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False)
+### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False, panes=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
-`trust_folder` is passed to `prepare_spawn()` (off by default).
+`trust_folder` and `panes` (a pane provider other than tmux, e.g. iTerm on a
+Mac) are passed to `prepare_spawn()`.
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the

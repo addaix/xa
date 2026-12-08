@@ -22,6 +22,7 @@ can raise `NotImplementedError`.
 | [`Host`](#xa.hosts.Host)(\*args, \*\*kwargs)                        | Duck-typed interface every transport satisfies.   |
 |--------------------------------------------------------------------------------------------------|---------------------------------------------------|
 | [`LocalHost`](#xa.hosts.LocalHost)([name, claude_home, claude_bin, ...]) | The machine `xa` is running on.                   |
+| [`MacHost`](#xa.hosts.MacHost)([name, profile, panes])                 | This Mac, spawning into iTerm2.                   |
 | [`SSHHost`](#xa.hosts.SSHHost)(name, \*, host[, user, ...])            | Transcripts via rsync; actions via ssh exec.      |
 | [`HTTPHost`](#xa.hosts.HTTPHost)(name, \*, base_url[, auth, ...])       | Client for a remote `xa serve` instance.          |
 
@@ -56,6 +57,31 @@ No-op — local has nothing to sync.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### *class* xa.hosts.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+
+Bases: [`LocalHost`](xa.hosts.local.html.md#xa.hosts.local.LocalHost)
+
+This Mac, spawning into iTerm2. `panes` is the tab provider (default:
+`iterm_panes()` with `profile`); other arguments are [`LocalHost`](#xa.hosts.LocalHost)’s.
+
+#### capture_pane(name, , lines=200)
+
+`name` as in [`kill()`](#xa.hosts.MacHost.kill); “” when there is no such pane.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### kill(name)
+
+Close the tmux session called `name`, else the iTerm tab with that id.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### signals_claude *= True*
+
+`xa.sessions.kill_session` stops the claude process rather than closing its tab
 
 ### *class* xa.hosts.SSHHost(name, , host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
 
@@ -103,7 +129,8 @@ The out-of-the-box registry: one local host, nothing else.
 
 ### Modules
 
-| [`http`](xa.hosts.http.html.md#module-xa.hosts.http)   | HTTP host — a remote `xa serve` instance.   |
-|------------------------------------------------------------------------------|---------------------------------------------|
-| [`local`](xa.hosts.local.html.md#module-xa.hosts.local) | Local in-process host.                      |
-| [`ssh`](xa.hosts.ssh.html.md#module-xa.hosts.ssh)     | SSH-backed host.                            |
+| [`http`](xa.hosts.http.html.md#module-xa.hosts.http)   | HTTP host — a remote `xa serve` instance.                              |
+|------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`local`](xa.hosts.local.html.md#module-xa.hosts.local) | Local in-process host.                                                 |
+| [`mac`](xa.hosts.mac.html.md#module-xa.hosts.mac)     | The local machine, when it is a Mac: new sessions open in iTerm2 tabs. |
+| [`ssh`](xa.hosts.ssh.html.md#module-xa.hosts.ssh)     | SSH-backed host.                                                       |

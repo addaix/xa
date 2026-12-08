@@ -17,6 +17,7 @@
 - [xa.hosts](_autosummary/xa.hosts.html.md): Host abstraction — local, SSH, HTTP backends.
 - [xa.hosts.http](_autosummary/xa.hosts.http.html.md): HTTP host — a remote &#96;xa serve&#96; instance.
 - [xa.hosts.local](_autosummary/xa.hosts.local.html.md): Local in-process host.
+- [xa.hosts.mac](_autosummary/xa.hosts.mac.html.md): The local machine, when it is a Mac: new sessions open in iTerm2 tabs.
 - [xa.hosts.ssh](_autosummary/xa.hosts.ssh.html.md): SSH-backed host.
 - [xa.panes](_autosummary/xa.panes.html.md): Pane providers: where a session’s terminal lives (tmux on a server, iTerm on a Mac).
 - [xa.push](_autosummary/xa.push.html.md): &#96;xa push&#96;: mirror this machine’s live sessions into another host’s xa cache.
@@ -29,7 +30,7 @@
 - [xa.tmux](_autosummary/xa.tmux.html.md): Pure tmux wrappers.
 - [xa.trust](_autosummary/xa.trust.html.md): Pre-accept Claude Code’s workspace-trust prompt for a folder, safely.
 - [For AI agents](ai-agents.html.md): &#96;xa&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 10:04 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-08 09:37 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

@@ -211,6 +211,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -456,7 +457,9 @@
     <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Session</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hosts</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">h</span><span class="o">.</span><span class="n">iter_sessions</span><span class="p">(</span><span class="n">include_live</span><span class="o">=</span><span class="n">include_live</span><span class="p">):</span>
-            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">with_pane_fields</span><span class="p">(</span><span class="n">s</span><span class="p">))</span>  <span class="c1"># migrate: every consumer reads the pane fields</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">with_pane_fields</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="p">)</span>  <span class="c1"># migrate: every consumer reads the pane fields</span>
 
     <span class="k">if</span> <span class="n">project</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">needle</span> <span class="o">=</span> <span class="n">project</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
@@ -565,9 +568,23 @@
         <span class="ow">and</span> <span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="ow">and</span> <span class="n">address</span><span class="o">.</span><span class="n">provider</span> <span class="o">!=</span> <span class="n">DFLT_PROVIDER</span>
     <span class="p">):</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"signals_claude"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+            <span class="c1"># This host also finds tabs it did not make (a claude typed into the</span>
+            <span class="c1"># user's own shell), so only the claude is stopped, never the tab. A tab</span>
+            <span class="c1"># xa made ran ``exec claude`` and ends with it.</span>
+            <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+            <span class="kn">import</span><span class="w"> </span><span class="nn">signal</span>
+
+            <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">live_pid</span> <span class="ow">and</span> <span class="n">ccli</span><span class="o">.</span><span class="n">pid_is_claude</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">live_pid</span><span class="p">):</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">live_pid</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGTERM</span><span class="p">)</span>
+                <span class="k">return</span> <span class="sa">f</span><span class="s2">"pid:</span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">live_pid</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cannot kill safely: no verified claude pid in that tab"</span><span class="p">)</span>
         <span class="c1"># A tab of another provider (iTerm) holds exactly the one claude it was made for:</span>
         <span class="c1"># there is no shared workspace to protect, so the provider closes it.</span>
-        <span class="n">pane_provider</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="p">)</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span><span class="p">)</span>
+        <span class="n">panes</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"panes"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">panes</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="p">:</span>
+            <span class="n">panes</span> <span class="o">=</span> <span class="n">pane_provider</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">provider</span><span class="p">)</span>
+        <span class="n">panes</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">address</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"local"</span><span class="p">:</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -772,7 +789,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-07 10:04 UTC from b976d3a (main) · xa 0.1.25. Details: build_info.json
+> built 2026-12-08 09:37 UTC from 3bab079 (main) · xa 0.1.26. Details: build_info.json
 
 # index.html.md
 
@@ -431,7 +431,7 @@ outer_app.mount("/api/xa", api)
 
 ### Where a session’s terminal lives (pane providers)
 
-`xa.panes` is the one seam between xa and a terminal: a `PaneProvider` creates a pane running a command, captures its text, and tears it down, and a `PaneAddress` (`provider` + `ref`) names a pane. tmux is the default (`TmuxPanes`); `ITermPanes` drives an iTerm2 tab on a Mac through `osascript` (values reach AppleScript as arguments, never in the script text). `Session.pane_address` reads the new `pane_provider` / `pane_ref` fields and falls back to the older `tmux_name` / `tmux_pane`, so existing session files and servers keep working. Every session `xa` lists (`list_sessions`, whichever host it came from) has `pane_provider` / `pane_ref` filled from them (`with_pane_fields`, the migrate step), so a reader can use the pane fields alone; the tmux-shaped ones are still written until no old server reads them. Spawning a session on a Mac host through this seam is not wired up yet.
+`xa.panes` is the one seam between xa and a terminal: a `PaneProvider` creates a pane running a command, captures its text, and tears it down, and a `PaneAddress` (`provider` + `ref`) names a pane. tmux is the default (`TmuxPanes`); `ITermPanes` drives an iTerm2 tab on a Mac through `osascript` (values reach AppleScript as arguments, never in the script text). `Session.pane_address` reads the new `pane_provider` / `pane_ref` fields and falls back to the older `tmux_name` / `tmux_pane`, so existing session files and servers keep working. Every session `xa` lists (`list_sessions`, whichever host it came from) has `pane_provider` / `pane_ref` filled from them (`with_pane_fields`, the migrate step), so a reader can use the pane fields alone; the tmux-shaped ones are still written until no old server reads them. On a Mac, `xa spawn DIR --iterm` (or `--iterm-profile NAME`) opens the session in an iTerm2 tab, and a host with `kind = "mac"` in the config (`MacHost`; `xa resume`, `xa list` and the library use it, `xa serve` still spawns into tmux) spawns and resumes into tabs and gives a listed session that runs in one its iTerm address. Killing such a session stops its claude process, not the tab. This is tested against a fake AppleScript runner; driving a real iTerm, and doing it over SSH, have not been checked.
 
 ## HTTP API surface
 
@@ -673,20 +673,20 @@ anything.
 
 ### Functions
 
-| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                            | Blocking half of the spawn: wait for the URL, then report.                                                                                               |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])       | Why has this session no bridge URL? Returns `(verdict, hint)`.                                                                                           |
-| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin, ...]) | Return the PID of the claude process living in the pane (`session_name` is the pane provider's own reference: a tmux session name, an iTerm session id). |
-| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...])  | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account.                                                                         |
-| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                   | Fresh 12-char hex id used as the key for pane logs + archive events.                                                                                     |
-| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                 | Portable positive identity check — used before ever signaling a pid.                                                                                     |
-| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])     | Launch the session's pane and return without waiting for the URL.                                                                                        |
-| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                                                                       |
-| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session.                                                                                            |
-| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                                                                |
-| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                  |
-| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                    |
-| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears.                                                                                              |
+| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                            | Blocking half of the spawn: wait for the URL, then report.                                                                                                    |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])       | Why has this session no bridge URL? Returns `(verdict, hint)`.                                                                                                |
+| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin, ...]) | Return the PID of the claude process living in the pane (`session_name` is the pane provider's own reference: a tmux session name, an iTerm session id).      |
+| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...])  | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account.                                                                              |
+| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                   | Fresh 12-char hex id used as the key for pane logs + archive events.                                                                                          |
+| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                 | Portable positive identity check — used before ever signaling a pid.                                                                                          |
+| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])     | Launch the session's pane and return without waiting for the URL.                                                                                             |
+| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                                                                            |
+| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session (or in a pane of `panes`, see [`prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)). |
+| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                                                                     |
+| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                       |
+| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                         |
+| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears.                                                                                                   |
 
 ### Classes
 
@@ -834,9 +834,10 @@ Fallback: regex-scrape `capture-pane` output for the full URL.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
 
-### xa.claude_cli.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.claude_cli.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
 
-Launch `claude --resume <id>` in a new detached tmux session.
+Launch `claude --resume <id>` in a new detached tmux session (or in a pane of
+`panes`, see [`prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)).
 
 A user-supplied `name` is also passed to `claude --name` (renaming
 the resumed session’s display name); the auto-generated fallback name
@@ -845,11 +846,12 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False)
+### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False, panes=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
-`trust_folder` is passed to [`prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn) (off by default).
+`trust_folder` and `panes` (a pane provider other than tmux, e.g. iTerm on a
+Mac) are passed to [`prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn).
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the
@@ -1560,7 +1562,7 @@ Entry point: `xa` (see `[project.scripts]` in `pyproject.toml`).
 | [`revive_check_cmd`](_autosummary/xa.cli.html.md#xa.cli.revive_check_cmd)([ticks, json_out])              | Report-only revive check for a timer: silent when quiet, exit 1 when a pane needs eyes.                                                          |
 | [`revive_cmd`](_autosummary/xa.cli.html.md#xa.cli.revive_cmd)([apply, include_held_elsewhere, ...]) | Report — and optionally reconnect — panes whose Remote Control dropped.                                                                          |
 | [`serve_cmd`](_autosummary/xa.cli.html.md#xa.cli.serve_cmd)([host, port, mount, username, ...])    | Run the xa HTTP service (requires the `xa[service]` extra).                                                                                      |
-| [`spawn_cmd`](_autosummary/xa.cli.html.md#xa.cli.spawn_cmd)(cwd[, name, timeout, ...])             | Spawn a detached claude-in-tmux session and print its remote URL.                                                                                |
+| [`spawn_cmd`](_autosummary/xa.cli.html.md#xa.cli.spawn_cmd)(cwd[, name, timeout, ...])             | Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.                                                                |
 | [`sync_cmd`](_autosummary/xa.cli.html.md#xa.cli.sync_cmd)([host, force])                          | Refresh remote-host caches (SSH hosts; HTTP is always fresh).                                                                                    |
 | [`telemetry_headers_cmd`](_autosummary/xa.cli.html.md#xa.cli.telemetry_headers_cmd)(profile)                   | Print a telemetry profile's `OTEL_EXPORTER_OTLP_HEADERS` value (a credential).                                                                   |
 
@@ -1781,9 +1783,9 @@ behind an mTLS-terminating proxy).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None, trust=False)
+### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None, trust=False, iterm=False, iterm_profile=None)
 
-Spawn a detached claude-in-tmux session and print its remote URL.
+Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.
 
 * **Parameters:**
   * **cwd** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Working directory to start claude in.
@@ -1796,6 +1798,8 @@ Spawn a detached claude-in-tmux session and print its remote URL.
   * **permission_mode** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `claude --permission-mode` (`bypass` → `--dangerously-skip-permissions`).
   * **telemetry** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Name of a `[telemetry.<name>]` profile in the xa config: export this session’s OTLP traces there (off by default).
   * **trust** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Pre-accept the workspace-trust prompt for `cwd` (off by default: a trusted folder may run its own hooks).
+  * **iterm** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Open the session in an iTerm2 tab on this Mac instead of tmux.
+  * **iterm_profile** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – iTerm profile for that tab (implies `--iterm`).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -1944,6 +1948,7 @@ can raise `NotImplementedError`.
 | [`Host`](_autosummary/xa.hosts.html.md#xa.hosts.Host)(\*args, \*\*kwargs)                        | Duck-typed interface every transport satisfies.   |
 |--------------------------------------------------------------------------------------------------|---------------------------------------------------|
 | [`LocalHost`](_autosummary/xa.hosts.html.md#xa.hosts.LocalHost)([name, claude_home, claude_bin, ...]) | The machine `xa` is running on.                   |
+| [`MacHost`](_autosummary/xa.hosts.html.md#xa.hosts.MacHost)([name, profile, panes])                 | This Mac, spawning into iTerm2.                   |
 | [`SSHHost`](_autosummary/xa.hosts.html.md#xa.hosts.SSHHost)(name, \*, host[, user, ...])            | Transcripts via rsync; actions via ssh exec.      |
 | [`HTTPHost`](_autosummary/xa.hosts.html.md#xa.hosts.HTTPHost)(name, \*, base_url[, auth, ...])       | Client for a remote `xa serve` instance.          |
 
@@ -1978,6 +1983,31 @@ No-op — local has nothing to sync.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### *class* xa.hosts.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+
+Bases: [`LocalHost`](_autosummary/xa.hosts.local.html.md#xa.hosts.local.LocalHost)
+
+This Mac, spawning into iTerm2. `panes` is the tab provider (default:
+`iterm_panes()` with `profile`); other arguments are [`LocalHost`](_autosummary/xa.hosts.html.md#xa.hosts.LocalHost)’s.
+
+#### capture_pane(name, , lines=200)
+
+`name` as in [`kill()`](_autosummary/xa.hosts.html.md#xa.hosts.MacHost.kill); “” when there is no such pane.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### kill(name)
+
+Close the tmux session called `name`, else the iTerm tab with that id.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### signals_claude *= True*
+
+`xa.sessions.kill_session` stops the claude process rather than closing its tab
 
 ### *class* xa.hosts.SSHHost(name, , host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
 
@@ -2025,10 +2055,11 @@ The out-of-the-box registry: one local host, nothing else.
 
 ### Modules
 
-| [`http`](_autosummary/xa.hosts.http.html.md#module-xa.hosts.http)   | HTTP host — a remote `xa serve` instance.   |
-|------------------------------------------------------------------------------|---------------------------------------------|
-| [`local`](_autosummary/xa.hosts.local.html.md#module-xa.hosts.local) | Local in-process host.                      |
-| [`ssh`](_autosummary/xa.hosts.ssh.html.md#module-xa.hosts.ssh)     | SSH-backed host.                            |
+| [`http`](_autosummary/xa.hosts.http.html.md#module-xa.hosts.http)   | HTTP host — a remote `xa serve` instance.                              |
+|------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`local`](_autosummary/xa.hosts.local.html.md#module-xa.hosts.local) | Local in-process host.                                                 |
+| [`mac`](_autosummary/xa.hosts.mac.html.md#module-xa.hosts.mac)     | The local machine, when it is a Mac: new sessions open in iTerm2 tabs. |
+| [`ssh`](_autosummary/xa.hosts.ssh.html.md#module-xa.hosts.ssh)     | SSH-backed host.                                                       |
 
 
 # _autosummary/xa.hosts.http.html.md
@@ -2094,6 +2125,64 @@ No-op — local has nothing to sync.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/xa.hosts.mac.html.md
+
+# xa.hosts.mac
+
+The local machine, when it is a Mac: new sessions open in iTerm2 tabs.
+
+[`MacHost`](_autosummary/xa.hosts.mac.html.md#xa.hosts.mac.MacHost) is a [`LocalHost`](_autosummary/xa.hosts.local.html.md#xa.hosts.local.LocalHost) with another pane provider.
+`spawn` and `resume` open a tab, a listed session that runs in a tab carries its
+iTerm address (so it can be captured, typed into and closed), and sessions that run in
+tmux on the same Mac keep working as on any local host.
+
+An iTerm tab lives as long as iTerm does, unlike a tmux pane. Driving iTerm needs a
+GUI login on the Mac, and macOS asks once for Automation permission for the calling
+program; over SSH that prompt cannot be shown (see [`xa.panes.osascript_runner()`](_autosummary/xa.panes.html.md#xa.panes.osascript_runner)).
+
+### Functions
+
+| [`iterm_panes`](_autosummary/xa.hosts.mac.html.md#xa.hosts.mac.iterm_panes)([profile])   | An [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes) that refuses a profile name this Mac lacks.   |
+|---------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+
+### Classes
+
+| [`MacHost`](_autosummary/xa.hosts.mac.html.md#xa.hosts.mac.MacHost)([name, profile, panes])   | This Mac, spawning into iTerm2.   |
+|------------------------------------------------------------------------------------|-----------------------------------|
+
+### *class* xa.hosts.mac.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+
+Bases: [`LocalHost`](_autosummary/xa.hosts.local.html.md#xa.hosts.local.LocalHost)
+
+This Mac, spawning into iTerm2. `panes` is the tab provider (default:
+[`iterm_panes()`](_autosummary/xa.hosts.mac.html.md#xa.hosts.mac.iterm_panes) with `profile`); other arguments are `LocalHost`’s.
+
+#### capture_pane(name, , lines=200)
+
+`name` as in [`kill()`](_autosummary/xa.hosts.mac.html.md#xa.hosts.mac.MacHost.kill); “” when there is no such pane.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### kill(name)
+
+Close the tmux session called `name`, else the iTerm tab with that id.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### signals_claude *= True*
+
+`xa.sessions.kill_session` stops the claude process rather than closing its tab
+
+### xa.hosts.mac.iterm_panes(profile=None)
+
+An [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes) that refuses a profile name this Mac lacks.
+
+* **Return type:**
+  [`ITermPanes`](_autosummary/xa.panes.html.md#xa.panes.ITermPanes)
 
 
 # _autosummary/xa.hosts.ssh.html.md
@@ -2172,41 +2261,41 @@ xa — tools for managing remote Claude Code sessions.
 
 ### Functions
 
-| [`encode_project_slug`](_autosummary/xa.html.md#xa.encode_project_slug)(cwd)                           | Encode a cwd into the `~/.claude/projects/` slug form.                              |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`history_iter`](_autosummary/xa.html.md#xa.history_iter)(\*[, claude_home])                    | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).          |
-| [`iter_ephemeral_sessions`](_autosummary/xa.html.md#xa.iter_ephemeral_sessions)(\*[, claude_home])         | Yield all live ephemeral session dicts.                                             |
-| [`iter_project_slugs`](_autosummary/xa.html.md#xa.iter_project_slugs)(\*[, claude_home])              | Yield slugs (directory names) under `~/.claude/projects/`.                          |
-| [`iter_transcript_events`](_autosummary/xa.html.md#xa.iter_transcript_events)(path)                       | Yield every event from a transcript JSONL.                                          |
-| [`iter_transcript_files`](_autosummary/xa.html.md#xa.iter_transcript_files)(\*[, claude_home, ...])      | Yield transcript JSONL paths, optionally restricted to one project.                 |
-| [`parse_project_slug`](_autosummary/xa.html.md#xa.parse_project_slug)(slug)                           | Decode a `~/.claude/projects/` slug back to a cwd.                                  |
-| [`read_ephemeral_session`](_autosummary/xa.html.md#xa.read_ephemeral_session)(pid, \*[, claude_home])     | Read the per-process session file for `pid` if present.                             |
-| [`transcript_forensics`](_autosummary/xa.html.md#xa.transcript_forensics)(path)                         | Extract postmortem-relevant facts from the tail of a transcript.                    |
-| [`transcript_metadata`](_autosummary/xa.html.md#xa.transcript_metadata)(path)                          | Summarise a transcript without holding it all in memory.                            |
-| [`transcript_path`](_autosummary/xa.html.md#xa.transcript_path)(cwd, session_id, \*[, ...])        | Return the transcript path for `(cwd, session_id)` if it exists.                    |
-| [`resolve_bridge_url`](_autosummary/xa.html.md#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                  |
-| [`resume_session`](_autosummary/xa.html.md#xa.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session.                       |
-| [`spawn_session`](_autosummary/xa.html.md#xa.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                           |
-| [`get_session`](_autosummary/xa.html.md#xa.get_session)(session_id, \*[, hosts, claude_home])  | Find one session by full ID or unique prefix.                                       |
-| [`iter_local_sessions`](_autosummary/xa.html.md#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                         |
-| [`kill_session`](_autosummary/xa.html.md#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                       |
-| [`list_sessions`](_autosummary/xa.html.md#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).               |
-| [`resume`](_autosummary/xa.html.md#xa.resume)(session, \*[, cwd, name, hosts])            | Resume a transcript / archived session on its originating host, as it was launched. |
-| [`default_events_store`](_autosummary/xa.html.md#xa.default_events_store)([state_dir])                  | The event log at `<state_dir>/events.jsonl`.                                        |
-| [`default_pane_store`](_autosummary/xa.html.md#xa.default_pane_store)([state_dir])                    | Per-session pane logs at `<state_dir>/panes/<id>.log`.                              |
-| `append_created`(events, \*, id, name, cwd, ...)                                                    |                                                                                     |
-| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                     |
-| [`append_hidden`](_autosummary/xa.html.md#xa.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                 |
-| [`append_label`](_autosummary/xa.html.md#xa.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                           |
-| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                                     |
-| [`classify_death`](_autosummary/xa.html.md#xa.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.                         |
-| [`overlays`](_autosummary/xa.html.md#xa.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.                      |
-| [`reconcile`](_autosummary/xa.html.md#xa.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.              |
-| [`records`](_autosummary/xa.html.md#xa.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).                      |
-| [`default_hosts`](_autosummary/xa.html.md#xa.default_hosts)()                                    | The out-of-the-box registry: one local host, nothing else.                          |
-| `default_config_path`()                                                                             |                                                                                     |
-| [`load`](_autosummary/xa.html.md#xa.load)([path])                                       | Return `(settings, hosts_registry)` from a config file.                             |
-| [`load_hosts`](_autosummary/xa.html.md#xa.load_hosts)([path])                                 | Shortcut: just the host registry.                                                   |
+| [`encode_project_slug`](_autosummary/xa.html.md#xa.encode_project_slug)(cwd)                           | Encode a cwd into the `~/.claude/projects/` slug form.                                                         |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| [`history_iter`](_autosummary/xa.html.md#xa.history_iter)(\*[, claude_home])                    | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).                                     |
+| [`iter_ephemeral_sessions`](_autosummary/xa.html.md#xa.iter_ephemeral_sessions)(\*[, claude_home])         | Yield all live ephemeral session dicts.                                                                        |
+| [`iter_project_slugs`](_autosummary/xa.html.md#xa.iter_project_slugs)(\*[, claude_home])              | Yield slugs (directory names) under `~/.claude/projects/`.                                                     |
+| [`iter_transcript_events`](_autosummary/xa.html.md#xa.iter_transcript_events)(path)                       | Yield every event from a transcript JSONL.                                                                     |
+| [`iter_transcript_files`](_autosummary/xa.html.md#xa.iter_transcript_files)(\*[, claude_home, ...])      | Yield transcript JSONL paths, optionally restricted to one project.                                            |
+| [`parse_project_slug`](_autosummary/xa.html.md#xa.parse_project_slug)(slug)                           | Decode a `~/.claude/projects/` slug back to a cwd.                                                             |
+| [`read_ephemeral_session`](_autosummary/xa.html.md#xa.read_ephemeral_session)(pid, \*[, claude_home])     | Read the per-process session file for `pid` if present.                                                        |
+| [`transcript_forensics`](_autosummary/xa.html.md#xa.transcript_forensics)(path)                         | Extract postmortem-relevant facts from the tail of a transcript.                                               |
+| [`transcript_metadata`](_autosummary/xa.html.md#xa.transcript_metadata)(path)                          | Summarise a transcript without holding it all in memory.                                                       |
+| [`transcript_path`](_autosummary/xa.html.md#xa.transcript_path)(cwd, session_id, \*[, ...])        | Return the transcript path for `(cwd, session_id)` if it exists.                                               |
+| [`resolve_bridge_url`](_autosummary/xa.html.md#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                             |
+| [`resume_session`](_autosummary/xa.html.md#xa.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session (or in a pane of `panes`, see `prepare_spawn()`). |
+| [`spawn_session`](_autosummary/xa.html.md#xa.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                      |
+| [`get_session`](_autosummary/xa.html.md#xa.get_session)(session_id, \*[, hosts, claude_home])  | Find one session by full ID or unique prefix.                                                                  |
+| [`iter_local_sessions`](_autosummary/xa.html.md#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                                    |
+| [`kill_session`](_autosummary/xa.html.md#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                                  |
+| [`list_sessions`](_autosummary/xa.html.md#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                                          |
+| [`resume`](_autosummary/xa.html.md#xa.resume)(session, \*[, cwd, name, hosts])            | Resume a transcript / archived session on its originating host, as it was launched.                            |
+| [`default_events_store`](_autosummary/xa.html.md#xa.default_events_store)([state_dir])                  | The event log at `<state_dir>/events.jsonl`.                                                                   |
+| [`default_pane_store`](_autosummary/xa.html.md#xa.default_pane_store)([state_dir])                    | Per-session pane logs at `<state_dir>/panes/<id>.log`.                                                         |
+| `append_created`(events, \*, id, name, cwd, ...)                                                    |                                                                                                                |
+| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                                                |
+| [`append_hidden`](_autosummary/xa.html.md#xa.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                                            |
+| [`append_label`](_autosummary/xa.html.md#xa.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                                                      |
+| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                                                                |
+| [`classify_death`](_autosummary/xa.html.md#xa.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.                                                    |
+| [`overlays`](_autosummary/xa.html.md#xa.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.                                                 |
+| [`reconcile`](_autosummary/xa.html.md#xa.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.                                         |
+| [`records`](_autosummary/xa.html.md#xa.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).                                                 |
+| [`default_hosts`](_autosummary/xa.html.md#xa.default_hosts)()                                    | The out-of-the-box registry: one local host, nothing else.                                                     |
+| `default_config_path`()                                                                             |                                                                                                                |
+| [`load`](_autosummary/xa.html.md#xa.load)([path])                                       | Return `(settings, hosts_registry)` from a config file.                                                        |
+| [`load_hosts`](_autosummary/xa.html.md#xa.load_hosts)([path])                                 | Shortcut: just the host registry.                                                                              |
 
 ### Classes
 
@@ -2222,6 +2311,7 @@ xa — tools for managing remote Claude Code sessions.
 | [`HTTPHost`](_autosummary/xa.html.md#xa.HTTPHost)(name, \*, base_url[, auth, ...])       | Client for a remote `xa serve` instance.                             |
 | [`Host`](_autosummary/xa.html.md#xa.Host)(\*args, \*\*kwargs)                        | Duck-typed interface every transport satisfies.                      |
 | [`LocalHost`](_autosummary/xa.html.md#xa.LocalHost)([name, claude_home, claude_bin, ...]) | The machine `xa` is running on.                                      |
+| [`MacHost`](_autosummary/xa.html.md#xa.MacHost)([name, profile, panes])                 | This Mac, spawning into iTerm2.                                      |
 | [`SSHHost`](_autosummary/xa.html.md#xa.SSHHost)(name, \*, host[, user, ...])            | Transcripts via rsync; actions via ssh exec.                         |
 | [`Settings`](_autosummary/xa.html.md#xa.Settings)(cache_dir[, stale_threshold_sec, ...]) |                                                                      |
 
@@ -2298,6 +2388,31 @@ No-op — local has nothing to sync.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### *class* xa.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+
+Bases: [`LocalHost`](_autosummary/xa.hosts.local.html.md#xa.hosts.local.LocalHost)
+
+This Mac, spawning into iTerm2. `panes` is the tab provider (default:
+`iterm_panes()` with `profile`); other arguments are [`LocalHost`](_autosummary/xa.html.md#xa.LocalHost)’s.
+
+#### capture_pane(name, , lines=200)
+
+`name` as in [`kill()`](_autosummary/xa.html.md#xa.MacHost.kill); “” when there is no such pane.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### kill(name)
+
+Close the tmux session called `name`, else the iTerm tab with that id.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### signals_claude *= True*
+
+`xa.sessions.kill_session` stops the claude process rather than closing its tab
 
 ### *class* xa.SSHHost(name, , host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
 
@@ -2651,9 +2766,10 @@ its own xa reads its own transcript the same way.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None)
+### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
 
-Launch `claude --resume <id>` in a new detached tmux session.
+Launch `claude --resume <id>` in a new detached tmux session (or in a pane of
+`panes`, see `prepare_spawn()`).
 
 A user-supplied `name` is also passed to `claude --name` (renaming
 the resumed session’s display name); the auto-generated fallback name
@@ -2662,11 +2778,12 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False)
+### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False, panes=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
-`trust_folder` is passed to `prepare_spawn()` (off by default).
+`trust_folder` and `panes` (a pane provider other than tmux, e.g. iTerm on a
+Mac) are passed to `prepare_spawn()`.
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the
@@ -2782,14 +2899,16 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 
 | [`Runner`](_autosummary/xa.panes.html.md#xa.panes.Runner)         | runs AppleScript with `args` as `argv`.                                                                                                                                                                                               |
 |-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ITERM_PLIST`](_autosummary/xa.panes.html.md#xa.panes.ITERM_PLIST)    | where iTerm keeps its profiles on macOS                                                                                                                                                                                               |
 | [`NO_GUI_SESSION`](_autosummary/xa.panes.html.md#xa.panes.NO_GUI_SESSION) | What `osascript` says when the caller is outside the GUI's launchd namespace (an SSH login): only then is the `launchctl asuser` retry made, so a failure that already did something (a tab opened, then an error) is never repeated. |
 | [`PROVIDERS`](_autosummary/xa.panes.html.md#xa.panes.PROVIDERS)      | Provider name -> factory (keyword arguments are the provider's own options).                                                                                                                                                          |
 
 ### Functions
 
-| [`osascript_runner`](_autosummary/xa.panes.html.md#xa.panes.osascript_runner)(\*[, run, uid, osascript, ...])   | A [`Runner`](_autosummary/xa.panes.html.md#xa.panes.Runner) for `osascript`: directly first, and through `launchctl asuser <uid>` (which needs root) only when the direct call says the caller has no GUI session ([`NO_GUI_SESSION`](_autosummary/xa.panes.html.md#xa.panes.NO_GUI_SESSION)).   |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`pane_provider`](_autosummary/xa.panes.html.md#xa.panes.pane_provider)([name])                              | The provider called `name` (`tmux` or `iterm`), built with `options`.                                                                                                                                                                                                                |
+| [`iterm_profile_names`](_autosummary/xa.panes.html.md#xa.panes.iterm_profile_names)(\*[, plist, dynamic_dir])    | The names of the iTerm profiles on this Mac: those in its preferences file and the JSON dynamic profiles.                                                                                                                                                                          |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`osascript_runner`](_autosummary/xa.panes.html.md#xa.panes.osascript_runner)(\*[, run, uid, osascript, ...]) | A [`Runner`](_autosummary/xa.panes.html.md#xa.panes.Runner) for `osascript`: directly first, and through `launchctl asuser <uid>` (which needs root) only when the direct call says the caller has no GUI session ([`NO_GUI_SESSION`](_autosummary/xa.panes.html.md#xa.panes.NO_GUI_SESSION)). |
+| [`pane_provider`](_autosummary/xa.panes.html.md#xa.panes.pane_provider)([name])                            | The provider called `name` (`tmux` or `iterm`), built with `options`.                                                                                                                                                                                                              |
 
 ### Classes
 
@@ -2804,13 +2923,17 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 | [`PaneUnsupported`](_autosummary/xa.panes.html.md#xa.panes.PaneUnsupported)   | The provider cannot do this (e.g. stream a pane to a file).   |
 |--------------------------------------------------------------------|---------------------------------------------------------------|
 
+### xa.panes.ITERM_PLIST *= PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist')*
+
+where iTerm keeps its profiles on macOS
+
 ### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None, ps=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 iTerm2 tabs on a Mac. `run` is the AppleScript runner (default:
 [`osascript_runner()`](_autosummary/xa.panes.html.md#xa.panes.osascript_runner)); `known_profiles` optionally lists the profile names
-iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens
+iTerm has ([`iterm_profile_names()`](_autosummary/xa.panes.html.md#xa.panes.iterm_profile_names); an empty list means “cannot tell”), so a typo is an error before the GUI is touched (a typo otherwise opens
 a Default tab and looks like it worked).
 
 #### pane_pids(ref)
@@ -2820,6 +2943,14 @@ iTerm’s `tty` and `ps -t`; `[]` when iTerm no longer has the tab.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+#### pids_by_ref()
+
+Every open tab’s pids by session id (one AppleScript call); `{}` when iTerm
+is not running or cannot be asked. Does not start iTerm.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]
 
 ### xa.panes.NO_GUI_SESSION *= ('-609', '-600', 'Connection is invalid')*
 
@@ -2923,6 +3054,15 @@ A bare session name closes that session; a pane ref
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### xa.panes.iterm_profile_names(, plist=PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist'), dynamic_dir=PosixPath('~/Library/Application Support/iTerm2/DynamicProfiles'))
+
+The names of the iTerm profiles on this Mac: those in its preferences file and the
+JSON dynamic profiles. Empty when the preferences cannot be read (then there is
+nothing to check a name against, rather than every name being wrong).
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### xa.panes.osascript_runner(\*, run=<function run>, uid=None, osascript='osascript', timeout=30.0)
 
@@ -4652,18 +4792,16 @@ object, and leaves it untouched.
 
 # About this build
 
-This documentation was built on **2026-12-07 10:04 UTC** from commit <a href="https://github.com/addaix/xa/commit/b976d3a90f0abffe48699e894f3503e332691d54"><code>b976d3a</code></a> on branch <code>main</code>, for **xa 0.1.25** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:37 UTC** from commit <a href="https://github.com/addaix/xa/commit/3bab079d187d7f133cc71300f14c7ec60c00d27a"><code>3bab079</code></a> on branch <code>main</code>, for **xa 0.1.26** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.25) is behind the latest release on PyPI (0.1.26): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/xa/commit/b976d3a90f0abffe48699e894f3503e332691d54"><code>b976d3a90f0abffe48699e894f3503e332691d54</code></a> |
+| Commit              | <a href="https://github.com/addaix/xa/commit/3bab079d187d7f133cc71300f14c7ec60c00d27a"><code>3bab079d187d7f133cc71300f14c7ec60c00d27a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -4674,9 +4812,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/xa</code>                                                                     |
-| Run          | <a href="https://github.com/addaix/xa/actions/runs/47796050376">47796050376</a>            |
+| Run          | <a href="https://github.com/addaix/xa/actions/runs/48031007073">48031007073</a>            |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b976d3a90f0abffe48699e894f3503e332691d54</code> (in the history of the built commit) |
+| Event commit | <code>3bab079d187d7f133cc71300f14c7ec60c00d27a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -4701,13 +4839,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.26/">0.1.26</a>, newer than the documented version (0.1.25).
+Latest release: <a href="https://pypi.org/project/xa/0.1.26/">0.1.26</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout b976d3a90f0abffe48699e894f3503e332691d54
+git checkout 3bab079d187d7f133cc71300f14c7ec60c00d27a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

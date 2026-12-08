@@ -9,6 +9,7 @@ xa.panes
    .. autosummary::
    
       Runner
+      ITERM_PLIST
       NO_GUI_SESSION
       PROVIDERS
    
@@ -16,6 +17,7 @@ xa.panes
 
    .. autosummary::
    
+      iterm_profile_names
       osascript_runner
       pane_provider
    

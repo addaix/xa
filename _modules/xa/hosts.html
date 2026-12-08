@@ -211,6 +211,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -319,6 +320,7 @@
 <span class="c1"># Concrete hosts. Imports are guarded so that installing xa without</span>
 <span class="c1"># e.g. fastapi doesn't break the basic Host protocol import.</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts.local</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocalHost</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts.mac</span><span class="w"> </span><span class="kn">import</span> <span class="n">MacHost</span>  <span class="c1"># noqa: E402</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts.ssh</span><span class="w"> </span><span class="kn">import</span> <span class="n">SSHHost</span>  <span class="c1"># noqa: E402</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPHost</span>  <span class="c1"># noqa: E402</span>
 
@@ -331,7 +333,7 @@
 
 
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Host"</span><span class="p">,</span> <span class="s2">"LocalHost"</span><span class="p">,</span> <span class="s2">"SSHHost"</span><span class="p">,</span> <span class="s2">"HTTPHost"</span><span class="p">,</span> <span class="s2">"default_hosts"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Host"</span><span class="p">,</span> <span class="s2">"LocalHost"</span><span class="p">,</span> <span class="s2">"MacHost"</span><span class="p">,</span> <span class="s2">"SSHHost"</span><span class="p">,</span> <span class="s2">"HTTPHost"</span><span class="p">,</span> <span class="s2">"default_hosts"</span><span class="p">]</span>
 </pre></div>
         </article>
       </div>
@@ -360,7 +362,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

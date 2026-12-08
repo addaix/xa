@@ -16,6 +16,7 @@ xa.hosts
    
       Host
       LocalHost
+      MacHost
       SSHHost
       HTTPHost
    
@@ -27,4 +28,5 @@ xa.hosts
 
    http
    local
+   mac
    ssh

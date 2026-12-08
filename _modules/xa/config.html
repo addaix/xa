@@ -211,6 +211,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -391,6 +392,15 @@
             <span class="n">claude_bin</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">,</span>
             <span class="n">tmux_bin</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"mac"</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts</span><span class="w"> </span><span class="kn">import</span> <span class="n">MacHost</span>
+
+        <span class="k">return</span> <span class="n">MacHost</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">profile</span><span class="o">=</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profile"</span><span class="p">),</span>
+            <span class="n">claude_bin</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">,</span>
+            <span class="n">tmux_bin</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"ssh"</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts</span><span class="w"> </span><span class="kn">import</span> <span class="n">SSHHost</span>
 
@@ -526,7 +536,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

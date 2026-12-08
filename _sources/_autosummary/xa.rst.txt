@@ -58,6 +58,7 @@
       HTTPHost
       Host
       LocalHost
+      MacHost
       SSHHost
       Settings
    

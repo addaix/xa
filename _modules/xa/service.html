@@ -211,6 +211,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -905,7 +906,9 @@
         <span class="c1"># Target the exact claude pane when known: sending keystrokes at</span>
         <span class="c1"># the bare session name would type into whatever pane is active.</span>
         <span class="n">address</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">pane_address</span>
-        <span class="n">target</span> <span class="o">=</span> <span class="n">address</span><span class="o">.</span><span class="n">ref</span> <span class="k">if</span> <span class="n">address</span> <span class="ow">and</span> <span class="n">address</span><span class="o">.</span><span class="n">provider</span> <span class="o">==</span> <span class="n">pn</span><span class="o">.</span><span class="n">DFLT_PROVIDER</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">address</span><span class="o">.</span><span class="n">ref</span> <span class="k">if</span> <span class="n">address</span> <span class="ow">and</span> <span class="n">address</span><span class="o">.</span><span class="n">provider</span> <span class="o">==</span> <span class="n">pn</span><span class="o">.</span><span class="n">DFLT_PROVIDER</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">target</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span>
                 <span class="mi">409</span><span class="p">,</span>
@@ -1170,7 +1173,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

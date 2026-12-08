@@ -211,6 +211,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -611,6 +612,13 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_iterm_panes</span><span class="p">(</span><span class="n">profile</span><span class="p">:</span> <span class="s2">"Optional[str]"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The iTerm pane provider of ``xa spawn --iterm``."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts.mac</span><span class="w"> </span><span class="kn">import</span> <span class="n">iterm_panes</span>
+
+    <span class="k">return</span> <span class="n">iterm_panes</span><span class="p">(</span><span class="n">profile</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="spawn_cmd">
 <a class="viewcode-back" href="../../_autosummary/xa.cli.html#xa.cli.spawn_cmd">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">spawn_cmd</span><span class="p">(</span>
@@ -624,8 +632,10 @@
     <span class="n">permission_mode</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">telemetry</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">trust</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">iterm</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">iterm_profile</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Spawn a detached claude-in-tmux session and print its remote URL.</span>
+<span class="w">    </span><span class="sd">"""Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.</span>
 
 <span class="sd">    :param cwd: Working directory to start claude in.</span>
 <span class="sd">    :param name: Session name — tmux session and claude display name (auto if omitted).</span>
@@ -637,6 +647,8 @@
 <span class="sd">    :param permission_mode: ``claude --permission-mode`` (``bypass`` → ``--dangerously-skip-permissions``).</span>
 <span class="sd">    :param telemetry: Name of a ``[telemetry.&lt;name&gt;]`` profile in the xa config: export this session's OTLP traces there (off by default).</span>
 <span class="sd">    :param trust: Pre-accept the workspace-trust prompt for ``cwd`` (off by default: a trusted folder may run its own hooks).</span>
+<span class="sd">    :param iterm: Open the session in an iTerm2 tab on this Mac instead of tmux.</span>
+<span class="sd">    :param iterm_profile: iTerm profile for that tab (implies ``--iterm``).</span>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
@@ -667,8 +679,9 @@
             <span class="n">permission_mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
             <span class="n">telemetry</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
             <span class="n">trust_folder</span><span class="o">=</span><span class="n">trust</span><span class="p">,</span>
+            <span class="n">panes</span><span class="o">=</span><span class="n">_iterm_panes</span><span class="p">(</span><span class="n">iterm_profile</span><span class="p">)</span> <span class="k">if</span> <span class="n">iterm</span> <span class="ow">or</span> <span class="n">iterm_profile</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
@@ -1604,7 +1617,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

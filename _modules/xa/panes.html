@@ -211,6 +211,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -283,7 +284,9 @@
 <span class="sd">'iterm:ABC-1'</span>
 <span class="sd">"""</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">plistlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
@@ -497,6 +500,59 @@
     <span class="o">+</span> <span class="s2">"    end tell</span><span class="se">\n</span><span class="s2">end run</span><span class="se">\n</span><span class="s2">"</span>
 <span class="p">)</span>
 
+<span class="n">_LIST_SCRIPT</span> <span class="o">=</span> <span class="s2">"""</span><span class="se">\</span>
+<span class="s2">on run argv</span>
+<span class="s2">    if application "iTerm" is not running then return ""</span>
+<span class="s2">    set out to ""</span>
+<span class="s2">    tell application "iTerm"</span>
+<span class="s2">        repeat with theWindow in windows</span>
+<span class="s2">            repeat with theTab in tabs of theWindow</span>
+<span class="s2">                repeat with theSession in sessions of theTab</span>
+<span class="s2">                    set out to out &amp; (id of theSession) &amp; (character id 9) &amp; (tty of theSession) &amp; linefeed</span>
+<span class="s2">                end repeat</span>
+<span class="s2">            end repeat</span>
+<span class="s2">        end repeat</span>
+<span class="s2">    end tell</span>
+<span class="s2">    return out</span>
+<span class="s2">end run</span>
+<span class="s2">"""</span>
+
+<span class="c1">#: where iTerm keeps its profiles on macOS</span>
+<span class="n">ITERM_PLIST</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"~/Library/Preferences/com.googlecode.iterm2.plist"</span><span class="p">)</span>
+<span class="n">ITERM_DYNAMIC_PROFILES</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"~/Library/Application Support/iTerm2/DynamicProfiles"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="iterm_profile_names">
+<a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.iterm_profile_names">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">iterm_profile_names</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">plist</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">ITERM_PLIST</span><span class="p">,</span> <span class="n">dynamic_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">ITERM_DYNAMIC_PROFILES</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The names of the iTerm profiles on this Mac: those in its preferences file and the</span>
+<span class="sd">    JSON dynamic profiles. Empty when the preferences cannot be read (then there is</span>
+<span class="sd">    nothing to check a name against, rather than every name being wrong)."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">prefs</span> <span class="o">=</span> <span class="n">plistlib</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">plist</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">{</span><span class="n">b</span><span class="p">[</span><span class="s2">"Name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">prefs</span><span class="p">[</span><span class="s2">"New Bookmarks"</span><span class="p">]</span> <span class="k">if</span> <span class="s2">"Name"</span> <span class="ow">in</span> <span class="n">b</span><span class="p">}</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># missing, unreadable or unexpected shape: cannot check</span>
+        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">dynamic_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">profiles</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># iTerm also takes these written as a plist</span>
+                <span class="n">profiles</span> <span class="o">=</span> <span class="n">plistlib</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            <span class="n">names</span> <span class="o">|=</span> <span class="p">{</span><span class="n">p</span><span class="p">[</span><span class="s2">"Name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">profiles</span><span class="p">[</span><span class="s2">"Profiles"</span><span class="p">]}</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="c1"># a dynamic profile we cannot read: the list would be incomplete, so do</span>
+            <span class="c1"># not use it to refuse a name</span>
+            <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">names</span></div>
+
+
+
 <span class="n">_NOT_FOUND</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"iTerm has no session with that id (iTerm restarted, or the tab was closed)"</span>
 <span class="p">)</span>
@@ -566,7 +622,7 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">ITermPanes</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""iTerm2 tabs on a Mac. ``run`` is the AppleScript runner (default:</span>
 <span class="sd">    :func:`osascript_runner`); ``known_profiles`` optionally lists the profile names</span>
-<span class="sd">    iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens</span>
+<span class="sd">    iTerm has (:func:`iterm_profile_names`; an empty list means "cannot tell"), so a typo is an error before the GUI is touched (a typo otherwise opens</span>
 <span class="sd">    a Default tab and looks like it worked)."""</span>
 
     <span class="n">name</span> <span class="o">=</span> <span class="s2">"iterm"</span>
@@ -590,7 +646,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PaneAddress</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_known_profiles</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">known</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_known_profiles</span><span class="p">())</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">profile</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">known</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">profile</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"unknown iTerm profile </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">; known: </span><span class="si">{</span><span class="n">known</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
@@ -627,6 +683,23 @@
             <span class="n">tty</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="n">_TTY_SCRIPT</span><span class="p">,</span> <span class="p">[</span><span class="n">ref</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
         <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pids_on</span><span class="p">(</span><span class="n">tty</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ITermPanes.pids_by_ref">
+<a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.ITermPanes.pids_by_ref">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pids_by_ref</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Every open tab's pids by session id (one AppleScript call); ``{}`` when iTerm</span>
+<span class="sd">        is not running or cannot be asked. Does not start iTerm."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">listing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="n">_LIST_SCRIPT</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{}</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">listing</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">ref</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pids_on</span><span class="p">(</span><span class="n">tty</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">ref</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">tty</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">sep</span><span class="p">}</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pids_on</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tty</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">tty</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"/dev/"</span><span class="p">):</span>
             <span class="k">return</span> <span class="p">[]</span>
         <span class="n">pids</span> <span class="o">=</span> <span class="p">[]</span>
@@ -636,7 +709,6 @@
             <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
                 <span class="k">continue</span>
         <span class="k">return</span> <span class="n">pids</span></div>
-</div>
 
 
 
@@ -695,7 +767,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -26,14 +26,16 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 
 | [`Runner`](#xa.panes.Runner)         | runs AppleScript with `args` as `argv`.                                                                                                                                                                                               |
 |-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ITERM_PLIST`](#xa.panes.ITERM_PLIST)    | where iTerm keeps its profiles on macOS                                                                                                                                                                                               |
 | [`NO_GUI_SESSION`](#xa.panes.NO_GUI_SESSION) | What `osascript` says when the caller is outside the GUI's launchd namespace (an SSH login): only then is the `launchctl asuser` retry made, so a failure that already did something (a tab opened, then an error) is never repeated. |
 | [`PROVIDERS`](#xa.panes.PROVIDERS)      | Provider name -> factory (keyword arguments are the provider's own options).                                                                                                                                                          |
 
 ### Functions
 
-| [`osascript_runner`](#xa.panes.osascript_runner)(\*[, run, uid, osascript, ...])   | A [`Runner`](#xa.panes.Runner) for `osascript`: directly first, and through `launchctl asuser <uid>` (which needs root) only when the direct call says the caller has no GUI session ([`NO_GUI_SESSION`](#xa.panes.NO_GUI_SESSION)).   |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`pane_provider`](#xa.panes.pane_provider)([name])                              | The provider called `name` (`tmux` or `iterm`), built with `options`.                                                                                                                                                                                                                |
+| [`iterm_profile_names`](#xa.panes.iterm_profile_names)(\*[, plist, dynamic_dir])    | The names of the iTerm profiles on this Mac: those in its preferences file and the JSON dynamic profiles.                                                                                                                                                                          |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`osascript_runner`](#xa.panes.osascript_runner)(\*[, run, uid, osascript, ...]) | A [`Runner`](#xa.panes.Runner) for `osascript`: directly first, and through `launchctl asuser <uid>` (which needs root) only when the direct call says the caller has no GUI session ([`NO_GUI_SESSION`](#xa.panes.NO_GUI_SESSION)). |
+| [`pane_provider`](#xa.panes.pane_provider)([name])                            | The provider called `name` (`tmux` or `iterm`), built with `options`.                                                                                                                                                                                                              |
 
 ### Classes
 
@@ -48,13 +50,17 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 | [`PaneUnsupported`](#xa.panes.PaneUnsupported)   | The provider cannot do this (e.g. stream a pane to a file).   |
 |--------------------------------------------------------------------|---------------------------------------------------------------|
 
+### xa.panes.ITERM_PLIST *= PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist')*
+
+where iTerm keeps its profiles on macOS
+
 ### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None, ps=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 iTerm2 tabs on a Mac. `run` is the AppleScript runner (default:
 [`osascript_runner()`](#xa.panes.osascript_runner)); `known_profiles` optionally lists the profile names
-iTerm has, so a typo is an error before the GUI is touched (a typo otherwise opens
+iTerm has ([`iterm_profile_names()`](#xa.panes.iterm_profile_names); an empty list means “cannot tell”), so a typo is an error before the GUI is touched (a typo otherwise opens
 a Default tab and looks like it worked).
 
 #### pane_pids(ref)
@@ -64,6 +70,14 @@ iTerm’s `tty` and `ps -t`; `[]` when iTerm no longer has the tab.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+#### pids_by_ref()
+
+Every open tab’s pids by session id (one AppleScript call); `{}` when iTerm
+is not running or cannot be asked. Does not start iTerm.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]
 
 ### xa.panes.NO_GUI_SESSION *= ('-609', '-600', 'Connection is invalid')*
 
@@ -167,6 +181,15 @@ A bare session name closes that session; a pane ref
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### xa.panes.iterm_profile_names(, plist=PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist'), dynamic_dir=PosixPath('~/Library/Application Support/iTerm2/DynamicProfiles'))
+
+The names of the iTerm profiles on this Mac: those in its preferences file and the
+JSON dynamic profiles. Empty when the preferences cannot be read (then there is
+nothing to check a name against, rather than every name being wrong).
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### xa.panes.osascript_runner(\*, run=<function run>, uid=None, osascript='osascript', timeout=30.0)
 

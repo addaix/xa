@@ -1,0 +1,18 @@
+xa.hosts.mac
+============
+
+.. automodule:: xa.hosts.mac
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      iterm_panes
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      MacHost
+   

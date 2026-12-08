@@ -211,6 +211,7 @@
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.mac.html">xa.hosts.mac</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.ssh.html">xa.hosts.ssh</a></li>
 </ul>
 </li>
@@ -978,10 +979,12 @@
     <span class="n">archive_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">telemetry</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">trust_folder</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SpawnResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Create a detached tmux session running ``claude`` in ``cwd``.</span>
 
-<span class="sd">    ``trust_folder`` is passed to :func:`prepare_spawn` (off by default).</span>
+<span class="sd">    ``trust_folder`` and ``panes`` (a pane provider other than tmux, e.g. iTerm on a</span>
+<span class="sd">    Mac) are passed to :func:`prepare_spawn`.</span>
 
 <span class="sd">    Waits up to ``url_timeout_sec`` for the bridge URL to appear, dismissing</span>
 <span class="sd">    the "trust this folder" prompt and enabling remote control (via the</span>
@@ -1016,6 +1019,7 @@
         <span class="n">archive_id</span><span class="o">=</span><span class="n">archive_id</span><span class="p">,</span>
         <span class="n">telemetry</span><span class="o">=</span><span class="n">telemetry</span><span class="p">,</span>
         <span class="n">trust_folder</span><span class="o">=</span><span class="n">trust_folder</span><span class="p">,</span>
+        <span class="n">panes</span><span class="o">=</span><span class="n">panes</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">complete_spawn</span><span class="p">(</span><span class="n">pending</span><span class="p">)</span></div>
 
@@ -1042,8 +1046,10 @@
     <span class="n">pane_store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">archive_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">telemetry</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SpawnResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Launch ``claude --resume &lt;id&gt;`` in a new detached tmux session.</span>
+<span class="w">    </span><span class="sd">"""Launch ``claude --resume &lt;id&gt;`` in a new detached tmux session (or in a pane of</span>
+<span class="sd">    ``panes``, see :func:`prepare_spawn`).</span>
 
 <span class="sd">    A user-supplied ``name`` is also passed to ``claude --name`` (renaming</span>
 <span class="sd">    the resumed session's display name); the auto-generated fallback name</span>
@@ -1078,6 +1084,7 @@
         <span class="n">pane_store</span><span class="o">=</span><span class="n">pane_store</span><span class="p">,</span>
         <span class="n">archive_id</span><span class="o">=</span><span class="n">archive_id</span><span class="p">,</span>
         <span class="n">telemetry</span><span class="o">=</span><span class="n">telemetry</span><span class="p">,</span>
+        <span class="n">panes</span><span class="o">=</span><span class="n">panes</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">complete_spawn</span><span class="p">(</span><span class="n">pending</span><span class="p">)</span></div>
 
@@ -1109,7 +1116,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6c475c9a"></script>
+</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
