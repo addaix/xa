@@ -33,6 +33,9 @@ class MacHost(LocalHost):
     """This Mac, spawning into iTerm2. ``panes`` is the tab provider (default:
     :func:`iterm_panes` with ``profile``); other arguments are :class:`LocalHost`'s."""
 
+    #: ``xa.sessions.kill_session`` stops the claude process rather than closing its tab
+    signals_claude = True
+
     def __init__(
         self,
         name: str = "local",
@@ -81,14 +84,18 @@ class MacHost(LocalHost):
         return any(t.name == name for t in tm.list_sessions(binary=self.tmux_bin))
 
     def kill(self, name: str) -> None:
-        """``name`` is a tmux session name, else an iTerm session id."""
+        """Close the tmux session called ``name``, else the iTerm tab with that id."""
         if self._is_tmux(name):
             super().kill(name)
-        else:
+        elif name in self.panes.pids_by_ref():  # asking does not start iTerm
             self.panes.kill(name)
+        else:
+            raise RuntimeError(f"no tmux session or iTerm tab named {name!r}")
 
     def capture_pane(self, name: str, *, lines: int = 200) -> str:
-        """``name`` as in :meth:`kill`."""
+        """``name`` as in :meth:`kill`; "" when there is no such pane."""
         if self._is_tmux(name):
             return super().capture_pane(name, lines=lines)
-        return self.panes.capture(name, lines=lines)
+        if name in self.panes.pids_by_ref():
+            return self.panes.capture(name, lines=lines)
+        return ""

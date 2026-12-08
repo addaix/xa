@@ -207,7 +207,7 @@ on run argv
         repeat with theWindow in windows
             repeat with theTab in tabs of theWindow
                 repeat with theSession in sessions of theTab
-                    set out to out & (id of theSession) & tab & (tty of theSession) & linefeed
+                    set out to out & (id of theSession) & (character id 9) & (tty of theSession) & linefeed
                 end repeat
             end repeat
         end repeat
@@ -233,11 +233,18 @@ def iterm_profile_names(
     except Exception:  # missing, unreadable or unexpected shape: cannot check
         return set()
     for path in Path(dynamic_dir).expanduser().glob("*"):
+        if path.name.startswith(".") or not path.is_file():
+            continue
         try:
-            names |= {p["Name"] for p in json.loads(path.read_text())["Profiles"]}
+            data = path.read_bytes()
+            try:
+                profiles = json.loads(data)
+            except ValueError:  # iTerm also takes these written as a plist
+                profiles = plistlib.loads(data)
+            names |= {p["Name"] for p in profiles["Profiles"]}
         except Exception:
-            # a dynamic profile we cannot read (e.g. written as a plist): the list
-            # would be incomplete, so do not use it to refuse a name
+            # a dynamic profile we cannot read: the list would be incomplete, so do
+            # not use it to refuse a name
             return set()
     return names
 

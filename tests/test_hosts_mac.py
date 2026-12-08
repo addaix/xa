@@ -8,6 +8,7 @@ import pytest
 
 from xa import claude_cli as ccli
 from xa import panes as pn
+from xa import sessions as sess
 from xa.config import Settings, _build_host
 from xa.hosts import LocalHost, MacHost
 
@@ -76,12 +77,39 @@ def test_kill_and_capture_go_to_iterm_unless_the_name_is_a_tmux_session(
     host = _host(tmp_path, runner)
     host.kill("TAB-1")
     assert host.capture_pane("TAB-1") == "text"
-    assert [args for _, args in runner.calls] == [["TAB-1"], ["TAB-1"]]
+    assert [args for _, args in runner.calls if args] == [["TAB-1"], ["TAB-1"]]
+    runner.calls.clear()
+    with pytest.raises(RuntimeError, match="no tmux session or iTerm tab"):
+        host.kill("typo")
+    assert host.capture_pane("typo") == ""
+    assert all(not args for _, args in runner.calls)  # only listings, no action
     killed = []
     monkeypatch.setattr(MacHost, "_is_tmux", lambda self, name: True)
     monkeypatch.setattr(LocalHost, "kill", lambda self, name: killed.append(name))
+    runner.calls.clear()
     host.kill("work")
-    assert killed == ["work"] and len(runner.calls) == 2
+    assert killed == ["work"] and runner.calls == []
+
+
+def test_killing_a_discovered_session_stops_claude_and_leaves_the_tab(
+    tmp_path, monkeypatch
+):
+    (tmp_path / "sessions").mkdir()
+    (tmp_path / "sessions" / "42.json").write_text(
+        json.dumps({"pid": 42, "sessionId": "s", "cwd": "/w"})
+    )
+    runner = FakeITerm()
+    host = _host(tmp_path, runner, alive_predicate=lambda eph: True)
+    (session,) = host.iter_sessions()
+    runner.calls.clear()
+    signalled = []
+    monkeypatch.setattr("os.kill", lambda pid, sig: signalled.append(pid))
+    monkeypatch.setattr(ccli, "pid_is_claude", lambda pid: True)
+    assert sess.kill_session(session, hosts={"local": host}) == "pid:42"
+    monkeypatch.setattr(ccli, "pid_is_claude", lambda pid: False)
+    with pytest.raises(ValueError, match="cannot kill safely"):
+        sess.kill_session(session, hosts={"local": host})
+    assert signalled == [42] and runner.calls == []
 
 
 def test_profile_names_come_from_the_plist_and_dynamic_profiles(tmp_path):
@@ -94,6 +122,10 @@ def test_profile_names_come_from_the_plist_and_dynamic_profiles(tmp_path):
     (dynamic / "a.json").write_text(json.dumps({"Profiles": [{"Name": "Dyn"}]}))
     names = pn.iterm_profile_names(plist=plist, dynamic_dir=dynamic)
     assert names == {"Default", "Work", "Dyn"}
+    (dynamic / ".DS_Store").write_bytes(b"junk")
+    (dynamic / "p.plist").write_bytes(plistlib.dumps({"Profiles": [{"Name": "Pl"}]}))
+    names = pn.iterm_profile_names(plist=plist, dynamic_dir=dynamic)
+    assert names == {"Default", "Work", "Dyn", "Pl"}
     (dynamic / "b.json").write_text("not json")
     assert pn.iterm_profile_names(plist=plist, dynamic_dir=dynamic) == set()
     assert pn.iterm_profile_names(plist=tmp_path / "none", dynamic_dir=dynamic) == set()
