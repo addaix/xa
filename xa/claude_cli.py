@@ -121,6 +121,7 @@ def _claude_argv(
     permission_mode: Optional[str] = None,
     allow_bypass: bool = False,
     remote_control: bool = False,
+    prompt: Optional[str] = None,
 ) -> tuple[list[str], list[str]]:
     """Compose the claude invocation from what the binary supports.
 
@@ -131,6 +132,14 @@ def _claude_argv(
     ``permission_mode`` / ``allow_bypass`` become
     :func:`xa.claude_env.permission_args` (``'bypassPermissions'`` is
     ``--dangerously-skip-permissions``; ``None``/``''`` adds nothing).
+
+    ``prompt`` is the session's first message: it comes after ``--``, which ends the
+    options, so neither a bare ``--remote-control`` nor a prompt starting with ``-`` can
+    take it for a flag value.
+
+    >>> _claude_argv('claude', supported=frozenset({'--remote-control'}),
+    ...              remote_control=True, prompt='-n is a flag')[0]
+    ['claude', '--remote-control', '--', '-n is a flag']
 
     >>> _claude_argv('claude', supported=frozenset({'--dangerously-skip-permissions'}),
     ...              resume_id='abc', permission_mode='bypassPermissions')[0]
@@ -165,6 +174,8 @@ def _claude_argv(
             argv.append("--remote-control")
         else:
             skipped.append("--remote-control")
+    if prompt:
+        argv += ["--", prompt]
     return argv, skipped
 
 
@@ -421,6 +432,7 @@ def prepare_spawn(
     telemetry=None,
     panes: Optional["pn.PaneProvider"] = None,
     trust_folder: bool = False,
+    prompt: Optional[str] = None,
 ) -> PendingSpawn:
     """Launch the session's pane and return without waiting for the URL.
 
@@ -445,6 +457,7 @@ def prepare_spawn(
     (opt-in OTLP trace export; see :func:`launch_command`). ``trust_folder`` pre-accepts the
     workspace-trust prompt for ``cwd`` (:func:`xa.trust.preseed_trust`) so a headless pane is not
     left waiting on it; off by default, since trusting a folder lets it run its hooks.
+    ``prompt`` is the session's first message (see :func:`_claude_argv`).
     """
     if not Path(cwd).is_dir():
         raise FileNotFoundError(f"cwd does not exist: {cwd}")
@@ -463,6 +476,7 @@ def prepare_spawn(
         permission_mode=permission_mode,
         allow_bypass=allow_bypass,
         remote_control=auto_remote_control,
+        prompt=prompt,
     )
     shell_cmd = launch_command(
         cwd, argv, claude_home=Path(claude_home), telemetry=telemetry
@@ -674,11 +688,12 @@ def spawn_session(
     telemetry=None,
     trust_folder: bool = False,
     panes: Optional["pn.PaneProvider"] = None,
+    prompt: Optional[str] = None,
 ) -> SpawnResult:
     """Create a detached tmux session running ``claude`` in ``cwd``.
 
-    ``trust_folder`` and ``panes`` (a pane provider other than tmux, e.g. iTerm on a
-    Mac) are passed to :func:`prepare_spawn`.
+    ``trust_folder``, ``panes`` (a pane provider other than tmux, e.g. iTerm on a
+    Mac) and ``prompt`` (the first message) are passed to :func:`prepare_spawn`.
 
     Waits up to ``url_timeout_sec`` for the bridge URL to appear, dismissing
     the "trust this folder" prompt and enabling remote control (via the
@@ -714,6 +729,7 @@ def spawn_session(
         telemetry=telemetry,
         trust_folder=trust_folder,
         panes=panes,
+        prompt=prompt,
     )
     return complete_spawn(pending)
 

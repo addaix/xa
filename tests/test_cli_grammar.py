@@ -20,6 +20,7 @@ TOP_LEVEL = {
     "info",
     "history",
     "spawn",
+    "fork",
     "resume",
     "kill",
     "serve",
