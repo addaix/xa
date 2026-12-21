@@ -42,6 +42,7 @@ import errno
 import os
 import re
 import shlex
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
@@ -64,6 +65,10 @@ _HOLD_RANGES = (
     range(0xE000, 0xF900),
     range(0xF0000, 0xFFFFE),
     range(0x100000, 0x10FFFE),
+)
+#: what a lookup may say of a spec that is not a file's path (anything else is raised)
+_NOT_A_FILE = frozenset(
+    {errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG, errno.EBADF}
 )
 #: what makes a spec look like a file's path rather than the inline form
 _PATH_LIKE = re.compile(r"^[~./]|[/\\]|\.(md|txt)$")
@@ -196,13 +201,14 @@ def _parse_file(text: str, *, folder: Optional[Path] = None) -> list[Group]:
 def _is_file(path: Path) -> bool:
     """Whether ``path`` is a file; a name too long to look up is not one, so a long inline
     spec is read inline rather than refused. Any other failure to look (no permission)
-    raises: a split file read as an inline spec would start a wrong session."""
+    raises: a split file read as an inline spec would start a wrong session. (``stat``
+    itself, as ``Path.is_file`` swallows every ``OSError`` from Python 3.14 on.)"""
     try:
-        return path.is_file()
+        return stat.S_ISREG(path.stat().st_mode)
     except ValueError:  # a NUL in the name: no file has one
         return False
     except OSError as e:
-        if e.errno == errno.ENAMETOOLONG:
+        if e.errno in _NOT_A_FILE:
             return False
         raise
 

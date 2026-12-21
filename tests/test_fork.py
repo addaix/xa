@@ -1,5 +1,7 @@
 """``xa fork``: a split spec becomes one briefed session per group (addaix/xa#46)."""
 
+import errno
+import os
 import shlex
 
 import pytest
@@ -425,14 +427,22 @@ def test_a_long_inline_spec_is_read_inline():
 
 def test_a_split_file_that_cannot_be_looked_at_is_not_read_inline(monkeypatch):
     """#57 review: a file named ``split=a.md`` behind a permission error was read as the
-    inline group ``split``; only a name too long to look up is taken as inline."""
+    inline group ``split``; only a name that is no file is taken as inline."""
+    real = fk.Path.stat
 
-    def denied(self):
-        raise PermissionError(13, "Permission denied")
+    def stat_with(code):
+        def stat(self, *a, **kw):
+            if str(self).endswith("a.md"):
+                raise OSError(code, os.strerror(code))
+            return real(self, *a, **kw)
 
-    monkeypatch.setattr(fk.Path, "is_file", denied)
+        return stat
+
+    monkeypatch.setattr(fk.Path, "stat", stat_with(errno.EACCES))
     with pytest.raises(PermissionError):
         fk.parse_split("split=a.md")
+    monkeypatch.setattr(fk.Path, "stat", stat_with(errno.ENOENT))
+    assert fk.parse_split("split=a.md")[0].items == ("a.md",)
 
 
 def test_a_spec_holding_every_first_private_use_character_is_read():
