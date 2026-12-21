@@ -286,8 +286,10 @@ never copied.</p>
 <li><p>inline, groups separated by <code class="docutils literal notranslate"><span class="pre">;</span></code>, each <code class="docutils literal notranslate"><span class="pre">name=item,</span> <span class="pre">item</span></code>:
 <code class="docutils literal notranslate"><span class="pre">&quot;parser=addaix/xa#12,</span> <span class="pre">addaix/xa#14;</span> <span class="pre">docs=rewrite</span> <span class="pre">the</span> <span class="pre">README&quot;</span></code>. A whole item in
 double quotes keeps its <code class="docutils literal notranslate"><span class="pre">;</span></code> and <code class="docutils literal notranslate"><span class="pre">,</span></code> (a URL with a query): <code class="docutils literal notranslate"><span class="pre">a=&quot;https://x?q=1,2&quot;</span></code>;
-a quote anywhere else is just a character (<code class="docutils literal notranslate"><span class="pre">a=the</span> <span class="pre">12&quot;</span> <span class="pre">screen</span></code>), and a quoted item
-cannot hold a double quote itself.</p></li>
+a quote anywhere else is just a character (<code class="docutils literal notranslate"><span class="pre">a=the</span> <span class="pre">12&quot;</span> <span class="pre">screen</span></code>). A quoted item cannot
+hold a double quote itself, and one after a <code class="docutils literal notranslate"><span class="pre">,</span></code> cannot begin with another group’s
+<code class="docutils literal notranslate"><span class="pre">;</span> <span class="pre">name=</span></code>: <code class="docutils literal notranslate"><span class="pre">a=12&quot;</span> <span class="pre">pipe,&quot;;</span> <span class="pre">b=3&quot;</span></code> reads two ways (two groups, or a quoted <code class="docutils literal notranslate"><span class="pre">;</span> <span class="pre">b=3</span></code>), so
+it is refused (write the groups in a split file).</p></li>
 <li><p>a file, one group per <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">name</span></code> heading, its items as <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">``</span> <span class="pre">lines,</span> <span class="pre">and</span> <span class="pre">optionally</span> <span class="pre">a</span>
 <span class="pre">``cwd:</span> <span class="pre">&lt;dir&gt;</span></code> line for that group (a relative one is read from the file’s folder):</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1">## parser</span>
@@ -296,6 +298,7 @@ cannot hold a double quote itself.</p></li>
 <span class="o">-</span> <span class="n">addaix</span><span class="o">/</span><span class="n">xa</span><span class="c1">#14</span>
 </pre></div>
 </div>
+<p>A file item is taken as written, quotes included: it may hold <code class="docutils literal notranslate"><span class="pre">;</span></code> and <code class="docutils literal notranslate"><span class="pre">,</span></code> as it is.</p>
 </li>
 </ul>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">g</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">g</span><span class="o">.</span><span class="n">items</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">parse_split</span><span class="p">(</span><span class="s2">"a=one, two; b=three"</span><span class="p">)]</span>
@@ -531,7 +534,7 @@ refused rather than reused or cut.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=ee813736"></script>
+</div><script src="../_static/documentation_options.js?v=00ad03d8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

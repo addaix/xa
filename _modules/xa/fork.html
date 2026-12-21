@@ -278,8 +278,10 @@
 <span class="sd">- inline, groups separated by ``;``, each ``name=item, item``:</span>
 <span class="sd">  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in</span>
 <span class="sd">  double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;</span>
-<span class="sd">  a quote anywhere else is just a character (``a=the 12" screen``), and a quoted item</span>
-<span class="sd">  cannot hold a double quote itself.</span>
+<span class="sd">  a quote anywhere else is just a character (``a=the 12" screen``). A quoted item cannot</span>
+<span class="sd">  hold a double quote itself, and one after a ``,`` cannot begin with another group's</span>
+<span class="sd">  ``; name=``: ``a=12" pipe,"; b=3"`` reads two ways (two groups, or a quoted ``; b=3``), so</span>
+<span class="sd">  it is refused (write the groups in a split file).</span>
 <span class="sd">- a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a</span>
 <span class="sd">  ``cwd: &lt;dir&gt;`` line for that group (a relative one is read from the file's folder)::</span>
 
@@ -287,6 +289,8 @@
 <span class="sd">      cwd: /work/xa</span>
 <span class="sd">      - addaix/xa#12</span>
 <span class="sd">      - addaix/xa#14</span>
+
+<span class="sd">  A file item is taken as written, quotes included: it may hold ``;`` and ``,`` as it is.</span>
 
 <span class="sd">&gt;&gt;&gt; [(g.name, g.items) for g in parse_split("a=one, two; b=three")]</span>
 <span class="sd">[('a', ('one', 'two')), ('b', ('three',))]</span>
@@ -315,9 +319,12 @@
 <span class="n">_GROUP_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][A-Za-z0-9_-]*"</span><span class="p">)</span>
 <span class="c1">#: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to</span>
 <span class="c1">#: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)</span>
-<span class="n">_QUOTED_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'((?:^|;)\s*[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))'</span><span class="p">)</span>
-<span class="c1">#: what stands for a quoted item while the spec is split (refused in a spec)</span>
-<span class="n">_HOLD</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"</span><span class="se">\ue000</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\ue001</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">_QUOTED_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'((?:^|;)[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))'</span><span class="p">)</span>
+<span class="c1">#: what a quoted item after a ``,`` must not begin with: another group's ``; name=``</span>
+<span class="n">_STARTS_A_GROUP</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*;\s*[A-Za-z0-9][A-Za-z0-9_-]*\s*="</span><span class="p">)</span>
+<span class="c1">#: where the characters that stand for a quoted item while the spec is split are taken from</span>
+<span class="c1">#: (the first two the spec does not hold)</span>
+<span class="n">_HOLD_RANGE</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="mh">0xE000</span><span class="p">,</span> <span class="mh">0xF900</span><span class="p">)</span>
 <span class="c1">#: what makes a spec look like a file's path rather than the inline form</span>
 <span class="n">_PATH_LIKE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[~./]|[/</span><span class="se">\\</span><span class="s2">]|\.(md|txt)$"</span><span class="p">)</span>
 
@@ -359,29 +366,58 @@
     <span class="k">return</span> <span class="n">Group</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">items</span><span class="p">,</span> <span class="n">cwd</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_parse_inline</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Group</span><span class="p">]:</span>
-    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="n">spec</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_HOLD</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"split spec: U+E000 and U+E001 are not allowed in it"</span><span class="p">)</span>
-    <span class="n">kept</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_hold_quoted</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``spec`` with each quoted item replaced by a placeholder, the items, and the two</span>
+<span class="sd">    characters the placeholders are made of (characters the spec does not hold).</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>  <span class="c1"># a quoted item, out of the way of the separators</span>
+<span class="sd">    A quoted item after a ``,`` that would begin with another group (``; name=``) is refused:</span>
+<span class="sd">    ``a=12" pipe,"; b=3"`` may be two groups or one quoted ``; b=3``, and either guess starts a</span>
+<span class="sd">    wrong session for the other reading.</span>
+<span class="sd">    """</span>
+    <span class="n">present</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+    <span class="n">free</span> <span class="o">=</span> <span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_HOLD_RANGE</span> <span class="k">if</span> <span class="nb">chr</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">present</span><span class="p">)</span>
+    <span class="n">hold</span> <span class="o">=</span> <span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="n">free</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">next</span><span class="p">(</span><span class="n">free</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+    <span class="k">if</span> <span class="kc">None</span> <span class="ow">in</span> <span class="n">hold</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"split spec: it uses every private-use character; write a split file"</span>
+        <span class="p">)</span>
+    <span class="n">kept</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">pos</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_QUOTED_ITEM</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">","</span> <span class="ow">and</span> <span class="n">_STARTS_A_GROUP</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">3</span><span class="p">]):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"split spec: </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2"> reads two ways: a quoted item, or a quote "</span>
+                <span class="s2">"then another group; write the groups in a split file"</span>
+            <span class="p">)</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="n">pos</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()])</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}{</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">}{</span><span class="n">hold</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}{</span><span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span><span class="si">}{</span><span class="n">hold</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}{</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">}{</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}{</span><span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}{</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="n">pos</span><span class="p">:])</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="n">kept</span><span class="p">,</span> <span class="n">hold</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_parse_inline</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Group</span><span class="p">]:</span>
+    <span class="n">held</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">hold</span> <span class="o">=</span> <span class="n">_hold_quoted</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">back</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">quoted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="n">q</span> <span class="o">=</span> <span class="s1">'"'</span> <span class="k">if</span> <span class="n">quoted</span> <span class="k">else</span> <span class="s2">""</span>
-        <span class="n">hold</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"(\d+)"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-        <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">hold</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">q</span> <span class="o">+</span> <span class="n">kept</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])]</span> <span class="o">+</span> <span class="n">q</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+        <span class="n">pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">hold</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"(\d+)"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">hold</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">q</span> <span class="o">+</span> <span class="n">kept</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])]</span> <span class="o">+</span> <span class="n">q</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
 
     <span class="n">groups</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">_QUOTED_ITEM</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">keep</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
+    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
         <span class="n">name</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">items</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">sep</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"split group </span><span class="si">{</span><span class="n">back</span><span class="p">(</span><span class="n">part</span><span class="p">,</span><span class="w"> </span><span class="n">quoted</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2">: write name=item, item "</span>
                 <span class="s2">"(or give the path of a split file)"</span>
             <span class="p">)</span>
-        <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_group</span><span class="p">(</span><span class="n">back</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="p">(</span><span class="n">back</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">))))</span>
+        <span class="c1"># a quoted item in the name part keeps its quotes, so the error shows the spec as written</span>
+        <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">_group</span><span class="p">(</span><span class="n">back</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">quoted</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="p">(</span><span class="n">back</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)))</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">groups</span>
 
 
@@ -515,10 +551,12 @@
     <span class="p">)</span>
     <span class="n">brief</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
     <span class="c1"># the items' room: the ask line is the same for every group, and not counted</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">ask</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_BRIEF_CHARS</span><span class="p">:</span>
+    <span class="n">counted</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">ask</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">counted</span> <span class="o">&gt;</span> <span class="n">MAX_BRIEF_CHARS</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"the brief for group </span><span class="si">{</span><span class="n">group</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span><span class="si">}</span><span class="s2"> characters, over "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">MAX_BRIEF_CHARS</span><span class="si">}</span><span class="s2">: put long items in an issue and name the issue"</span>
+            <span class="sa">f</span><span class="s2">"the brief for group </span><span class="si">{</span><span class="n">group</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="n">counted</span><span class="si">}</span><span class="s2"> characters (not counting the "</span>
+            <span class="sa">f</span><span class="s2">"sentence on asking the source), over </span><span class="si">{</span><span class="n">MAX_BRIEF_CHARS</span><span class="si">}</span><span class="s2">: put long items in an issue "</span>
+            <span class="s2">"and name the issue"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">brief</span></div>
 
@@ -632,7 +670,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=ee813736"></script>
+</div><script src="../../_static/documentation_options.js?v=00ad03d8"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

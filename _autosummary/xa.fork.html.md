@@ -14,8 +14,10 @@ The split spec, inline or in a file:
 - inline, groups separated by `;`, each `name=item, item`:
   `"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"`. A whole item in
   double quotes keeps its `;` and `,` (a URL with a query): `a="https://x?q=1,2"`;
-  a quote anywhere else is just a character (`a=the 12" screen`), and a quoted item
-  cannot hold a double quote itself.
+  a quote anywhere else is just a character (`a=the 12" screen`). A quoted item cannot
+  hold a double quote itself, and one after a `,` cannot begin with another group’s
+  `; name=`: `a=12" pipe,"; b=3"` reads two ways (two groups, or a quoted `; b=3`), so
+  it is refused (write the groups in a split file).
 - a file, one group per `## name` heading, its items as `- `` lines, and optionally a
   ``cwd: <dir>` line for that group (a relative one is read from the file’s folder):
   ```default
@@ -24,6 +26,8 @@ The split spec, inline or in a file:
   - addaix/xa#12
   - addaix/xa#14
   ```
+
+  A file item is taken as written, quotes included: it may hold `;` and `,` as it is.
 
 ```pycon
 >>> [(g.name, g.items) for g in parse_split("a=one, two; b=three")]
