@@ -445,6 +445,20 @@ def test_a_split_file_that_cannot_be_looked_at_is_not_read_inline(monkeypatch):
     assert fk.parse_split("split=a.md")[0].items == ("a.md",)
 
 
+def test_a_name_windows_cannot_hold_is_not_a_file(monkeypatch):
+    """#57 CI: on Windows a spec holding ``"`` is an invalid name (winerror 123), which
+    ``Path.is_file`` took as "not a file"; it is read inline."""
+
+    def invalid(self, *a, **kw):
+        e = OSError(errno.EINVAL, "The filename syntax is incorrect", None, 123)
+        if getattr(e, "winerror", None) is None:  # off Windows the fourth argument is ignored
+            e.winerror = 123
+        raise e
+
+    monkeypatch.setattr(fk.Path, "stat", invalid)
+    assert fk.parse_split('a="x;y"')[0].items == ("x;y",)
+
+
 def test_a_spec_holding_every_first_private_use_character_is_read():
     """#56: one holding all of U+E000 to U+F8FF was refused, needlessly without a quote, and
     wrongly with one (the higher planes have more)."""

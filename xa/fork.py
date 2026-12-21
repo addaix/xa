@@ -67,9 +67,13 @@ _HOLD_RANGES = (
     range(0x100000, 0x10FFFE),
 )
 #: what a lookup may say of a spec that is not a file's path (anything else is raised)
+#: (pathlib's own list, as ``Path.is_file`` read it before 3.14, plus a name too long; on
+#: Windows: a drive not ready, an invalid name such as one holding ``"``, a name it cannot
+#: resolve, a name too long)
 _NOT_A_FILE = frozenset(
     {errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG, errno.EBADF}
 )
+_NOT_A_FILE_WINERRORS = frozenset({21, 123, 206, 1921})
 #: what makes a spec look like a file's path rather than the inline form
 _PATH_LIKE = re.compile(r"^[~./]|[/\\]|\.(md|txt)$")
 
@@ -208,7 +212,10 @@ def _is_file(path: Path) -> bool:
     except ValueError:  # a NUL in the name: no file has one
         return False
     except OSError as e:
-        if e.errno in _NOT_A_FILE:
+        if (
+            e.errno in _NOT_A_FILE
+            or getattr(e, "winerror", None) in _NOT_A_FILE_WINERRORS
+        ):
             return False
         raise
 
