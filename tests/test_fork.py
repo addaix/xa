@@ -512,5 +512,14 @@ def test_a_folder_that_cannot_be_searched_says_so(monkeypatch):
         raise PermissionError(13, "Permission denied", str(self))
 
     monkeypatch.setattr(fk.Path, "stat", refused)
-    with pytest.raises(PermissionError, match="you can search the folder xa runs from and every folder on that path"):
+    with pytest.raises(PermissionError, match="run xa|you can search") as inline:
         fk.parse_split("a=one; b=two")
+    assert str(inline.value).endswith(f"check that you can search {fk.Path.cwd()}")
+    with pytest.raises(PermissionError) as a_path:
+        fk.parse_split("/srv/private-xa58/split.md")
+    assert str(a_path.value).endswith("check that you can search /srv/private-xa58")
+    monkeypatch.setattr(fk.os, "access", lambda p, mode: str(p) != "/srv")
+    monkeypatch.setattr(fk.os.path, "isdir", lambda p: True)
+    with pytest.raises(PermissionError) as above:
+        fk.parse_split("/srv/private-xa58/split.md")
+    assert str(above.value).endswith("check that you can search /srv")  # the first one

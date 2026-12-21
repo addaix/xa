@@ -223,6 +223,16 @@ def _is_file(path: Path) -> bool:
         raise
 
 
+def _unsearchable(path: Path) -> Path:
+    """The first folder on the way to ``path`` (from the root) the user cannot search, else
+    the folder ``path`` is in: what a ``PermissionError`` looking for it is about."""
+    folders = reversed(path.absolute().parents)
+    found = next(
+        (f for f in folders if os.path.isdir(f) and not os.access(f, os.X_OK)), None
+    )
+    return found or path.absolute().parent
+
+
 def parse_split(spec: str) -> list[Group]:
     """The groups of a split spec: a path to a spec file, else the inline form.
 
@@ -244,8 +254,8 @@ def parse_split(spec: str) -> list[Group]:
         raise PermissionError(
             e.errno,
             f"cannot tell whether {spec.strip()!r} names a split file ({e.strerror}): "
-            "check that you can search the folder xa runs from and every folder on that path",
-        ) from e
+            f"check that you can search {_unsearchable(path)}",
+        ) from e  # the name looked up stays on the cause: the message holds the spec
     if a_file:
         groups = _parse_file(path.read_text("utf-8"), folder=path.absolute().parent)
     elif one_line and "=" not in spec and _PATH_LIKE.search(spec.strip()):
