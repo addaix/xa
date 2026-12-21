@@ -100,13 +100,27 @@ the native binary (`comm == "claude"`) and npm/bun installs.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### xa.claude_cli.launch_command(cwd, argv, `*`, claude_home, telemetry=None)
+### xa.claude_cli.launch_command(cwd, argv, `*`, claude_home, telemetry=None, environ=None, markers=('CLAUDECODE', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER', 'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE', 'CLAUDE_BG_ISOLATION', 'CLAUDE_BG_MEMORY_TOGGLED_OFF', 'CLAUDE_BG_POST_CLEAR_RESPAWN', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_BG_SOURCE', 'CLAUDE_BG_STARTUP_WEDGE_MS', 'CLAUDE_BG_TCC_DISCLAIMED', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_REMOTE_SESSION_ORIGIN', 'CLAUDE_CODE_REMOTE_SESSION_UUID', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_LOG', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SESSION_ORIGIN', 'CLAUDE_CODE_SPAWN_TIMESTAMP_MS', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_TRIGGER_ID', 'CLAUDE_CODE_WORKER_EPOCH', 'CLAUDE_EFFORT', 'CLAUDE_JOB_DIR', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PROJECT_UUID', 'CLAUDE_SESSION_ID'), exec_=True)
 
 The shell line that runs `argv` (claude) in `cwd` under `claude_home`’s account.
 
 `cd <cwd> && exec env -u ... K=V ... claude ...`, each token quoted. Only the
 account’s own variables go on the line ([`xa.claude_env.account_env_tokens()`](xa.claude_env.html.md#xa.claude_env.account_env_tokens)),
 never a secret.
+
+The defaults suit a pane this process spawns: every session marker unset, the
+`CLAUDE*` names of this process’s environment (`environ`, default `os.environ`)
+stated, and `exec`, so the pane ends with claude. A line a person pastes wants
+`environ={}, markers=cenv.PASTE_MARKERS, exec_=False`: a short `env` list, and
+quitting claude leaves their shell (a terminal tab, an ssh connection) open. Without
+`exec` a telemetry export would outlive claude in that shell, so the line then runs in
+a subshell.
+
+```pycon
+>>> launch_command('/w', ['claude'], claude_home=Path('/h/.claude'), environ={},
+...                markers=(), exec_=False)
+'cd /w && env -u CLAUDE_PROFILE -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h/.claude claude'
+```
 
 `telemetry` (a [`xa.telemetry.TelemetryProfile`](xa.telemetry.html.md#xa.telemetry.TelemetryProfile), default `None`) adds its
 trace-export variables and, when it has headers, a pane-side `export` that reads

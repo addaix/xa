@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T00:19:58Z",
+  "built_at": "2026-12-21T12:54:52Z",
   "package": {
     "name": "xa",
-    "version": "0.1.27",
+    "version": "0.1.28",
     "display_name": "xa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "aeb9ffd2de7dfe65f7bf3187f793092f3d786a7f",
-    "short_commit": "aeb9ffd",
+    "commit": "4bf0dd7315f1ae4552be0641b8b7271ef52550ef",
+    "short_commit": "4bf0dd7",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/aeb9ffd2de7dfe65f7bf3187f793092f3d786a7f",
+    "commit_url": "https://github.com/addaix/xa/commit/4bf0dd7315f1ae4552be0641b8b7271ef52550ef",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "aeb9ffd2de7dfe65f7bf3187f793092f3d786a7f",
+    "sha": "4bf0dd7315f1ae4552be0641b8b7271ef52550ef",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50699917483",
-    "run_url": "https://github.com/addaix/xa/actions/runs/50699917483",
+    "run_id": "50804885089",
+    "run_url": "https://github.com/addaix/xa/actions/runs/50804885089",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,20 @@
   },
   "site": {
     "modules_documented": 23,
-    "objects_documented": 314
+    "objects_documented": 315
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.28",
+    "latest": "0.1.29",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout aeb9ffd2de7dfe65f7bf3187f793092f3d786a7f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 4bf0dd7315f1ae4552be0641b8b7271ef52550ef\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.27) is behind the latest release on PyPI (0.1.28): `pip install xa` gives newer code than these docs describe."
+      "The documented version (0.1.28) is behind the latest release on PyPI (0.1.29): `pip install xa` gives newer code than these docs describe."
     ]
   }
 }

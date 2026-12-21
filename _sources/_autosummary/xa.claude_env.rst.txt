@@ -12,6 +12,7 @@ xa.claude\_env
       ACCOUNT_VARS
       DROPPED_VARS
       SESSION_VARS
+      PASTE_MARKERS
       SANDBOX_VAR
       BYPASS_MODE
       KNOWN_MODES

@@ -375,6 +375,42 @@
     <span class="s2">"CLAUDE_SESSION_ID"</span><span class="p">,</span>
 <span class="p">)</span>
 
+<span class="c1">#: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS`</span>
+<span class="c1">#: a shell of theirs can inherit from a session and that would make the resumed one run as</span>
+<span class="c1">#: another (its identity, sockets and tokens, its parent and attendance, its effort, a</span>
+<span class="c1">#: background job's credentials and permission rules). A session exports these to its tools'</span>
+<span class="c1">#: shells, and a tmux server or a terminal started from one hands them on. Left off, to keep</span>
+<span class="c1">#: the line short, is the background dispatcher's own bookkeeping (timings, tiers, origins),</span>
+<span class="c1">#: which changes nothing about who the session is.</span>
+<span class="n">PASTE_MARKERS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"CLAUDECODE"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_BG_AUTH_SNAPSHOT_PATH"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_BG_CLAIM_AUTH"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_BG_PTY_AUTH"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_BG_RENDEZVOUS_SOCK"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_BG_RV_AUTH"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_BG_SESSION_PERMISSION_RULES"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_BG_SOCKET_TOKENS_PATH"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_BRIDGE_SESSION_ID"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_CHILD_SESSION"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_CLOUD_SESSION_ID"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_ENTRYPOINT"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_EXECPATH"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_MESSAGING_SOCKET"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_MESSAGING_TOKEN"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_REMOTE_SESSION_ID"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_SESSION_ACCESS_TOKEN"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_SESSION_ATTENDED"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_SESSION_ID"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_SESSION_KIND"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_SESSION_NAME"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_SSE_PORT"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_EFFORT"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_PID"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_PROJECT_DIR"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_SESSION_ID"</span><span class="p">,</span>
+<span class="p">)</span>
+
 <span class="c1">#: Under this variable (``"1"``) Claude Code accepts the bypass flag from root.</span>
 <span class="c1">#: :func:`env_prefix` hands it on and never unsets it: a launcher may set it.</span>
 <span class="n">SANDBOX_VAR</span> <span class="o">=</span> <span class="s2">"IS_SANDBOX"</span>
@@ -700,16 +736,31 @@
 <div class="viewcode-block" id="account_env_tokens">
 <a class="viewcode-back" href="../../_autosummary/xa.claude_env.html#xa.claude_env.account_env_tokens">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">account_env_tokens</span><span class="p">(</span>
-    <span class="n">home</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">telemetry</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">OtlpTraces</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">home</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">markers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">SESSION_VARS</span><span class="p">,</span>
+    <span class="n">telemetry</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">OtlpTraces</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The ``env`` prefix that runs a command under ``home``'s account, markers stripped.</span>
+
+<span class="sd">    ``environ`` (default ``os.environ``) is the environment the line is made from, and</span>
+<span class="sd">    ``markers`` the session markers it unsets (:func:`env_prefix`): ``environ={}`` and</span>
+<span class="sd">    ``markers=PASTE_MARKERS`` give the short prefix for a line a person pastes in a shell</span>
+<span class="sd">    of theirs. Made from no environment, it cannot tell the person's account label from</span>
+<span class="sd">    another's, so it unsets ``CLAUDE_PROFILE`` too.</span>
 
 <span class="sd">    &gt;&gt;&gt; toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})</span>
 <span class="sd">    &gt;&gt;&gt; toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])</span>
 <span class="sd">    ('CLAUDE_CONFIG_DIR=/h/b', True)</span>
+<span class="sd">    &gt;&gt;&gt; account_env_tokens('/h/b', environ={}, markers=())</span>
+<span class="sd">    ['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">env_prefix</span><span class="p">(</span>
-        <span class="n">child_env</span><span class="p">(</span><span class="n">environ</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">),</span> <span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">,</span> <span class="n">telemetry</span><span class="o">=</span><span class="n">telemetry</span>
+        <span class="n">child_env</span><span class="p">(</span><span class="n">environ</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">),</span>
+        <span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">,</span>
+        <span class="n">markers</span><span class="o">=</span><span class="n">markers</span><span class="p">,</span>
+        <span class="n">telemetry</span><span class="o">=</span><span class="n">telemetry</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 </pre></div>
@@ -740,7 +791,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e5b6b217"></script>
+</div><script src="../../_static/documentation_options.js?v=47c14350"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

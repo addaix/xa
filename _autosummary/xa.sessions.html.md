@@ -72,7 +72,7 @@ killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.sessions.launch_opts(facts, `*`, claude_home=PosixPath('/home/runner/.claude'), permission_mode=None, euid=None)
+### xa.sessions.launch_opts(facts, `*`, claude_home=PosixPath('/home/runner/.claude'), permission_mode=None, euid=None, environ=None)
 
 `(resume kwargs, warning)` that bring `facts` back as it was launched.
 
@@ -80,7 +80,8 @@ Effort is deliberately not restored: the recorded per-turn value can sit
 below the account’s `effortLevel`, and the issue asked for the model.
 `permission_mode` (`''`: claude’s default) replaces the recorded mode,
 bypass is then not allowed and there is no warning; `euid` stands in for
-the process’s own when deciding whether bypass is refused.
+the process’s own, and `environ` (default `os.environ`) for the environment
+claude will start in, when deciding whether bypass is refused.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -121,7 +122,7 @@ its own xa reads its own transcript the same way.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.sessions.resume_shell_command(facts, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', cwd=None, remote_control=False, permission_mode=None, euid=None)
+### xa.sessions.resume_shell_command(facts, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', cwd=None, remote_control=False, permission_mode=None, euid=None, for_person=False)
 
 `(shell command, warning)` that resumes `facts`’ session as it was launched.
 
@@ -132,6 +133,15 @@ command is for a fresh shell and carries no secret. It never runs `claude_bin`:
 every flag is written, so run it where that claude is new enough
 ([`xa.claude_cli.prepare_spawn()`](xa.claude_cli.html.md#xa.claude_cli.prepare_spawn) is what probes). `warning` is what had to
 be dropped (bypass refused to root), else `None`.
+
+The line suits a pane by default. `for_person` makes it one a person pastes in a
+shell of theirs: short (only [`xa.claude_env.PASTE_MARKERS`](xa.claude_env.html.md#xa.claude_env.PASTE_MARKERS) unset, nothing copied
+from this process’s environment) and without `exec`, so quitting claude leaves their
+shell open, in the session’s folder. Nothing of this process’s environment is assumed
+of theirs either: a bypass root may only use under `IS_SANDBOX` is dropped, with a
+warning saying how to put it back. Whether that shell is root is still judged by this
+process’s `euid` (or `euid=`): a root shell pasted into from a user’s line refuses
+the bypass flag at startup, visibly.
 
 ```pycon
 >>> from xa.claude_fs import LaunchFacts

@@ -310,16 +310,19 @@ derivation notes it keeps; crowsnest is to import it from here.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.SESSION_VARS" title="xa.claude_env.SESSION_VARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">CLAUDE*</span></code> variables that identify <em>one running session</em> -- who it is, what started it, how to talk to it -- named so that <a class="reference internal" href="#xa.claude_env.env_prefix" title="xa.claude_env.env_prefix"><code class="xref py py-func docutils literal notranslate"><span class="pre">env_prefix()</span></code></a> can unset them whether or not <em>this</em> process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.SANDBOX_VAR" title="xa.claude_env.SANDBOX_VAR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SANDBOX_VAR</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.PASTE_MARKERS" title="xa.claude_env.PASTE_MARKERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PASTE_MARKERS</span></code></a></p></td>
+<td><p>every name of <a class="reference internal" href="#xa.claude_env.SESSION_VARS" title="xa.claude_env.SESSION_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a> a shell of theirs can inherit from a session and that would make the resumed one run as another (its identity, sockets and tokens, its parent and attendance, its effort, a background job's credentials and permission rules).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.SANDBOX_VAR" title="xa.claude_env.SANDBOX_VAR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SANDBOX_VAR</span></code></a></p></td>
 <td><p>Under this variable (<code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>) Claude Code accepts the bypass flag from root.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.BYPASS_MODE" title="xa.claude_env.BYPASS_MODE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BYPASS_MODE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.BYPASS_MODE" title="xa.claude_env.BYPASS_MODE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BYPASS_MODE</span></code></a></p></td>
 <td><p>Claude Code's name for &quot;skip every permission check&quot;, and its aliases.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.KNOWN_MODES" title="xa.claude_env.KNOWN_MODES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KNOWN_MODES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.KNOWN_MODES" title="xa.claude_env.KNOWN_MODES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KNOWN_MODES</span></code></a></p></td>
 <td><p>The modes <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">--permission-mode</span></code> accepts (<code class="docutils literal notranslate"><span class="pre">default</span></code> is the older name of <code class="docutils literal notranslate"><span class="pre">manual</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.OTLP_HEADERS_VAR" title="xa.claude_env.OTLP_HEADERS_VAR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OTLP_HEADERS_VAR</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.OTLP_HEADERS_VAR" title="xa.claude_env.OTLP_HEADERS_VAR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OTLP_HEADERS_VAR</span></code></a></p></td>
 <td><p>The variable that carries OTLP request headers (credentials).</p></td>
 </tr>
 </tbody>
@@ -329,7 +332,7 @@ derivation notes it keeps; crowsnest is to import it from here.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.account_env_tokens" title="xa.claude_env.account_env_tokens"><code class="xref py py-obj docutils literal notranslate"><span class="pre">account_env_tokens</span></code></a>(home, *[, environ, telemetry])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.account_env_tokens" title="xa.claude_env.account_env_tokens"><code class="xref py py-obj docutils literal notranslate"><span class="pre">account_env_tokens</span></code></a>(home, *[, environ, ...])</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">env</span></code> prefix that runs a command under <code class="docutils literal notranslate"><span class="pre">home</span></code>'s account, markers stripped.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.bypass_refused" title="xa.claude_env.bypass_refused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bypass_refused</span></code></a>(*[, euid, environ, ...])</p></td>
@@ -442,6 +445,23 @@ the variable to the shell, as it does every other token.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="xa.claude_env.PASTE_MARKERS">
+<span class="sig-prename descclassname"><span class="pre">xa.claude_env.</span></span><span class="sig-name descname"><span class="pre">PASTE_MARKERS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('CLAUDECODE',</span> <span class="pre">'CLAUDE_BG_AUTH_SNAPSHOT_PATH',</span> <span class="pre">'CLAUDE_BG_CLAIM_AUTH',</span> <span class="pre">'CLAUDE_BG_PTY_AUTH',</span> <span class="pre">'CLAUDE_BG_RENDEZVOUS_SOCK',</span> <span class="pre">'CLAUDE_BG_RV_AUTH',</span> <span class="pre">'CLAUDE_BG_SESSION_PERMISSION_RULES',</span> <span class="pre">'CLAUDE_BG_SOCKET_TOKENS_PATH',</span> <span class="pre">'CLAUDE_CODE_BRIDGE_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_CHILD_SESSION',</span> <span class="pre">'CLAUDE_CODE_CLOUD_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_ENTRYPOINT',</span> <span class="pre">'CLAUDE_CODE_EXECPATH',</span> <span class="pre">'CLAUDE_CODE_MESSAGING_SOCKET',</span> <span class="pre">'CLAUDE_CODE_MESSAGING_TOKEN',</span> <span class="pre">'CLAUDE_CODE_REMOTE_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_SESSION_ACCESS_TOKEN',</span> <span class="pre">'CLAUDE_CODE_SESSION_ATTENDED',</span> <span class="pre">'CLAUDE_CODE_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_SESSION_KIND',</span> <span class="pre">'CLAUDE_CODE_SESSION_NAME',</span> <span class="pre">'CLAUDE_CODE_SSE_PORT',</span> <span class="pre">'CLAUDE_EFFORT',</span> <span class="pre">'CLAUDE_PID',</span> <span class="pre">'CLAUDE_PROJECT_DIR',</span> <span class="pre">'CLAUDE_SESSION_ID')</span></span><a class="headerlink" href="#xa.claude_env.PASTE_MARKERS" title="Link to this definition">¶</a></dt>
+<dd><p>every name of <a class="reference internal" href="#xa.claude_env.SESSION_VARS" title="xa.claude_env.SESSION_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a>
+a shell of theirs can inherit from a session and that would make the resumed one run as
+another (its identity, sockets and tokens, its parent and attendance, its effort, a
+background job’s credentials and permission rules). A session exports these to its tools’
+shells, and a tmux server or a terminal started from one hands them on. Left off, to keep
+the line short, is the background dispatcher’s own bookkeeping (timings, tiers, origins),
+which changes nothing about who the session is.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The markers a line a <em>person</em> pastes still unsets</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="xa.claude_env.SANDBOX_VAR">
 <span class="sig-prename descclassname"><span class="pre">xa.claude_env.</span></span><span class="sig-name descname"><span class="pre">SANDBOX_VAR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'IS_SANDBOX'</span></span><a class="headerlink" href="#xa.claude_env.SANDBOX_VAR" title="Link to this definition">¶</a></dt>
 <dd><p>Under this variable (<code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>) Claude Code accepts the bypass flag from root.
@@ -467,11 +487,18 @@ tripwire. Account variables are deliberately absent: see <a class="reference int
 
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.claude_env.account_env_tokens">
-<span class="sig-prename descclassname"><span class="pre">xa.claude_env.</span></span><span class="sig-name descname"><span class="pre">account_env_tokens</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">home</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">environ</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">telemetry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_env.html#account_env_tokens"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.claude_env.account_env_tokens" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">xa.claude_env.</span></span><span class="sig-name descname"><span class="pre">account_env_tokens</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">home</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">environ</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">markers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('CLAUDECODE',</span> <span class="pre">'CLAUDE_AGENT_SDK_VERSION',</span> <span class="pre">'CLAUDE_BG_AUTH_SNAPSHOT_PATH',</span> <span class="pre">'CLAUDE_BG_BACKEND',</span> <span class="pre">'CLAUDE_BG_CLAIM_AUTH',</span> <span class="pre">'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER',</span> <span class="pre">'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE',</span> <span class="pre">'CLAUDE_BG_ISOLATION',</span> <span class="pre">'CLAUDE_BG_MEMORY_TOGGLED_OFF',</span> <span class="pre">'CLAUDE_BG_POST_CLEAR_RESPAWN',</span> <span class="pre">'CLAUDE_BG_PTY_AUTH',</span> <span class="pre">'CLAUDE_BG_RENDEZVOUS_SOCK',</span> <span class="pre">'CLAUDE_BG_RV_AUTH',</span> <span class="pre">'CLAUDE_BG_SESSION_PERMISSION_RULES',</span> <span class="pre">'CLAUDE_BG_SOCKET_TOKENS_PATH',</span> <span class="pre">'CLAUDE_BG_SOURCE',</span> <span class="pre">'CLAUDE_BG_STARTUP_WEDGE_MS',</span> <span class="pre">'CLAUDE_BG_TCC_DISCLAIMED',</span> <span class="pre">'CLAUDE_CODE_BRIDGE_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_CHILD_SESSION',</span> <span class="pre">'CLAUDE_CODE_CLOUD_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_ENTRYPOINT',</span> <span class="pre">'CLAUDE_CODE_EXECPATH',</span> <span class="pre">'CLAUDE_CODE_MESSAGING_SOCKET',</span> <span class="pre">'CLAUDE_CODE_MESSAGING_TOKEN',</span> <span class="pre">'CLAUDE_CODE_REMOTE_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_REMOTE_SESSION_ORIGIN',</span> <span class="pre">'CLAUDE_CODE_REMOTE_SESSION_UUID',</span> <span class="pre">'CLAUDE_CODE_SESSION_ACCESS_TOKEN',</span> <span class="pre">'CLAUDE_CODE_SESSION_ATTENDED',</span> <span class="pre">'CLAUDE_CODE_SESSION_ID',</span> <span class="pre">'CLAUDE_CODE_SESSION_KIND',</span> <span class="pre">'CLAUDE_CODE_SESSION_LOG',</span> <span class="pre">'CLAUDE_CODE_SESSION_NAME',</span> <span class="pre">'CLAUDE_CODE_SESSION_ORIGIN',</span> <span class="pre">'CLAUDE_CODE_SPAWN_TIMESTAMP_MS',</span> <span class="pre">'CLAUDE_CODE_SSE_PORT',</span> <span class="pre">'CLAUDE_CODE_TRIGGER_ID',</span> <span class="pre">'CLAUDE_CODE_WORKER_EPOCH',</span> <span class="pre">'CLAUDE_EFFORT',</span> <span class="pre">'CLAUDE_JOB_DIR',</span> <span class="pre">'CLAUDE_PID',</span> <span class="pre">'CLAUDE_PROJECT_DIR',</span> <span class="pre">'CLAUDE_PROJECT_UUID',</span> <span class="pre">'CLAUDE_SESSION_ID')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">telemetry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_env.html#account_env_tokens"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.claude_env.account_env_tokens" title="Link to this definition">¶</a></dt>
 <dd><p>The <code class="docutils literal notranslate"><span class="pre">env</span></code> prefix that runs a command under <code class="docutils literal notranslate"><span class="pre">home</span></code>’s account, markers stripped.</p>
+<p><code class="docutils literal notranslate"><span class="pre">environ</span></code> (default <code class="docutils literal notranslate"><span class="pre">os.environ</span></code>) is the environment the line is made from, and
+<code class="docutils literal notranslate"><span class="pre">markers</span></code> the session markers it unsets (<a class="reference internal" href="#xa.claude_env.env_prefix" title="xa.claude_env.env_prefix"><code class="xref py py-func docutils literal notranslate"><span class="pre">env_prefix()</span></code></a>): <code class="docutils literal notranslate"><span class="pre">environ={}</span></code> and
+<code class="docutils literal notranslate"><span class="pre">markers=PASTE_MARKERS</span></code> give the short prefix for a line a person pastes in a shell
+of theirs. Made from no environment, it cannot tell the person’s account label from
+another’s, so it unsets <code class="docutils literal notranslate"><span class="pre">CLAUDE_PROFILE</span></code> too.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">toks</span> <span class="o">=</span> <span class="n">account_env_tokens</span><span class="p">(</span><span class="s1">'/h/b'</span><span class="p">,</span> <span class="n">environ</span><span class="o">=</span><span class="p">{</span><span class="s1">'CLAUDECODE'</span><span class="p">:</span> <span class="s1">'1'</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">toks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="p">(</span><span class="s1">'-u'</span><span class="p">,</span> <span class="s1">'CLAUDECODE'</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">toks</span><span class="p">,</span> <span class="n">toks</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
 <span class="go">('CLAUDE_CONFIG_DIR=/h/b', True)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">account_env_tokens</span><span class="p">(</span><span class="s1">'/h/b'</span><span class="p">,</span> <span class="n">environ</span><span class="o">=</span><span class="p">{},</span> <span class="n">markers</span><span class="o">=</span><span class="p">())</span>
+<span class="go">['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -679,6 +706,7 @@ would refuse it at startup, invisibly, behind tmux.</p>
 <li><a class="reference internal" href="#xa.claude_env.OtlpTraces.env"><code class="docutils literal notranslate"><span class="pre">OtlpTraces.env()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#xa.claude_env.PASTE_MARKERS"><code class="docutils literal notranslate"><span class="pre">PASTE_MARKERS</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_env.SANDBOX_VAR"><code class="docutils literal notranslate"><span class="pre">SANDBOX_VAR</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_env.SESSION_VARS"><code class="docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_env.account_env_tokens"><code class="docutils literal notranslate"><span class="pre">account_env_tokens()</span></code></a></li>
@@ -699,7 +727,7 @@ would refuse it at startup, invisibly, behind tmux.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=e5b6b217"></script>
+</div><script src="../_static/documentation_options.js?v=47c14350"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

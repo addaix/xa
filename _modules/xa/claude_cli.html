@@ -285,7 +285,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_env</span> <span class="k">as</span> <span class="n">cenv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
@@ -681,13 +681,32 @@
 <div class="viewcode-block" id="launch_command">
 <a class="viewcode-back" href="../../_autosummary/xa.claude_cli.html#xa.launch_command">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">launch_command</span><span class="p">(</span>
-    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">telemetry</span><span class="o">=</span><span class="kc">None</span>
+    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">telemetry</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">markers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">SESSION_VARS</span><span class="p">,</span>
+    <span class="n">exec_</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The shell line that runs ``argv`` (claude) in ``cwd`` under ``claude_home``'s account.</span>
 
 <span class="sd">    ``cd &lt;cwd&gt; &amp;&amp; exec env -u ... K=V ... claude ...``, each token quoted. Only the</span>
 <span class="sd">    account's own variables go on the line (:func:`xa.claude_env.account_env_tokens`),</span>
 <span class="sd">    never a secret.</span>
+
+<span class="sd">    The defaults suit a pane this process spawns: every session marker unset, the</span>
+<span class="sd">    ``CLAUDE*`` names of this process's environment (``environ``, default ``os.environ``)</span>
+<span class="sd">    stated, and ``exec``, so the pane ends with claude. A line a person pastes wants</span>
+<span class="sd">    ``environ={}, markers=cenv.PASTE_MARKERS, exec_=False``: a short ``env`` list, and</span>
+<span class="sd">    quitting claude leaves their shell (a terminal tab, an ssh connection) open. Without</span>
+<span class="sd">    ``exec`` a telemetry export would outlive claude in that shell, so the line then runs in</span>
+<span class="sd">    a subshell.</span>
+
+<span class="sd">    &gt;&gt;&gt; launch_command('/w', ['claude'], claude_home=Path('/h/.claude'), environ={},</span>
+<span class="sd">    ...                markers=(), exec_=False)</span>
+<span class="sd">    'cd /w &amp;&amp; env -u CLAUDE_PROFILE -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h/.claude claude'</span>
 
 <span class="sd">    ``telemetry`` (a :class:`xa.telemetry.TelemetryProfile`, default ``None``) adds its</span>
 <span class="sd">    trace-export variables and, when it has headers, a pane-side ``export`` that reads</span>
@@ -697,12 +716,15 @@
 <span class="sd">    'cd /w &amp;&amp; exe'</span>
 <span class="sd">    """</span>
     <span class="n">traces</span> <span class="o">=</span> <span class="n">telemetry</span><span class="o">.</span><span class="n">traces</span><span class="p">()</span> <span class="k">if</span> <span class="n">telemetry</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="n">tokens</span> <span class="o">=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">account_env_tokens</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">),</span> <span class="n">telemetry</span><span class="o">=</span><span class="n">traces</span><span class="p">)</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+    <span class="n">tokens</span> <span class="o">=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">account_env_tokens</span><span class="p">(</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">),</span> <span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">,</span> <span class="n">markers</span><span class="o">=</span><span class="n">markers</span><span class="p">,</span> <span class="n">telemetry</span><span class="o">=</span><span class="n">traces</span>
+    <span class="p">)</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
     <span class="n">export</span> <span class="o">=</span> <span class="n">telemetry</span><span class="o">.</span><span class="n">shell_export</span><span class="p">()</span> <span class="k">if</span> <span class="n">telemetry</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="c1"># the export runs before the cd: ``python -m xa`` puts the cwd on sys.path, and the</span>
     <span class="c1"># session's folder is not trusted code</span>
     <span class="n">head</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">export</span><span class="si">}</span><span class="s2"> &amp;&amp; "</span> <span class="k">if</span> <span class="n">export</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s2"> &amp;&amp; "</span>
-    <span class="k">return</span> <span class="n">head</span> <span class="o">+</span> <span class="s2">"exec "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">tokens</span><span class="p">)</span></div>
+    <span class="n">line</span> <span class="o">=</span> <span class="n">head</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"exec "</span> <span class="k">if</span> <span class="n">exec_</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">tokens</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"( </span><span class="si">{</span><span class="n">line</span><span class="si">}</span><span class="s2"> )"</span> <span class="k">if</span> <span class="n">export</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">exec_</span> <span class="k">else</span> <span class="n">line</span></div>
 
 
 
@@ -1133,7 +1155,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e5b6b217"></script>
+</div><script src="../../_static/documentation_options.js?v=47c14350"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

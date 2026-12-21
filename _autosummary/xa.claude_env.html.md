@@ -32,6 +32,7 @@ derivation notes it keeps; crowsnest is to import it from here.
 | [`ACCOUNT_VARS`](#xa.claude_env.ACCOUNT_VARS)     | The variables that select which account a session runs under.                                                                                                                                                                                                                                                                                                        |
 | [`DROPPED_VARS`](#xa.claude_env.DROPPED_VARS)     | they would override the account the home selects (an API key that bills elsewhere).                                                                                                                                                                                                                                                                                  |
 | [`SESSION_VARS`](#xa.claude_env.SESSION_VARS)     | The `CLAUDE*` variables that identify *one running session* -- who it is, what started it, how to talk to it -- named so that [`env_prefix()`](#xa.claude_env.env_prefix) can unset them whether or not *this* process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards). |
+| [`PASTE_MARKERS`](#xa.claude_env.PASTE_MARKERS)    | every name of [`SESSION_VARS`](#xa.claude_env.SESSION_VARS) a shell of theirs can inherit from a session and that would make the resumed one run as another (its identity, sockets and tokens, its parent and attendance, its effort, a background job's credentials and permission rules).                                                          |
 | [`SANDBOX_VAR`](#xa.claude_env.SANDBOX_VAR)      | Under this variable (`"1"`) Claude Code accepts the bypass flag from root.                                                                                                                                                                                                                                                                                           |
 | [`BYPASS_MODE`](#xa.claude_env.BYPASS_MODE)      | Claude Code's name for "skip every permission check", and its aliases.                                                                                                                                                                                                                                                                                               |
 | [`KNOWN_MODES`](#xa.claude_env.KNOWN_MODES)      | The modes `claude --permission-mode` accepts (`default` is the older name of `manual`).                                                                                                                                                                                                                                                                              |
@@ -39,14 +40,14 @@ derivation notes it keeps; crowsnest is to import it from here.
 
 ### Functions
 
-| [`account_env_tokens`](#xa.claude_env.account_env_tokens)(home, \*[, environ, telemetry])   | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
-|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`bypass_refused`](#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])             | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
-| [`canonical_permission_mode`](#xa.claude_env.canonical_permission_mode)(mode)                      | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
-| [`child_env`](#xa.claude_env.child_env)([environ, home, drop])                     | `environ` (default `os.environ`) as a new session should inherit it.             |
-| [`env_prefix`](#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers, ...])   | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
-| [`permission_args`](#xa.claude_env.permission_args)(mode, \*[, allow_bypass])            | The flags that start claude in permission `mode` (`''`/`None`: none).            |
-| [`resume_permission`](#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])      | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
+| [`account_env_tokens`](#xa.claude_env.account_env_tokens)(home, \*[, environ, ...])       | The `env` prefix that runs a command under `home`'s account, markers stripped.   |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`bypass_refused`](#xa.claude_env.bypass_refused)(\*[, euid, environ, ...])           | Would claude refuse the bypass flags here? Root, unsandboxed, not vouched for.   |
+| [`canonical_permission_mode`](#xa.claude_env.canonical_permission_mode)(mode)                    | `mode` spelled as claude spells it; `''` stays `''` (claude's own default).      |
+| [`child_env`](#xa.claude_env.child_env)([environ, home, drop])                   | `environ` (default `os.environ`) as a new session should inherit it.             |
+| [`env_prefix`](#xa.claude_env.env_prefix)(env, \*[, environ, drop, markers, ...]) | The <br/><br/>```<br/>``<br/>```<br/><br/>env -u .                               |
+| [`permission_args`](#xa.claude_env.permission_args)(mode, \*[, allow_bypass])          | The flags that start claude in permission `mode` (`''`/`None`: none).            |
+| [`resume_permission`](#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])    | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.      |
 
 ### Classes
 
@@ -112,6 +113,19 @@ The variables that turn trace export on; the headers one only when asked.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### xa.claude_env.PASTE_MARKERS *= ('CLAUDECODE', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_EFFORT', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_SESSION_ID')*
+
+every name of [`SESSION_VARS`](#xa.claude_env.SESSION_VARS)
+a shell of theirs can inherit from a session and that would make the resumed one run as
+another (its identity, sockets and tokens, its parent and attendance, its effort, a
+background job’s credentials and permission rules). A session exports these to its tools’
+shells, and a tmux server or a terminal started from one hands them on. Left off, to keep
+the line short, is the background dispatcher’s own bookkeeping (timings, tiers, origins),
+which changes nothing about who the session is.
+
+* **Type:**
+  The markers a line a *person* pastes still unsets
+
 ### xa.claude_env.SANDBOX_VAR *= 'IS_SANDBOX'*
 
 Under this variable (`"1"`) Claude Code accepts the bypass flag from root.
@@ -133,14 +147,22 @@ of the `claude` binary (`strings $(command -v claude) | grep -oE
 family; `test_session_vars_covers_every_marker_this_live_session_carries` is the
 tripwire. Account variables are deliberately absent: see [`ACCOUNT_VARS`](#xa.claude_env.ACCOUNT_VARS).
 
-### xa.claude_env.account_env_tokens(home, `*`, environ=None, telemetry=None)
+### xa.claude_env.account_env_tokens(home, `*`, environ=None, markers=('CLAUDECODE', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER', 'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE', 'CLAUDE_BG_ISOLATION', 'CLAUDE_BG_MEMORY_TOGGLED_OFF', 'CLAUDE_BG_POST_CLEAR_RESPAWN', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_BG_SOURCE', 'CLAUDE_BG_STARTUP_WEDGE_MS', 'CLAUDE_BG_TCC_DISCLAIMED', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_REMOTE_SESSION_ORIGIN', 'CLAUDE_CODE_REMOTE_SESSION_UUID', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_LOG', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SESSION_ORIGIN', 'CLAUDE_CODE_SPAWN_TIMESTAMP_MS', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_TRIGGER_ID', 'CLAUDE_CODE_WORKER_EPOCH', 'CLAUDE_EFFORT', 'CLAUDE_JOB_DIR', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PROJECT_UUID', 'CLAUDE_SESSION_ID'), telemetry=None)
 
 The `env` prefix that runs a command under `home`’s account, markers stripped.
+
+`environ` (default `os.environ`) is the environment the line is made from, and
+`markers` the session markers it unsets ([`env_prefix()`](#xa.claude_env.env_prefix)): `environ={}` and
+`markers=PASTE_MARKERS` give the short prefix for a line a person pastes in a shell
+of theirs. Made from no environment, it cannot tell the person’s account label from
+another’s, so it unsets `CLAUDE_PROFILE` too.
 
 ```pycon
 >>> toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})
 >>> toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])
 ('CLAUDE_CONFIG_DIR=/h/b', True)
+>>> account_env_tokens('/h/b', environ={}, markers=())
+['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
 ```
 
 * **Return type:**

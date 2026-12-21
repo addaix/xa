@@ -278,6 +278,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_env</span> <span class="k">as</span> <span class="n">cenv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa.panes</span><span class="w"> </span><span class="kn">import</span> <span class="n">DFLT_PROVIDER</span><span class="p">,</span> <span class="n">PaneAddress</span><span class="p">,</span> <span class="n">pane_provider</span>
 
@@ -677,6 +678,7 @@
     <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_HOME</span><span class="p">,</span>
     <span class="n">permission_mode</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">euid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""``(resume kwargs, warning)`` that bring ``facts`` back as it was launched.</span>
 
@@ -684,13 +686,17 @@
 <span class="sd">    below the account's ``effortLevel``, and the issue asked for the model.</span>
 <span class="sd">    ``permission_mode`` (``''``: claude's default) replaces the recorded mode,</span>
 <span class="sd">    bypass is then not allowed and there is no warning; ``euid`` stands in for</span>
-<span class="sd">    the process's own when deciding whether bypass is refused.</span>
+<span class="sd">    the process's own, and ``environ`` (default ``os.environ``) for the environment</span>
+<span class="sd">    claude will start in, when deciding whether bypass is refused.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa.claude_env</span><span class="w"> </span><span class="kn">import</span> <span class="n">resume_permission</span>
 
     <span class="k">if</span> <span class="n">permission_mode</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">mode</span><span class="p">,</span> <span class="n">allow</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">resume_permission</span><span class="p">(</span>
-            <span class="n">facts</span><span class="o">.</span><span class="n">permission_mode</span><span class="p">,</span> <span class="n">bypass_seen</span><span class="o">=</span><span class="n">facts</span><span class="o">.</span><span class="n">bypass_seen</span><span class="p">,</span> <span class="n">euid</span><span class="o">=</span><span class="n">euid</span>
+            <span class="n">facts</span><span class="o">.</span><span class="n">permission_mode</span><span class="p">,</span>
+            <span class="n">bypass_seen</span><span class="o">=</span><span class="n">facts</span><span class="o">.</span><span class="n">bypass_seen</span><span class="p">,</span>
+            <span class="n">euid</span><span class="o">=</span><span class="n">euid</span><span class="p">,</span>
+            <span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">mode</span><span class="p">,</span> <span class="n">allow</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">permission_mode</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span>
@@ -713,6 +719,7 @@
     <span class="n">remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">permission_mode</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">euid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">for_person</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""``(shell command, warning)`` that resumes ``facts``' session as it was launched.</span>
 
@@ -724,18 +731,34 @@
 <span class="sd">    (:func:`xa.claude_cli.prepare_spawn` is what probes). ``warning`` is what had to</span>
 <span class="sd">    be dropped (bypass refused to root), else ``None``.</span>
 
+<span class="sd">    The line suits a pane by default. ``for_person`` makes it one a person pastes in a</span>
+<span class="sd">    shell of theirs: short (only :data:`xa.claude_env.PASTE_MARKERS` unset, nothing copied</span>
+<span class="sd">    from this process's environment) and without ``exec``, so quitting claude leaves their</span>
+<span class="sd">    shell open, in the session's folder. Nothing of this process's environment is assumed</span>
+<span class="sd">    of theirs either: a bypass root may only use under ``IS_SANDBOX`` is dropped, with a</span>
+<span class="sd">    warning saying how to put it back. Whether that shell is root is still judged by this</span>
+<span class="sd">    process's ``euid`` (or ``euid=``): a root shell pasted into from a user's line refuses</span>
+<span class="sd">    the bypass flag at startup, visibly.</span>
+
 <span class="sd">    &gt;&gt;&gt; from xa.claude_fs import LaunchFacts</span>
 <span class="sd">    &gt;&gt;&gt; f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)</span>
 <span class="sd">    &gt;&gt;&gt; cmd, warning = resume_shell_command(f, claude_home=Path('/nonexistent/.claude'))</span>
 <span class="sd">    &gt;&gt;&gt; cmd.startswith("cd '/w x' &amp;&amp; exec env"), '--resume s1' in cmd, warning</span>
 <span class="sd">    (True, True, None)</span>
 <span class="sd">    """</span>
+    <span class="n">environ</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">for_person</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">opts</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">launch_opts</span><span class="p">(</span>
         <span class="n">facts</span><span class="p">,</span>
         <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">),</span>
         <span class="n">permission_mode</span><span class="o">=</span><span class="n">permission_mode</span><span class="p">,</span>
         <span class="n">euid</span><span class="o">=</span><span class="n">euid</span><span class="p">,</span>
+        <span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="n">for_person</span> <span class="ow">and</span> <span class="n">warning</span> <span class="ow">and</span> <span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_FLAG</span> <span class="ow">in</span> <span class="n">warning</span><span class="p">:</span>
+        <span class="n">warning</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_FLAG</span><span class="si">}</span><span class="s2"> left off: Claude Code refuses it to root unless "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">SANDBOX_VAR</span><span class="si">}</span><span class="s2">=1; if the shell you paste into has it, add the flag"</span>
+        <span class="p">)</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">cwd</span> <span class="ow">or</span> <span class="n">facts</span><span class="o">.</span><span class="n">cwd</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">target</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cannot infer cwd — pass cwd=..."</span><span class="p">)</span>
@@ -746,7 +769,15 @@
         <span class="n">remote_control</span><span class="o">=</span><span class="n">remote_control</span><span class="p">,</span>
         <span class="o">**</span><span class="n">opts</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">ccli</span><span class="o">.</span><span class="n">launch_command</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">argv</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">)),</span> <span class="n">warning</span></div>
+    <span class="n">line</span> <span class="o">=</span> <span class="n">ccli</span><span class="o">.</span><span class="n">launch_command</span><span class="p">(</span>
+        <span class="n">target</span><span class="p">,</span>
+        <span class="n">argv</span><span class="p">,</span>
+        <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">),</span>
+        <span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">,</span>
+        <span class="n">markers</span><span class="o">=</span><span class="n">cenv</span><span class="o">.</span><span class="n">PASTE_MARKERS</span> <span class="k">if</span> <span class="n">for_person</span> <span class="k">else</span> <span class="n">cenv</span><span class="o">.</span><span class="n">SESSION_VARS</span><span class="p">,</span>
+        <span class="n">exec_</span><span class="o">=</span><span class="ow">not</span> <span class="n">for_person</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">line</span><span class="p">,</span> <span class="n">warning</span></div>
 
 
 
@@ -790,7 +821,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e5b6b217"></script>
+</div><script src="../../_static/documentation_options.js?v=47c14350"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
