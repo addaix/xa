@@ -319,6 +319,8 @@ xa pick
 | `xa history [--search X]` | Grep `~/.claude/history.jsonl` |
 | `xa pick` | Interactive list → number → action |
 | `xa spawn <cwd>` | Start `claude` in tmux, print phone URL |
+| `xa spawn <cwd> --prompt TEXT` | The same, with TEXT as the session's first message |
+| `xa fork <session> --split 'a=item, item; b=item' [--dry-run]` | One new session per group, each briefed with its items, the source's id and how to open a copy of it (`--split` also takes a file of `## name` headings and `- item` lines) |
 | `xa resume <id>…` | `claude --resume` in a new tmux pane, in the original cwd, model and permission mode |
 | `xa resume --since-shutdown [--apply]` | List the sessions alive at the last shutdown; `--apply` resumes them all |
 | `xa kill <id>` | End a live session |

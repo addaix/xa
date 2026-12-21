@@ -355,6 +355,7 @@ def spawn_cmd(
     trust: bool = False,
     iterm: bool = False,
     iterm_profile: "Optional[str]" = None,
+    prompt: "Optional[str]" = None,
 ) -> None:
     """Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.
 
@@ -370,6 +371,7 @@ def spawn_cmd(
     :param trust: Pre-accept the workspace-trust prompt for ``cwd`` (off by default: a trusted folder may run its own hooks).
     :param iterm: Open the session in an iTerm2 tab on this Mac instead of tmux.
     :param iterm_profile: iTerm profile for that tab (implies ``--iterm``).
+    :param prompt: The session's first message (``xa fork`` writes one per group).
     """
     import secrets
     from xa import claude_cli as ccli
@@ -401,6 +403,7 @@ def spawn_cmd(
             telemetry=profile,
             trust_folder=trust,
             panes=_iterm_panes(iterm_profile) if iterm or iterm_profile else None,
+            prompt=prompt,
         )
     except (FileNotFoundError, RuntimeError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -417,6 +420,123 @@ def spawn_cmd(
         print(f"url_source:      {result.url_source}")
     if result.warning:
         print(f"warning:         {result.warning}")
+
+
+def fork_cmd(
+    session: str,
+    split: "Optional[str]" = None,
+    dry_run: bool = False,
+    cwd: "Optional[str]" = None,
+    prefix: "Optional[str]" = None,
+    timeout: float = 120.0,
+    no_remote_control: bool = False,
+    model: "Optional[str]" = None,
+    effort: "Optional[str]" = None,
+    home: "Optional[str]" = None,
+    permission_mode: "Optional[str]" = None,
+    trust: bool = False,
+) -> None:
+    """Start one new session per group of a split spec, each briefed with its items.
+
+    The brief names the source session, the group's items and how to read or resume the
+    source; it never copies the transcript. Sessions start on this machine, as with
+    ``xa spawn``.
+
+    :param session: The source session: full UUID, unique prefix, or its exact name.
+    :param split: Inline ``"name=item, item; name2=item"``, or a file of ``## name`` headings with ``- item`` lines (and an optional ``cwd:`` line).
+    :param dry_run: Print the briefs and the spawn commands; start nothing.
+    :param cwd: Working directory for groups that name none (default: the source's).
+    :param prefix: Session names are ``<prefix>-<group>`` (default: the source's name).
+    :param timeout: Seconds to wait for each bridge URL.
+    :param no_remote_control: Spawn without passing ``--remote-control``.
+    :param model: Per-session ``claude --model`` (omitted → claude's default).
+    :param effort: Per-session ``claude --effort`` (omitted → claude's default).
+    :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
+    :param permission_mode: ``claude --permission-mode`` (``bypass`` → ``--dangerously-skip-permissions``).
+    :param trust: Pre-accept the workspace-trust prompt for each cwd.
+    """
+    import shlex
+
+    from xa import claude_cli as ccli
+    from xa import fork as fk
+    from xa import tmux as tm
+
+    if not split:
+        print(
+            "error: --split is required (e.g. --split 'a=item, item; b=item')",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    try:
+        source = _session_by_id_or_name(session)
+        groups = fk.parse_split(split)
+        plans = fk.plan_fork(
+            groups,
+            source_name=source.name or source.id[:8],
+            source_id=source.id,
+            source_cwd=source.cwd,
+            claude_session_id=source.claude_session_id,
+            cwd=cwd,
+            prefix=prefix,
+            taken={t.name for t in tm.list_sessions()},
+        )
+    except (LookupError, ValueError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
+    mode = _explicit_permission_mode(permission_mode)
+    if dry_run:
+        for p in plans:
+            argv = ["xa", "spawn", p.cwd, "--name", p.session_name]
+            for flag, value in (
+                ("--model", model),
+                ("--effort", effort),
+                ("--home", home),
+                ("--permission-mode", permission_mode),
+            ):
+                if value is not None:
+                    argv += [flag, value]
+            argv += ["--no-remote-control"] if no_remote_control else []
+            argv += ["--trust"] if trust else []
+            argv += ["--prompt", p.brief]
+            print(f"# {p.session_name}: its first message")
+            print(p.brief)
+            print(f"# {p.session_name}: the command")
+            print(" ".join(shlex.quote(a) for a in argv))
+            print()
+        return
+    try:
+        started = fk.fork(
+            plans,
+            spawn=ccli.spawn_session,
+            claude_home=_home_path(home),
+            url_timeout_sec=timeout,
+            auto_remote_control=not no_remote_control,
+            model=model,
+            effort=effort,
+            permission_mode=mode,
+            trust_folder=trust,
+        )
+    except (FileNotFoundError, RuntimeError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)
+    for p, result in started:
+        url = getattr(result, "url", None)
+        print(f"{p.session_name:<24} {p.cwd}  {url or '(no URL yet)'}")
+        if getattr(result, "warning", None):
+            print(f"  warning: {result.warning}")
+
+
+def _session_by_id_or_name(ref: str):
+    """The session *ref* names: a full id, a unique id prefix, or an exact session name."""
+    s = sess.get_session(ref)
+    if s is not None:
+        return s
+    named = [r for r in sess.list_sessions(limit=None) if r.name == ref]
+    if len({r.id for r in named}) > 1:
+        raise LookupError(f"several sessions are named {ref!r}: give its id")
+    if not named:
+        raise LookupError(f"no session matching {ref!r}")
+    return named[0]
 
 
 def resume_cmd(
@@ -1214,6 +1334,7 @@ TOP_COMMANDS = {
     "info": info_cmd,
     "history": history_cmd,
     "spawn": spawn_cmd,
+    "fork": fork_cmd,
     "resume": resume_cmd,
     "kill": kill_cmd,
     "serve": serve_cmd,

@@ -1,0 +1,187 @@
+"""``xa fork``: a split spec becomes one briefed session per group (addaix/xa#46)."""
+
+import shlex
+
+import pytest
+
+from xa import claude_cli as ccli
+from xa import fork as fk
+from xa.panes import PaneAddress
+
+
+def test_inline_and_file_specs_give_the_same_groups(tmp_path):
+    spec = tmp_path / "split.md"
+    spec.write_text(
+        "# triage of 2026-12-20\n\n## parser\ncwd: /work/p\n- addaix/xa#12\n- addaix/xa#14\n\n"
+        "## docs\n* rewrite the README, with examples\n"
+    )
+    from_file = fk.parse_split(str(spec))
+    assert from_file == [
+        fk.Group("parser", ("addaix/xa#12", "addaix/xa#14"), "/work/p"),
+        fk.Group("docs", ("rewrite the README, with examples",)),
+    ]
+    inline = fk.parse_split(
+        "parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"
+    )
+    assert [g.items for g in inline][0] == from_file[0].items
+
+
+@pytest.mark.parametrize(
+    "spec, message",
+    [
+        ("", "names no group"),
+        ("a=x; a=y", "repeat"),
+        ("just some words", "name=item"),
+        ("a b=x", "group name"),
+        ("a=, ,", "no items"),
+    ],
+)
+def test_a_bad_spec_says_what_is_wrong(spec, message):
+    with pytest.raises(ValueError, match=message):
+        fk.parse_split(spec)
+
+
+def test_a_spec_file_line_outside_a_group_is_refused(tmp_path):
+    spec = tmp_path / "s.md"
+    spec.write_text("- orphan item\n## a\n- x\n")
+    with pytest.raises(ValueError, match="before any"):
+        fk.parse_split(str(spec))
+
+
+def test_the_brief_points_at_the_source_and_never_resumes_it_in_place():
+    brief = fk.mk_brief(
+        fk.Group("docs", ("a", "b")),
+        source_name="triage",
+        source_id="sid-1",
+        claude_session_id="sid-1",
+        source_cwd="/w",
+        others=["docs", "parser"],
+    )
+    assert "- a\n- b" in brief and "Your items:" in brief
+    assert "(parser)" in brief and "docs)" not in brief
+    assert "`xa info sid-1`" in brief
+    assert "--resume sid-1 --fork-session" in brief  # a copy: never the source's own id
+    assert "xa resume" not in brief
+
+
+def test_a_brief_too_long_is_refused_not_cut():
+    with pytest.raises(ValueError, match="over"):
+        fk.mk_brief(
+            fk.Group("g", ("x" * (fk.MAX_BRIEF_CHARS + 1),)),
+            source_name="s",
+            source_id="i",
+        )
+
+
+def test_plan_cwd_precedence_names_and_collisions():
+    groups = [fk.Group("a", ("x",), "/own"), fk.Group("b", ("y",))]
+    plans = fk.plan_fork(
+        groups, source_name="my triage!", source_id="i", source_cwd="/src", cwd="/given"
+    )
+    assert [(p.session_name, p.cwd) for p in plans] == [
+        ("my-triage-a", "/own"),
+        ("my-triage-b", "/given"),
+    ]
+    assert (
+        fk.plan_fork(groups[1:], source_name="t", source_id="i", source_cwd="/src")[
+            0
+        ].cwd
+        == "/src"
+    )
+    with pytest.raises(ValueError, match="already live"):
+        fk.plan_fork(groups, source_name="t", source_id="i", taken={"t-a"})
+    with pytest.raises(ValueError, match="no cwd"):
+        fk.plan_fork(groups[1:], source_name="t", source_id="i")
+
+
+def test_fork_spawns_each_plan_with_its_brief_as_first_message():
+    calls = []
+
+    def spawn(name, **kw):
+        calls.append((name, kw))
+        return name
+
+    plans = fk.plan_fork(
+        [fk.Group("a", ("x",)), fk.Group("b", ("y",))],
+        source_name="t",
+        source_id="i",
+        source_cwd="/w",
+    )
+    out = fk.fork(plans, spawn=spawn, model="opus")
+    assert [r for _, r in out] == ["t-a", "t-b"]
+    assert calls[0] == ("t-a", {"cwd": "/w", "prompt": plans[0].brief, "model": "opus"})
+
+
+def test_the_prompt_reaches_claude_after_the_end_of_options(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        ccli, "supported_cli_flags", lambda *a, **k: frozenset({"--remote-control"})
+    )
+    commands = []
+
+    class Panes:
+        name = "fake"
+
+        def create(self, name, *, command, cwd=None):
+            commands.append(command)
+            return PaneAddress("iterm", "SID")
+
+        def stream_to_file(self, ref, path):
+            pass
+
+    work = tmp_path / "w"
+    work.mkdir()
+    prompt = "-x first line\nsecond 'quoted' $(not run)"
+    ccli.prepare_spawn(
+        "n1",
+        cwd=str(work),
+        claude_bin="claude",
+        claude_home=tmp_path / ".claude",
+        pane_log_path=tmp_path / "pane.log",
+        panes=Panes(),
+        prompt=prompt,
+    )
+    tokens = shlex.split(commands[0])
+    assert tokens[-3:] == ["--remote-control", "--", prompt]
+
+
+def test_dry_run_prints_briefs_and_runnable_commands_and_starts_nothing(
+    monkeypatch, capsys
+):
+    from xa import cli
+    from xa import sessions as sess
+    from xa import tmux as tm
+
+    source = sess.Session(
+        id="sid-9", claude_session_id="sid-9", bridge_session_id=None, host="local",
+        cwd="/w", project_slug="/w", state="live", live_pid=None, tmux_name=None,
+        name="triage", summary=None, first_user_message=None, turn_count=0,
+        forked_from=None, created=None, modified=None, url=None, url_source=None,
+        transcript_path=None,
+    )  # fmt: skip
+    monkeypatch.setattr(sess, "get_session", lambda ref: None)
+    monkeypatch.setattr(sess, "list_sessions", lambda **kw: [source])
+    monkeypatch.setattr(tm, "list_sessions", lambda: [])
+
+    def no_spawn(*a, **k):
+        raise AssertionError("a dry run started a session")
+
+    monkeypatch.setattr(ccli, "spawn_session", no_spawn)
+    cli.fork_cmd(
+        "triage", split="a=addaix/xa#1; b=addaix/xa#2", dry_run=True, model="opus"
+    )
+    out = capsys.readouterr().out
+    commands = [line for line in out.splitlines() if line.startswith("xa spawn")]
+    assert len(commands) == 2
+    whole = out.split("# triage-a: the command\n")[1].split("\n# triage-b")[0]
+    argv = shlex.split(whole)
+    assert argv[:5] == ["xa", "spawn", "/w", "--name", "triage-a"]
+    assert "--model" in argv and argv[-2] == "--prompt"
+    assert "addaix/xa#1" in argv[-1] and "addaix/xa#2" not in argv[-1]
+
+
+def test_a_missing_split_is_an_error(capsys):
+    from xa import cli
+
+    with pytest.raises(SystemExit):
+        cli.fork_cmd("anything")
+    assert "--split is required" in capsys.readouterr().err
