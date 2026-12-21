@@ -512,5 +512,5 @@ def test_a_folder_that_cannot_be_searched_says_so(monkeypatch):
         raise PermissionError(13, "Permission denied", str(self))
 
     monkeypatch.setattr(fk.Path, "stat", refused)
-    with pytest.raises(PermissionError, match="run xa from a folder you can search"):
+    with pytest.raises(PermissionError, match="you can search the folder xa runs from and every folder on that path"):
         fk.parse_split("a=one; b=two")

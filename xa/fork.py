@@ -244,7 +244,7 @@ def parse_split(spec: str) -> list[Group]:
         raise PermissionError(
             e.errno,
             f"cannot tell whether {spec.strip()!r} names a split file ({e.strerror}): "
-            "run xa from a folder you can search",
+            "check that you can search the folder xa runs from and every folder on that path",
         ) from e
     if a_file:
         groups = _parse_file(path.read_text("utf-8"), folder=path.absolute().parent)
