@@ -3,6 +3,7 @@
 import errno
 import os
 import shlex
+import sys
 
 import pytest
 
@@ -563,3 +564,49 @@ def test_the_effective_user_is_asked(monkeypatch):
     monkeypatch.setattr(fk.os, "supports_effective_ids", set())  # Windows
     fk._unsearchable(fk.Path("x.md"))
     assert asked == [{}]
+
+
+@pytest.mark.parametrize(
+    ("spec", "refused", "named"),
+    [
+        ("../x.md", "..", ".."),
+        ("../c/sub/x.md", "../c/sub", "../c/sub"),
+    ],
+)
+def test_a_folder_above_the_current_one_is_named_plainly(
+    monkeypatch, tmp_path, spec, refused, named
+):
+    """#62: ``../x.md`` named ``…/p/c/..``: the right folder, awkward to read."""
+    here = tmp_path / "p" / "c"
+    (here / "sub").mkdir(parents=True)
+    monkeypatch.chdir(here)
+
+    def refused_stat(self, *a, **k):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(fk.Path, "stat", refused_stat)
+    monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: fk.Path(p) != fk.Path(refused))
+    with pytest.raises(PermissionError) as err:
+        fk.parse_split(spec)
+    want = fk.Path(os.path.normpath(fk.Path.cwd() / named))
+    assert str(err.value).endswith(f"check that you can search {want}")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a drive-relative path is Windows' own")
+def test_a_drive_relative_path_is_named_from_that_drives_current_folder(monkeypatch):
+    """#62: ``C:x`` took the rooted branch and named ``C:`` and ``C:x``, relative names."""
+    drive = fk.Path.cwd().drive
+    monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: True)
+    assert fk._unsearchable(fk.Path(f"{drive}x/y.md")).is_absolute()
+
+
+def test_a_folder_above_an_unnamed_current_one_is_named_as_written(monkeypatch):
+    """#63 review: with the current folder unnameable, ``..`` was taken from ``.`` and lost."""
+
+    def unnamed():
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(fk.Path, "cwd", staticmethod(unnamed))
+    monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: fk.Path(p) != fk.Path(".."))
+    monkeypatch.setattr(fk.os.path, "isdir", lambda p: True)
+    assert fk._unsearchable(fk.Path("../x.md")) == fk.Path("..")

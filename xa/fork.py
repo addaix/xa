@@ -223,6 +223,23 @@ def _is_file(path: Path) -> bool:
         raise
 
 
+def _from(here: Path, relative: Path) -> Path:
+    """``relative`` named from the folder ``here``, its leading ``..`` taken as the folders
+    above ``here``. ``here`` is ``Path.cwd()``: a real path on Linux and macOS, so no link
+    can send them elsewhere; on Windows it keeps a junction as named, and Windows reads
+    ``..`` by the name too, so the folder named is still the one meant.
+
+    >>> _from(Path("/p/c"), Path("../c/sub")).as_posix(), _from(Path("/p/c"), Path(".")).as_posix()
+    ('/p/c/sub', '/p/c')
+    """
+    parts = relative.parts
+    up = next((i for i, part in enumerate(parts) if part != ".."), len(parts))
+    base = here
+    for _ in range(up):
+        base = base.parent
+    return base.joinpath(*parts[up:])
+
+
 def _unsearchable(path: Path) -> Path:
     """What a ``PermissionError`` looking for ``path`` is about: the first folder on the way
     to it that this process cannot search, else the deepest folder on the way that is there.
@@ -230,13 +247,18 @@ def _unsearchable(path: Path) -> Path:
     The way starts at the root for an absolute path, and at the current folder for a
     relative one: a relative lookup never passes through the folders above it (#60). The
     effective user is asked, not the real one, where the system can tell them apart (a
-    setuid or ``setpriv`` start).
+    setuid or ``setpriv`` start). A relative folder is named from the current one, its
+    leading ``..`` taken as the folders above it (``x/..`` is left as written: past a link,
+    only the system knows where it goes). A Windows path on a drive but from no root
+    (``C:x``) is taken from that drive's current folder.
 
     >>> str(_unsearchable(Path("/no/such/folder/x.md"))) == Path("/no").anchor
     True
     """
     asks_effective = os.access in os.supports_effective_ids
     effective = {"effective_ids": True} if asks_effective else {}
+    if path.drive and not path.root:  # ``C:x``: from that drive's current folder (#62)
+        path = Path(os.path.abspath(path))
     if path.anchor:  # from a root (Windows: ``\\x`` has one and no drive)
         way = list(reversed(path.parents))
         named = way
@@ -244,9 +266,10 @@ def _unsearchable(path: Path) -> Path:
         way = [Path("."), *(p for p in reversed(path.parents) if p != Path("."))]
         try:
             here = Path.cwd()
-        except OSError:  # the current folder is gone, or we cannot name it
-            here = Path(".")
-        named = [here / p for p in way]
+        except OSError:  # gone, or not ours to name (macOS: EPERM in a protected folder)
+            named = way  # as written: ``..`` taken lexically from ``.`` would lose a level
+        else:
+            named = [_from(here, p) for p in way]
     deepest = named[0]
     for folder, name in zip(way, named):
         if not os.path.isdir(folder):
