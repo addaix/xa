@@ -377,10 +377,14 @@ def test_private_use_characters_in_a_spec_are_kept():
 
 @pytest.mark.parametrize(
     "spec",
-    ['a=12" pipe,"; b=3"', 'a=x, "; b=1"', 'a=x, ";k=v"', 'a=5" and 6" pipe,"; b=3"', 'a=x, " ; b-c = 1"'],
-)
+    [
+        'a=12" pipe,"; b=3"', 'a=x, "; b=1"', 'a=x, ";k=v"', 'a=5" and 6" pipe,"; b=3"', 'a=x, " ; b-c = 1"',
+        'a=x; c="; b=1"', 'a="; b=1"', 'a = " ;b=1"',
+    ],
+)  # fmt: skip
 def test_a_quoted_item_that_may_be_another_group_is_refused(spec):
-    """#54 and its review: ``,"; b=`` reads two ways, and either guess starts a wrong session."""
+    """#54 and its review: ``,"; b=`` reads two ways, and either guess starts a wrong session;
+    #56: so does ``c="; b=`` (``c="`` then ``b=``), right after a name too."""
     with pytest.raises(ValueError, match="reads two ways"):
         fk.parse_split(spec)
 
@@ -388,7 +392,7 @@ def test_a_quoted_item_that_may_be_another_group_is_refused(spec):
 def test_quoted_items_that_do_not_begin_a_group_are_kept():
     assert fk.parse_split('a=one, "x;y"; b=two')[0].items == ("one", "x;y")
     assert fk.parse_split('a="u;v=w", "x,y"')[0].items == ("u;v=w", "x,y")
-    assert fk.parse_split('a="; b=1"')[0].items == ("; b=1",)  # right after name=: one reading
+    assert fk.parse_split('a="b; c"')[0].items == ("b; c",)  # no name= after the ;
 
 
 @pytest.mark.parametrize(
@@ -409,6 +413,22 @@ def test_an_inch_mark_leaves_later_quoted_items_quoted(spec, items):
 def test_a_quoted_item_in_a_group_name_keeps_its_quotes_in_the_error():
     with pytest.raises(ValueError, match='x,"y",z'):
         fk.parse_split('x,"y",z=w')
+
+
+def test_a_long_inline_spec_is_read_inline():
+    """#56: a spec too long to be a file name made the file check raise OSError."""
+    (a,) = fk.parse_split("a=" + "x" * 300)
+    assert a.items == ("x" * 300,)
+    (b,) = fk.parse_split("b=" + "y" * 300 + ', "p;q"')
+    assert b.items == ("y" * 300, "p;q")
+
+
+def test_a_spec_holding_every_first_private_use_character_is_read():
+    """#56: one holding all of U+E000 to U+F8FF was refused, needlessly without a quote, and
+    wrongly with one (the higher planes have more)."""
+    every = "".join(chr(c) for c in range(0xE000, 0xF900))
+    assert fk.parse_split("a=" + every)[0].items == (every,)
+    assert fk.parse_split("a=" + every + ', "x;y"')[0].items == (every, "x;y")
 
 
 def test_a_long_brief_reports_the_length_it_checked():
