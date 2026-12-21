@@ -266,8 +266,12 @@ def _unsearchable(path: Path) -> Path:
         way = [Path("."), *(p for p in reversed(path.parents) if p != Path("."))]
         try:
             here = Path.cwd()
-        except OSError:  # gone, or not ours to name (macOS: EPERM in a protected folder)
-            named = way  # as written: ``..`` taken lexically from ``.`` would lose a level
+        except (
+            OSError
+        ):  # gone, or not ours to name (macOS: EPERM in a protected folder)
+            named = (
+                way  # as written: ``..`` taken lexically from ``.`` would lose a level
+            )
         else:
             named = [_from(here, p) for p in way]
     deepest = named[0]
