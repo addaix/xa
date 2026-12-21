@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Iterable, Iterator, Literal, Mapping, Optional
 
 from xa import claude_cli as ccli
+from xa import claude_env as cenv
 from xa import claude_fs as cfs
 from xa.panes import DFLT_PROVIDER, PaneAddress, pane_provider
 
@@ -388,6 +389,7 @@ def launch_opts(
     claude_home: Path = cfs.DEFAULT_CLAUDE_HOME,
     permission_mode: Optional[str] = None,
     euid: Optional[int] = None,
+    environ: Optional[dict] = None,
 ) -> tuple[dict, Optional[str]]:
     """``(resume kwargs, warning)`` that bring ``facts`` back as it was launched.
 
@@ -395,13 +397,17 @@ def launch_opts(
     below the account's ``effortLevel``, and the issue asked for the model.
     ``permission_mode`` (``''``: claude's default) replaces the recorded mode,
     bypass is then not allowed and there is no warning; ``euid`` stands in for
-    the process's own when deciding whether bypass is refused.
+    the process's own, and ``environ`` (default ``os.environ``) for the environment
+    claude will start in, when deciding whether bypass is refused.
     """
     from xa.claude_env import resume_permission
 
     if permission_mode is None:
         mode, allow, warning = resume_permission(
-            facts.permission_mode, bypass_seen=facts.bypass_seen, euid=euid
+            facts.permission_mode,
+            bypass_seen=facts.bypass_seen,
+            euid=euid,
+            environ=environ,
         )
     else:
         mode, allow, warning = permission_mode, False, None
@@ -421,6 +427,7 @@ def resume_shell_command(
     remote_control: bool = False,
     permission_mode: Optional[str] = None,
     euid: Optional[int] = None,
+    for_person: bool = False,
 ) -> tuple[str, Optional[str]]:
     """``(shell command, warning)`` that resumes ``facts``' session as it was launched.
 
@@ -432,18 +439,34 @@ def resume_shell_command(
     (:func:`xa.claude_cli.prepare_spawn` is what probes). ``warning`` is what had to
     be dropped (bypass refused to root), else ``None``.
 
+    The line suits a pane by default. ``for_person`` makes it one a person pastes in a
+    shell of theirs: short (only :data:`xa.claude_env.PASTE_MARKERS` unset, nothing copied
+    from this process's environment) and without ``exec``, so quitting claude leaves their
+    shell open, in the session's folder. Nothing of this process's environment is assumed
+    of theirs either: a bypass root may only use under ``IS_SANDBOX`` is dropped, with a
+    warning saying how to put it back. Whether that shell is root is still judged by this
+    process's ``euid`` (or ``euid=``): a root shell pasted into from a user's line refuses
+    the bypass flag at startup, visibly.
+
     >>> from xa.claude_fs import LaunchFacts
     >>> f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)
     >>> cmd, warning = resume_shell_command(f, claude_home=Path('/nonexistent/.claude'))
     >>> cmd.startswith("cd '/w x' && exec env"), '--resume s1' in cmd, warning
     (True, True, None)
     """
+    environ = {} if for_person else None
     opts, warning = launch_opts(
         facts,
         claude_home=Path(claude_home),
         permission_mode=permission_mode,
         euid=euid,
+        environ=environ,
     )
+    if for_person and warning and cenv.BYPASS_FLAG in warning:
+        warning = (
+            f"{cenv.BYPASS_FLAG} left off: Claude Code refuses it to root unless "
+            f"{cenv.SANDBOX_VAR}=1; if the shell you paste into has it, add the flag"
+        )
     target = cwd or facts.cwd
     if not target:
         raise ValueError("cannot infer cwd — pass cwd=...")
@@ -454,7 +477,15 @@ def resume_shell_command(
         remote_control=remote_control,
         **opts,
     )
-    return ccli.launch_command(target, argv, claude_home=Path(claude_home)), warning
+    line = ccli.launch_command(
+        target,
+        argv,
+        claude_home=Path(claude_home),
+        environ=environ,
+        markers=cenv.PASTE_MARKERS if for_person else cenv.SESSION_VARS,
+        exec_=not for_person,
+    )
+    return line, warning
 
 
 def _host_for(session: Session, hosts: Optional[Mapping[str, object]]) -> object:

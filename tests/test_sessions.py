@@ -414,3 +414,90 @@ def test_resume_shell_command_needs_a_cwd(tmp_path):
 
     with pytest.raises(ValueError):
         sessions.resume_shell_command(_facts(cwd=None), claude_home=tmp_path)
+
+
+def test_resume_shell_command_has_a_short_form_for_a_person_to_paste(
+    tmp_path, monkeypatch
+):
+    """#47: only the identity markers unset, nothing copied from this process, no exec."""
+    import shlex
+
+    from xa import claude_env, sessions
+
+    monkeypatch.setenv("CLAUDE_PROFILE", "work")
+    monkeypatch.setenv("CLAUDE_CODE_SOME_SETTING", "1")
+    monkeypatch.setenv("CLAUDE_BG_BACKEND", "x")
+    pane, _ = sessions.resume_shell_command(_facts(), claude_home=tmp_path, euid=1000)
+    line, warning = sessions.resume_shell_command(
+        _facts(), claude_home=tmp_path, euid=1000, for_person=True
+    )
+    assert warning is None and " && exec " in pane  # the pane's line is unchanged
+    first, _, rest = line.partition(" && ")
+    assert shlex.split(first) == ["cd", "/work dir/it's"]
+    tokens = shlex.split(rest)
+    assert tokens[0] == "env" and "exec" not in tokens
+    unset = [tokens[i + 1] for i, t in enumerate(tokens) if t == "-u"]
+    # a shell a session handed its markers to does not lend them to the resumed one: what a
+    # session puts in its tools' shells, and a background job's credentials
+    lent = {
+        "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_SESSION_ID", "CLAUDE_EFFORT", "CLAUDE_PID",
+        "CLAUDE_CODE_SESSION_ACCESS_TOKEN", "CLAUDE_BG_RV_AUTH", "CLAUDE_BG_PTY_AUTH",
+        "CLAUDE_BG_SESSION_PERMISSION_RULES",
+    }  # fmt: skip
+    assert lent <= set(unset)
+    assert set(unset) <= {*claude_env.SESSION_VARS, "CLAUDE_PROFILE", "ANTHROPIC_API_KEY"}
+    assert f"CLAUDE_CONFIG_DIR={tmp_path}" in tokens
+    assert (
+        "SOME_SETTING" not in line and "CLAUDE_BG_BACKEND" not in line
+    )  # nothing of ours
+    assert (
+        tokens[tokens.index("--resume") + 1] == "11111111-2222-3333-4444-555555555555"
+    )
+    assert len(line) < len(pane)
+
+
+def test_a_line_for_a_person_drops_a_bypass_root_has_only_through_this_process(
+    tmp_path, monkeypatch
+):
+    """Root here may bypass under IS_SANDBOX; the person's shell is not known to have it."""
+    from xa import claude_env, sessions
+
+    monkeypatch.setenv(claude_env.SANDBOX_VAR, "1")
+    pane, pane_warning = sessions.resume_shell_command(
+        _facts(), claude_home=tmp_path, euid=0
+    )
+    line, warning = sessions.resume_shell_command(
+        _facts(), claude_home=tmp_path, euid=0, for_person=True
+    )
+    assert pane_warning is None and "--dangerously-skip-permissions" in pane
+    assert "IS_SANDBOX=1" in pane
+    assert "--dangerously-skip-permissions" not in line
+    assert warning and "IS_SANDBOX=1" in warning and "add the flag" in warning
+
+
+def test_a_line_without_exec_keeps_a_telemetry_export_out_of_the_shell():
+    from pathlib import Path
+
+    from xa import claude_cli as ccli
+
+    class _Telemetry:
+        def traces(self):
+            return None
+
+        def shell_export(self):
+            return "export OTEL_EXPORTER_OTLP_HEADERS=x"
+
+    line = ccli.launch_command(
+        "/w",
+        ["claude"],
+        claude_home=Path("/h/.claude"),
+        telemetry=_Telemetry(),
+        exec_=False,
+    )
+    assert line.startswith("( export ") and line.endswith(" )")
+    pane = ccli.launch_command(
+        "/w", ["claude"], claude_home=Path("/h/.claude"), telemetry=_Telemetry()
+    )
+    assert pane.startswith("export ") and " && exec " in pane

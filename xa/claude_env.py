@@ -109,6 +109,42 @@ SESSION_VARS = (
     "CLAUDE_SESSION_ID",
 )
 
+#: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS`
+#: a shell of theirs can inherit from a session and that would make the resumed one run as
+#: another (its identity, sockets and tokens, its parent and attendance, its effort, a
+#: background job's credentials and permission rules). A session exports these to its tools'
+#: shells, and a tmux server or a terminal started from one hands them on. Left off, to keep
+#: the line short, is the background dispatcher's own bookkeeping (timings, tiers, origins),
+#: which changes nothing about who the session is.
+PASTE_MARKERS = (
+    "CLAUDECODE",
+    "CLAUDE_BG_AUTH_SNAPSHOT_PATH",
+    "CLAUDE_BG_CLAIM_AUTH",
+    "CLAUDE_BG_PTY_AUTH",
+    "CLAUDE_BG_RENDEZVOUS_SOCK",
+    "CLAUDE_BG_RV_AUTH",
+    "CLAUDE_BG_SESSION_PERMISSION_RULES",
+    "CLAUDE_BG_SOCKET_TOKENS_PATH",
+    "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_CLOUD_SESSION_ID",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_REMOTE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_KIND",
+    "CLAUDE_CODE_SESSION_NAME",
+    "CLAUDE_CODE_SSE_PORT",
+    "CLAUDE_EFFORT",
+    "CLAUDE_PID",
+    "CLAUDE_PROJECT_DIR",
+    "CLAUDE_SESSION_ID",
+)
+
 #: Under this variable (``"1"``) Claude Code accepts the bypass flag from root.
 #: :func:`env_prefix` hands it on and never unsets it: a launcher may set it.
 SANDBOX_VAR = "IS_SANDBOX"
@@ -408,14 +444,29 @@ def env_prefix(
 
 
 def account_env_tokens(
-    home, *, environ: Optional[dict] = None, telemetry: Optional[OtlpTraces] = None
+    home,
+    *,
+    environ: Optional[dict] = None,
+    markers: Sequence[str] = SESSION_VARS,
+    telemetry: Optional[OtlpTraces] = None,
 ) -> list[str]:
     """The ``env`` prefix that runs a command under ``home``'s account, markers stripped.
+
+    ``environ`` (default ``os.environ``) is the environment the line is made from, and
+    ``markers`` the session markers it unsets (:func:`env_prefix`): ``environ={}`` and
+    ``markers=PASTE_MARKERS`` give the short prefix for a line a person pastes in a shell
+    of theirs. Made from no environment, it cannot tell the person's account label from
+    another's, so it unsets ``CLAUDE_PROFILE`` too.
 
     >>> toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})
     >>> toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])
     ('CLAUDE_CONFIG_DIR=/h/b', True)
+    >>> account_env_tokens('/h/b', environ={}, markers=())
+    ['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
     """
     return env_prefix(
-        child_env(environ, home=home), environ=environ, telemetry=telemetry
+        child_env(environ, home=home),
+        environ=environ,
+        markers=markers,
+        telemetry=telemetry,
     )
