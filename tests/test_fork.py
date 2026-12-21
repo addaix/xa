@@ -369,9 +369,57 @@ def test_an_error_shows_a_quoted_item_with_its_quotes():
         fk.parse_split('a=x; c, "q;r"')
 
 
-def test_the_placeholder_characters_are_refused_in_a_spec():
-    with pytest.raises(ValueError, match="U\\+E000"):
-        fk.parse_split("a=x\ue0000\ue001")
+def test_private_use_characters_in_a_spec_are_kept():
+    """#54: they were refused, as the placeholders were made of two of them."""
+    (a,) = fk.parse_split('a=x\ue0000\ue001, "y;z"')
+    assert a.items == ("x\ue0000\ue001", "y;z")
+
+
+@pytest.mark.parametrize(
+    "spec",
+    ['a=12" pipe,"; b=3"', 'a=x, "; b=1"', 'a=x, ";k=v"', 'a=5" and 6" pipe,"; b=3"', 'a=x, " ; b-c = 1"'],
+)
+def test_a_quoted_item_that_may_be_another_group_is_refused(spec):
+    """#54 and its review: ``,"; b=`` reads two ways, and either guess starts a wrong session."""
+    with pytest.raises(ValueError, match="reads two ways"):
+        fk.parse_split(spec)
+
+
+def test_quoted_items_that_do_not_begin_a_group_are_kept():
+    assert fk.parse_split('a=one, "x;y"; b=two')[0].items == ("one", "x;y")
+    assert fk.parse_split('a="u;v=w", "x,y"')[0].items == ("u;v=w", "x,y")
+    assert fk.parse_split('a="; b=1"')[0].items == ("; b=1",)  # right after name=: one reading
+
+
+@pytest.mark.parametrize(
+    "spec, items",
+    [
+        ('a=the 12" screen, "https://x.org/?q=1;r=2"', [('the 12" screen', "https://x.org/?q=1;r=2")]),
+        ('a=12", "x;y"; b=z', [('12"', "x;y"), ("z",)]),
+        ('a=b"c, "d;e"', [('b"c', "d;e")]),
+        ('a=12" pipe, x, "y;z"', [('12" pipe', "x", "y;z")]),
+        ('a="1;2", 12" thing, "x;y"', [("1;2", '12" thing', "x;y")]),
+    ],
+)  # fmt: skip
+def test_an_inch_mark_leaves_later_quoted_items_quoted(spec, items):
+    """#55 review: counting quotes turned quoting off for the rest of a group."""
+    assert [g.items for g in fk.parse_split(spec)] == items
+
+
+def test_a_quoted_item_in_a_group_name_keeps_its_quotes_in_the_error():
+    with pytest.raises(ValueError, match='x,"y",z'):
+        fk.parse_split('x,"y",z=w')
+
+
+def test_a_long_brief_reports_the_length_it_checked():
+    item = "x" * (fk.MAX_BRIEF_CHARS + 1)
+    with pytest.raises(ValueError) as err:
+        fk.mk_brief(
+            fk.Group("g", (item,)), source_name="t", source_id="s", claude_session_id="s",
+            source_cwd="/w", source_home="/h",
+        )  # fmt: skip
+    counted = int(str(err.value).split(" is ")[1].split()[0])
+    assert fk.MAX_BRIEF_CHARS < counted < fk.MAX_BRIEF_CHARS + 300
 
 
 def test_the_ask_line_does_not_take_the_items_room():
