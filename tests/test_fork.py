@@ -598,3 +598,15 @@ def test_a_drive_relative_path_is_named_from_that_drives_current_folder(monkeypa
     drive = fk.Path.cwd().drive
     monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: True)
     assert fk._unsearchable(fk.Path(f"{drive}x/y.md")).is_absolute()
+
+
+def test_a_folder_above_an_unnamed_current_one_is_named_as_written(monkeypatch):
+    """#63 review: with the current folder unnameable, ``..`` was taken from ``.`` and lost."""
+
+    def unnamed():
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(fk.Path, "cwd", staticmethod(unnamed))
+    monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: fk.Path(p) != fk.Path(".."))
+    monkeypatch.setattr(fk.os.path, "isdir", lambda p: True)
+    assert fk._unsearchable(fk.Path("../x.md")) == fk.Path("..")

@@ -225,8 +225,9 @@ def _is_file(path: Path) -> bool:
 
 def _from(here: Path, relative: Path) -> Path:
     """``relative`` named from the folder ``here``, its leading ``..`` taken as the folders
-    above ``here`` (a real path, as ``Path.cwd()`` gives it, so no link can send them
-    elsewhere).
+    above ``here``. ``here`` is ``Path.cwd()``: a real path on Linux and macOS, so no link
+    can send them elsewhere; on Windows it keeps a junction as named, and Windows reads
+    ``..`` by the name too, so the folder named is still the one meant.
 
     >>> _from(Path("/p/c"), Path("../c/sub")).as_posix(), _from(Path("/p/c"), Path(".")).as_posix()
     ('/p/c/sub', '/p/c')
@@ -265,9 +266,10 @@ def _unsearchable(path: Path) -> Path:
         way = [Path("."), *(p for p in reversed(path.parents) if p != Path("."))]
         try:
             here = Path.cwd()
-        except OSError:  # the current folder is gone, or we cannot name it
-            here = Path(".")
-        named = [_from(here, p) for p in way]
+        except OSError:  # gone, or not ours to name (macOS: EPERM in a protected folder)
+            named = way  # as written: ``..`` taken lexically from ``.`` would lose a level
+        else:
+            named = [_from(here, p) for p in way]
     deepest = named[0]
     for folder, name in zip(way, named):
         if not os.path.isdir(folder):
