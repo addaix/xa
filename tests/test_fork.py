@@ -504,9 +504,10 @@ def test_a_quoted_item_holding_a_group_further_in_is_one_item():
     )
 
 
-def test_a_folder_that_cannot_be_searched_says_so(monkeypatch):
+def test_a_folder_that_cannot_be_searched_says_so(monkeypatch, tmp_path):
     """#58: run from a folder the user cannot search, the file check's PermissionError
-    reached the user as a bare errno; it now says what to do."""
+    reached the user as a bare errno; it now says what to do. With no folder refused on
+    the way, the deepest one there is named, never one that is not (#60)."""
 
     def refused(self, *a, **k):
         raise PermissionError(13, "Permission denied", str(self))
@@ -516,11 +517,49 @@ def test_a_folder_that_cannot_be_searched_says_so(monkeypatch):
         fk.parse_split("a=one; b=two")
     assert str(inline.value).endswith(f"check that you can search {fk.Path.cwd()}")
     with pytest.raises(PermissionError) as a_path:
-        fk.parse_split("/srv/private-xa58/split.md")
-    private = fk.Path("/srv/private-xa58").absolute()  # a drive letter in front on Windows
-    assert str(a_path.value).endswith(f"check that you can search {private}")
-    monkeypatch.setattr(fk.os, "access", lambda p, mode: p != private.parent)
+        fk.parse_split(str(tmp_path / "private-xa58" / "split.md"))
+    assert str(a_path.value).endswith(f"check that you can search {tmp_path}")
+    # a drive letter in front on Windows
+    private = fk.Path("/srv/private-xa58").absolute()
+    monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: p != private.parent)
     monkeypatch.setattr(fk.os.path, "isdir", lambda p: True)
     with pytest.raises(PermissionError) as above:
-        fk.parse_split("/srv/private-xa58/split.md")
-    assert str(above.value).endswith(f"check that you can search {private.parent}")  # the first
+        fk.parse_split(str(private / "split.md"))
+    # the first refused on the way
+    assert str(above.value).endswith(f"check that you can search {private.parent}")
+
+
+@pytest.mark.parametrize("spec", ["a=one; b=two", "x.md", "sub/x.md"])
+def test_a_relative_spec_names_the_current_folder_not_one_above_it(monkeypatch, spec):
+    """#60: a relative lookup starts in the current folder and never passes through the
+    folders above it, so a refused folder above it is not the cause."""
+    here = fk.Path.cwd()
+
+    def refused(self, *a, **k):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    # the current folder, asked relatively, and the one above it
+    refuse = {fk.Path("."), here.parent}
+    monkeypatch.setattr(fk.Path, "stat", refused)
+    monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: fk.Path(p) not in refuse)
+    monkeypatch.setattr(fk.os.path, "isdir", lambda p: True)
+    with pytest.raises(PermissionError) as err:
+        fk.parse_split(spec)
+    assert str(err.value).endswith(f"check that you can search {here}")
+    refuse = {fk.Path("sub")}
+    with pytest.raises(PermissionError) as below:
+        fk.parse_split("sub/x.md")
+    assert str(below.value).endswith(f"check that you can search {here / 'sub'}")
+
+
+def test_the_effective_user_is_asked(monkeypatch):
+    """#60: started setuid (real and effective users differ), os.access asked the real one."""
+    asked = []
+    monkeypatch.setattr(fk.os, "access", lambda p, mode, **k: asked.append(k) or True)
+    monkeypatch.setattr(fk.os, "supports_effective_ids", {fk.os.access})
+    fk._unsearchable(fk.Path("x.md"))
+    assert asked == [{"effective_ids": True}]
+    asked.clear()
+    monkeypatch.setattr(fk.os, "supports_effective_ids", set())  # Windows
+    fk._unsearchable(fk.Path("x.md"))
+    assert asked == [{}]
