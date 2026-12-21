@@ -95,6 +95,15 @@ def supported_cli_flags(
     cached = _flags_cache.get(claude_bin)
     if cached is not None and time.time() - cached[0] < ttl_sec:
         return cached[1]
+    text = _help_text(claude_bin)
+    if text is None:
+        return frozenset()
+    _remember_help(claude_bin, text)
+    return _flags_cache[claude_bin][1]
+
+
+def _help_text(claude_bin: str) -> Optional[str]:
+    """What ``<claude_bin> --help`` prints, or ``None`` when it cannot be run."""
     try:
         out = subprocess.run(
             [claude_bin, "--help"],
@@ -104,10 +113,20 @@ def supported_cli_flags(
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired, ValueError):
-        return frozenset()
-    flags = frozenset(re.findall(r"--[a-z][a-z0-9-]*", out.stdout + out.stderr))
-    _flags_cache[claude_bin] = (time.time(), flags)
-    return flags
+        return None
+    return out.stdout + out.stderr
+
+
+def _remember_help(claude_bin: str, text: str) -> None:
+    """Cache the flags and the subcommands of one ``--help``: one probe serves both."""
+    now = time.time()
+    _flags_cache[claude_bin] = (now, frozenset(re.findall(r"--[a-z][a-z0-9-]*", text)))
+    section = text.partition("\nCommands:")[2]
+    listed = re.findall(
+        r"^  ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)", section, re.MULTILINE
+    )
+    names = frozenset(n for entry in listed for n in entry.split("|"))  # an alias too
+    _commands_cache[claude_bin] = (now, names)
 
 
 _commands_cache: dict[str, tuple[float, frozenset[str]]] = {}
@@ -121,23 +140,11 @@ def cli_subcommands(
     cached = _commands_cache.get(claude_bin)
     if cached is not None and time.time() - cached[0] < ttl_sec:
         return cached[1]
-    try:
-        out = subprocess.run(
-            [claude_bin, "--help"],
-            capture_output=True,
-            text=True,
-            timeout=15.0,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired, ValueError):
+    text = _help_text(claude_bin)
+    if text is None:
         return frozenset()
-    section = (out.stdout + out.stderr).partition("\nCommands:")[2]
-    listed = re.findall(
-        r"^  ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)", section, re.MULTILINE
-    )
-    names = frozenset(n for entry in listed for n in entry.split("|"))  # an alias too
-    _commands_cache[claude_bin] = (time.time(), names)
-    return names
+    _remember_help(claude_bin, text)
+    return _commands_cache[claude_bin][1]
 
 
 def refuse_subcommand_prompt(prompt: Optional[str], *, commands: Iterable[str]) -> None:
@@ -529,14 +536,14 @@ def prepare_spawn(
     left waiting on it; off by default, since trusting a folder lets it run its hooks.
     ``prompt`` is the session's first message (see :func:`_claude_argv`).
     """
+    if prompt:  # before anything is changed for a spawn it refuses (the folder's trust)
+        refuse_subcommand_prompt(prompt, commands=cli_subcommands(claude_bin))
     if not Path(cwd).is_dir():
         raise FileNotFoundError(f"cwd does not exist: {cwd}")
     if trust_folder:
         from xa.trust import preseed_trust
 
         preseed_trust(cwd, claude_home=Path(claude_home))
-    if prompt:
-        refuse_subcommand_prompt(prompt, commands=cli_subcommands(claude_bin))
     supported = supported_cli_flags(claude_bin)
     argv, skipped = _claude_argv(
         claude_bin,

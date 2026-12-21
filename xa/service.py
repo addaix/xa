@@ -180,7 +180,7 @@ class Captcha:
 #: session file is rewritten, so a bare read would always miss.
 RC_ENABLE_TIMEOUT_SEC = 15.0
 
-_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,48}$")
+_NAME_RE = re.compile(rf"^[A-Za-z0-9_.-]{{1,{tm.NAME_MAX_CHARS}}}$")
 
 # Model / effort values ride into a shell command (shlex-quoted, so this
 # is defense-in-depth plus early typo feedback). Permissive enough for

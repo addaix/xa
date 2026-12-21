@@ -10,8 +10,10 @@ never copied.
 The split spec, inline or in a file:
 
 - inline, groups separated by ``;``, each ``name=item, item``:
-  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. An item that holds a
-  ``;`` or a ``,`` (a URL with a query) goes in double quotes: ``a="https://x?q=1,2"``.
+  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in
+  double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;
+  a quote anywhere else is just a character (``a=the 12" screen``), and a quoted item
+  cannot hold a double quote itself.
 - a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a
   ``cwd: <dir>`` line for that group (a relative one is read from the file's folder)::
 
@@ -24,6 +26,8 @@ The split spec, inline or in a file:
 [('a', ('one', 'two')), ('b', ('three',))]
 >>> parse_split('a="https://x.org/?q=1,2;3", two')[0].items
 ('https://x.org/?q=1,2;3', 'two')
+>>> [g.items for g in parse_split('a=the 12" screen; b=the 6" pipe')]
+[('the 12" screen',), ('the 6" pipe',)]
 """
 
 from __future__ import annotations
@@ -35,12 +39,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from xa.tmux import NAME_MAX_CHARS as MAX_SESSION_NAME_CHARS
+
 #: the longest brief sent as a first message: a brief points, it never carries the work
 MAX_BRIEF_CHARS = 4000
 #: a group name becomes part of a tmux session name: letters, digits, ``-`` and ``_``
 _GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
-#: the longest session name xa accepts (its ``[A-Za-z0-9_.-]{1,48}`` names)
-MAX_SESSION_NAME_CHARS = 48
+#: a whole item in double quotes, right after ``=``, ``,`` or ``;`` and up to the next one
+_QUOTED_ITEM = re.compile(r'(?<=[=,;])(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
 #: what makes a spec look like a file's path rather than the inline form
 _PATH_LIKE = re.compile(r"^[~./]|[/\\]|\.(md|txt)$")
 
@@ -76,39 +82,25 @@ def _group(name: str, items: Iterable[str], *, cwd: Optional[str] = None) -> Gro
     return Group(name, items, cwd)
 
 
-def _split_unquoted(text: str, sep: str) -> list[str]:
-    """``text`` split at each ``sep`` outside double quotes (the quotes are kept)."""
-    parts, current, quoted = [], [], False
-    for char in text:
-        if char == '"':
-            quoted = not quoted
-        if char == sep and not quoted:
-            parts.append("".join(current))
-            current = []
-        else:
-            current.append(char)
-    if quoted:
-        raise ValueError(
-            f"split spec: a double quote is not closed in {text.strip()!r}"
-        )
-    return [*parts, "".join(current)]
-
-
-def _unquoted(item: str) -> str:
-    item = item.strip()
-    return item[1:-1] if len(item) >= 2 and item[0] == item[-1] == '"' else item
-
-
 def _parse_inline(spec: str) -> list[Group]:
+    kept: list[str] = []
+
+    def keep(m: re.Match) -> str:  # a quoted item, out of the way of the separators
+        kept.append(m[2])
+        return f"{m[1]}\ue000{len(kept) - 1}\ue001"
+
+    def back(text: str) -> str:
+        return re.sub(r"\ue000(\d+)\ue001", lambda m: kept[int(m[1])], text)
+
     groups = []
-    for part in (p for p in _split_unquoted(spec, ";") if p.strip()):
+    for part in (p for p in _QUOTED_ITEM.sub(keep, spec).split(";") if p.strip()):
         name, sep, items = part.partition("=")
         if not sep:
             raise ValueError(
-                f"split group {part.strip()!r}: write name=item, item "
+                f"split group {back(part).strip()!r}: write name=item, item "
                 "(or give the path of a split file)"
             )
-        groups.append(_group(name, map(_unquoted, _split_unquoted(items, ","))))
+        groups.append(_group(back(name), (back(i) for i in items.split(","))))
     return groups
 
 
@@ -193,11 +185,12 @@ def mk_brief(
     ...                source_id='0b5e7c1a', claude_session_id='0b5e7c1a',
     ...                source_cwd='/w', others=['parser'],
     ...                transcript_path='/h/projects/-w/0b5e7c1a.jsonl', source_home='/h'))
+    ... # doctest: +ELLIPSIS
     Forked from session triage (0b5e7c1a) by xa fork, as group 'docs'. Your item:
     - rewrite the README
     <BLANKLINE>
     The other groups (parser) went to sessions of their own: leave their items alone.
-    For the context behind an item, read the source session (`xa info 0b5e7c1a`) or its transcript (/h/projects/-w/0b5e7c1a.jsonl). To ask it a question, ask a copy: `cd /w && CLAUDE_CONFIG_DIR=/h claude -p --resume 0b5e7c1a --fork-session "<question>"`. Do not wait on it or write to it.
+    For the context behind an item, read the source session (`xa info 0b5e7c1a`) or its transcript (/h/projects/-w/0b5e7c1a.jsonl). To ask it a question, ask a copy: `cd /w && env -u CLAUDECODE ... -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h claude -p --resume 0b5e7c1a --fork-session "<question>"`. Do not wait on it or write to it.
     """
     lines = [
         f"Forked from session {source_name} ({source_id}) by xa fork, as group "
@@ -213,9 +206,18 @@ def mk_brief(
         )
     ask = ""
     if claude_session_id:
+        from xa.claude_env import PASTE_MARKERS, account_env_tokens
+
+        # the source's account as xa runs it (the default home unsets CLAUDE_CONFIG_DIR),
+        # and without the asking session's own markers, which would make the copy run as it
+        account = (
+            account_env_tokens(source_home, environ={}, markers=PASTE_MARKERS)
+            if source_home
+            else []
+        )
         command = (
             (f"cd {shlex.quote(source_cwd)} && " if source_cwd else "")
-            + (f"CLAUDE_CONFIG_DIR={shlex.quote(source_home)} " if source_home else "")
+            + "".join(f"{shlex.quote(t)} " for t in account)
             + f'claude -p --resume {shlex.quote(claude_session_id)} --fork-session "<question>"'
         )
         ask = f" To ask it a question, ask a copy: `{command}`."

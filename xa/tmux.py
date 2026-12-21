@@ -155,6 +155,10 @@ def kill_pane(ref: str, *, binary: str = DEFAULT_TMUX_BIN) -> None:
         raise RuntimeError(f"tmux kill-pane failed: {out.stderr.strip()}")
 
 
+#: the longest session name xa accepts: its names match ``[A-Za-z0-9_.-]{1,48}``
+NAME_MAX_CHARS = 48
+
+
 def rename_session(
     old_name: str, new_name: str, *, binary: str = DEFAULT_TMUX_BIN
 ) -> None:

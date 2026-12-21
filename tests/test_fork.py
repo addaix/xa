@@ -193,8 +193,22 @@ def test_a_missing_split_is_an_error(capsys):
 def test_an_item_in_double_quotes_keeps_its_semicolons_and_commas():
     (a, b) = fk.parse_split('a="https://x.org/?q=1,2;3", two; b=three')
     assert a.items == ("https://x.org/?q=1,2;3", "two") and b.items == ("three",)
-    with pytest.raises(ValueError, match="not closed"):
-        fk.parse_split('a="open, b')
+    assert fk.parse_split('a=x, "y, z"')[0].items == ("x", "y, z")
+
+
+@pytest.mark.parametrize(
+    "spec, items",
+    [
+        ('a=mount the 12" screen; b=order the 6" pipe', [('mount the 12" screen',), ('order the 6" pipe',)]),
+        ('a=fix the 3" gap, check 2" bolt', [('fix the 3" gap', 'check 2" bolt')]),
+        ('a=5" screen, b', [('5" screen', "b")]),
+        ('a="open, b', [('"open', "b")]),
+        ('a=say "hi", x', [('say "hi"', "x")]),
+    ],
+)  # fmt: skip
+def test_a_quote_that_is_not_around_a_whole_item_is_a_character(spec, items):
+    """#49 review: a quote anywhere began quoting, so two inch marks joined two groups."""
+    assert [g.items for g in fk.parse_split(spec)] == items
 
 
 def test_a_spec_file_that_is_not_there_is_named_as_such():
@@ -228,10 +242,25 @@ def test_the_brief_says_how_an_agent_asks_a_copy_from_its_shell():
     )
     assert "(/h/projects/-w/sid-1.jsonl)" in brief
     command = brief.split("ask a copy: `")[1].split("`")[0]
-    assert shlex.split(command) == [
-        "cd", "/w x", "&&", "CLAUDE_CONFIG_DIR=/h", "claude", "-p", "--resume", "sid-1",
-        "--fork-session", "<question>",
+    argv = shlex.split(command)
+    assert argv[:3] == ["cd", "/w x", "&&"] and "CLAUDE_CONFIG_DIR=/h" in argv
+    assert argv[argv.index("claude") :] == [
+        "claude", "-p", "--resume", "sid-1", "--fork-session", "<question>",
     ]  # fmt: skip
+
+
+def test_a_source_on_the_default_account_is_asked_without_a_config_dir(monkeypatch):
+    """#49 review: CLAUDE_CONFIG_DIR=<the default home> reads another .claude.json."""
+    from xa import claude_fs as cfs
+
+    home = str(cfs.DEFAULT_CLAUDE_HOME)
+    brief = fk.mk_brief(
+        fk.Group("docs", ("a",)), source_name="t", source_id="sid-1",
+        claude_session_id="sid-1", source_cwd="/w", source_home=home,
+    )  # fmt: skip
+    argv = shlex.split(brief.split("ask a copy: `")[1].split("`")[0])
+    assert not any(a.startswith("CLAUDE_CONFIG_DIR=") for a in argv)
+    assert ("-u", "CLAUDE_CONFIG_DIR") in zip(argv, argv[1:])
 
 
 def _session(id, name):
@@ -294,13 +323,16 @@ def test_the_dry_run_command_keeps_the_timeout(monkeypatch, capsys):
 
 def test_a_prompt_that_is_a_claude_command_name_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(ccli, "cli_subcommands", lambda *a, **k: frozenset({"update"}))
+    trusted = []
+    monkeypatch.setattr("xa.trust.preseed_trust", lambda *a, **k: trusted.append(a))
     work = tmp_path / "w"
     work.mkdir()
     with pytest.raises(ValueError, match="name of a claude command"):
         ccli.prepare_spawn(
             "n1", cwd=str(work), claude_bin="claude", claude_home=tmp_path / ".claude",
-            prompt=" update ",
+            prompt=" update ", trust_folder=True,
         )  # fmt: skip
+    assert trusted == []  # refused before the folder was trusted
 
 
 def test_the_subcommands_are_read_from_the_help(monkeypatch):
@@ -312,9 +344,14 @@ def test_the_subcommands_are_read_from_the_help(monkeypatch):
         "  mcp [options]          Manage MCP\n"
     )
     monkeypatch.setattr(ccli, "_commands_cache", {})
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=help_text, stderr=""),
-    )
+    monkeypatch.setattr(ccli, "_flags_cache", {})
+    runs = []
+
+    def run(*a, **k):
+        runs.append(a)
+        return subprocess.CompletedProcess(a, 0, stdout=help_text, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
     assert ccli.cli_subcommands("claude-x") == {"doctor", "update", "upgrade", "mcp"}
+    assert "--print" in ccli.supported_cli_flags("claude-x")
+    assert len(runs) == 1  # one --help serves both
