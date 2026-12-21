@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Iterable, Iterator, Literal, Mapping, Optional, Sequence
+from typing import Iterable, Iterator, Literal, Mapping, Optional
 
 from xa import claude_cli as ccli
 from xa import claude_env as cenv
@@ -389,6 +389,7 @@ def launch_opts(
     claude_home: Path = cfs.DEFAULT_CLAUDE_HOME,
     permission_mode: Optional[str] = None,
     euid: Optional[int] = None,
+    environ: Optional[dict] = None,
 ) -> tuple[dict, Optional[str]]:
     """``(resume kwargs, warning)`` that bring ``facts`` back as it was launched.
 
@@ -396,13 +397,17 @@ def launch_opts(
     below the account's ``effortLevel``, and the issue asked for the model.
     ``permission_mode`` (``''``: claude's default) replaces the recorded mode,
     bypass is then not allowed and there is no warning; ``euid`` stands in for
-    the process's own when deciding whether bypass is refused.
+    the process's own, and ``environ`` (default ``os.environ``) for the environment
+    claude will start in, when deciding whether bypass is refused.
     """
     from xa.claude_env import resume_permission
 
     if permission_mode is None:
         mode, allow, warning = resume_permission(
-            facts.permission_mode, bypass_seen=facts.bypass_seen, euid=euid
+            facts.permission_mode,
+            bypass_seen=facts.bypass_seen,
+            euid=euid,
+            environ=environ,
         )
     else:
         mode, allow, warning = permission_mode, False, None
@@ -422,9 +427,7 @@ def resume_shell_command(
     remote_control: bool = False,
     permission_mode: Optional[str] = None,
     euid: Optional[int] = None,
-    environ: Optional[dict] = None,
-    markers: Sequence[str] = cenv.SESSION_VARS,
-    exec_: bool = True,
+    for_person: bool = False,
 ) -> tuple[str, Optional[str]]:
     """``(shell command, warning)`` that resumes ``facts``' session as it was launched.
 
@@ -434,9 +437,13 @@ def resume_shell_command(
     command is for a fresh shell and carries no secret. It never runs ``claude_bin``:
     every flag is written, so run it where that claude is new enough
     (:func:`xa.claude_cli.prepare_spawn` is what probes). ``warning`` is what had to
-    be dropped (bypass refused to root), else ``None``. ``environ``, ``markers`` and
-    ``exec_`` are :func:`xa.claude_cli.launch_command`'s: the defaults suit a pane;
-    ``environ={}, markers=(), exec_=False`` give a short line a person pastes.
+    be dropped (bypass refused to root), else ``None``.
+
+    The line suits a pane by default. ``for_person`` makes it one a person pastes in a
+    shell of theirs: short (only :data:`xa.claude_env.PASTE_MARKERS` unset, nothing copied
+    from this process's environment) and without ``exec``, so quitting claude leaves their
+    shell open. Nothing of this process's environment is assumed of theirs either: a bypass
+    root may only use under ``IS_SANDBOX`` is dropped, with the warning.
 
     >>> from xa.claude_fs import LaunchFacts
     >>> f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)
@@ -444,11 +451,13 @@ def resume_shell_command(
     >>> cmd.startswith("cd '/w x' && exec env"), '--resume s1' in cmd, warning
     (True, True, None)
     """
+    environ = {} if for_person else None
     opts, warning = launch_opts(
         facts,
         claude_home=Path(claude_home),
         permission_mode=permission_mode,
         euid=euid,
+        environ=environ,
     )
     target = cwd or facts.cwd
     if not target:
@@ -465,8 +474,8 @@ def resume_shell_command(
         argv,
         claude_home=Path(claude_home),
         environ=environ,
-        markers=markers,
-        exec_=exec_,
+        markers=cenv.PASTE_MARKERS if for_person else cenv.SESSION_VARS,
+        exec_=not for_person,
     )
     return line, warning
 

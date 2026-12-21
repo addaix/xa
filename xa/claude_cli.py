@@ -404,8 +404,10 @@ def launch_command(
     The defaults suit a pane this process spawns: every session marker unset, the
     ``CLAUDE*`` names of this process's environment (``environ``, default ``os.environ``)
     stated, and ``exec``, so the pane ends with claude. A line a person pastes wants
-    ``environ={}, markers=(), exec_=False``: a short ``env`` list, and quitting claude
-    leaves their shell (a terminal tab, an ssh connection) open.
+    ``environ={}, markers=cenv.PASTE_MARKERS, exec_=False``: a short ``env`` list, and
+    quitting claude leaves their shell (a terminal tab, an ssh connection) open. Without
+    ``exec`` a telemetry export would outlive claude in that shell, so the line then runs in
+    a subshell.
 
     >>> launch_command('/w', ['claude'], claude_home=Path('/h/.claude'), environ={},
     ...                markers=(), exec_=False)
@@ -426,7 +428,8 @@ def launch_command(
     # the export runs before the cd: ``python -m xa`` puts the cwd on sys.path, and the
     # session's folder is not trusted code
     head = (f"{export} && " if export else "") + f"cd {shlex.quote(cwd)} && "
-    return head + ("exec " if exec_ else "") + " ".join(shlex.quote(a) for a in tokens)
+    line = head + ("exec " if exec_ else "") + " ".join(shlex.quote(a) for a in tokens)
+    return f"( {line} )" if export and not exec_ else line
 
 
 def prepare_spawn(

@@ -109,6 +109,23 @@ SESSION_VARS = (
     "CLAUDE_SESSION_ID",
 )
 
+#: The markers a line a *person* pastes still unsets: the few that would make the resumed
+#: session run as another one, with its sockets and tokens. A shell may carry them without
+#: being a session's own (a tmux server started by a session hands them to every window, an
+#: editor's terminal has the SSE port, a Bash tool's shell has them all); the rest of
+#: :data:`SESSION_VARS` is plumbing a person's shell never has, left off to keep the line short.
+PASTE_MARKERS = (
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SSE_PORT",
+    "CLAUDE_PID",
+    "CLAUDE_SESSION_ID",
+)
+
 #: Under this variable (``"1"``) Claude Code accepts the bypass flag from root.
 #: :func:`env_prefix` hands it on and never unsets it: a launcher may set it.
 SANDBOX_VAR = "IS_SANDBOX"
@@ -418,7 +435,9 @@ def account_env_tokens(
 
     ``environ`` (default ``os.environ``) is the environment the line is made from, and
     ``markers`` the session markers it unsets (:func:`env_prefix`): ``environ={}`` and
-    ``markers=()`` give the short prefix for a line a person pastes in a fresh shell.
+    ``markers=PASTE_MARKERS`` give the short prefix for a line a person pastes in a shell
+    of theirs. Made from no environment, it cannot tell the person's account label from
+    another's, so it unsets ``CLAUDE_PROFILE`` too.
 
     >>> toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})
     >>> toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])
