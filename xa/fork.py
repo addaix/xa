@@ -12,8 +12,9 @@ The split spec, inline or in a file:
 - inline, groups separated by ``;``, each ``name=item, item``:
   ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in
   double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;
-  a quote anywhere else is just a character (``a=the 12" screen``), and a quoted item
-  cannot hold a double quote itself.
+  a quote anywhere else is just a character (``a=the 12" screen``), and so is one right
+  after a ``,`` when the item before it holds a quote of its own (``a=12" pipe,"``). A quoted
+  item cannot hold a double quote itself.
 - a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a
   ``cwd: <dir>`` line for that group (a relative one is read from the file's folder)::
 
@@ -21,6 +22,8 @@ The split spec, inline or in a file:
       cwd: /work/xa
       - addaix/xa#12
       - addaix/xa#14
+
+  A file item is taken as written, quotes included: it may hold ``;`` and ``,`` as it is.
 
 >>> [(g.name, g.items) for g in parse_split("a=one, two; b=three")]
 [('a', ('one', 'two')), ('b', ('three',))]
@@ -50,8 +53,9 @@ _GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 #: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to
 #: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)
 _QUOTED_ITEM = re.compile(r'((?:^|;)\s*[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
-#: what stands for a quoted item while the spec is split (refused in a spec)
-_HOLD = ("\ue000", "\ue001")
+#: where the characters that stand for a quoted item while the spec is split are taken from
+#: (the first two the spec does not hold)
+_HOLD_RANGE = range(0xE000, 0xF900)
 #: what makes a spec look like a file's path rather than the inline form
 _PATH_LIKE = re.compile(r"^[~./]|[/\\]|\.(md|txt)$")
 
@@ -87,29 +91,53 @@ def _group(name: str, items: Iterable[str], *, cwd: Optional[str] = None) -> Gro
     return Group(name, items, cwd)
 
 
-def _parse_inline(spec: str) -> list[Group]:
-    if any(c in spec for c in _HOLD):
-        raise ValueError("split spec: U+E000 and U+E001 are not allowed in it")
-    kept: list[str] = []
+def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
+    """``spec`` with each quoted item replaced by a placeholder, the items, and the two
+    characters the placeholders are made of (characters the spec does not hold).
 
-    def keep(m: re.Match) -> str:  # a quoted item, out of the way of the separators
+    A ``"`` right after a ``,`` opens no item when the group's items so far hold a quote of
+    their own: ``a=12" pipe,"; b=3"`` is two groups, not ``a`` swallowing ``b``.
+    """
+    present = set(spec)
+    free = (chr(c) for c in _HOLD_RANGE if chr(c) not in present)
+    hold = (next(free, None), next(free, None))
+    if None in hold:
+        raise ValueError("split spec: it uses every private-use character; write a split file")
+    kept: list[str] = []
+    out: list[str] = []
+    pos = start = 0
+    while m := _QUOTED_ITEM.search(spec, start):
+        if m[1] == ",":
+            group = ("".join(out) + spec[pos : m.start()]).rpartition(";")[2]
+            if group.partition("=")[2].count('"') % 2:
+                start = m.start() + 1  # the quote pairs with one before it
+                continue
+        out.append(spec[pos : m.start()])
+        out.append(f"{m[1]}{m[2]}{hold[0]}{len(kept)}{hold[1]}")
         kept.append(m[3])
-        return f"{m[1]}{m[2]}{_HOLD[0]}{len(kept) - 1}{_HOLD[1]}"
+        pos = start = m.end()
+    out.append(spec[pos:])
+    return "".join(out), kept, hold
+
+
+def _parse_inline(spec: str) -> list[Group]:
+    held, kept, hold = _hold_quoted(spec)
 
     def back(text: str, *, quoted: bool = False) -> str:
         q = '"' if quoted else ""
-        hold = re.escape(_HOLD[0]) + r"(\d+)" + re.escape(_HOLD[1])
-        return re.sub(hold, lambda m: q + kept[int(m[1])] + q, text)
+        pattern = re.escape(hold[0]) + r"(\d+)" + re.escape(hold[1])
+        return re.sub(pattern, lambda m: q + kept[int(m[1])] + q, text)
 
     groups = []
-    for part in (p for p in _QUOTED_ITEM.sub(keep, spec).split(";") if p.strip()):
+    for part in (p for p in held.split(";") if p.strip()):
         name, sep, items = part.partition("=")
         if not sep:
             raise ValueError(
                 f"split group {back(part, quoted=True).strip()!r}: write name=item, item "
                 "(or give the path of a split file)"
             )
-        groups.append(_group(back(name), (back(i) for i in items.split(","))))
+        # a quoted item in the name part keeps its quotes, so the error shows the spec as written
+        groups.append(_group(back(name, quoted=True), (back(i) for i in items.split(","))))
     return groups
 
 
@@ -238,10 +266,12 @@ def mk_brief(
     )
     brief = "\n".join(lines)
     # the items' room: the ask line is the same for every group, and not counted
-    if len(brief) - len(ask) > MAX_BRIEF_CHARS:
+    counted = len(brief) - len(ask)
+    if counted > MAX_BRIEF_CHARS:
         raise ValueError(
-            f"the brief for group {group.name!r} is {len(brief)} characters, over "
-            f"{MAX_BRIEF_CHARS}: put long items in an issue and name the issue"
+            f"the brief for group {group.name!r} is {counted} characters (not counting the "
+            f"line on asking the source), over {MAX_BRIEF_CHARS}: put long items in an issue "
+            "and name the issue"
         )
     return brief
 

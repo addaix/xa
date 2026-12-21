@@ -369,9 +369,36 @@ def test_an_error_shows_a_quoted_item_with_its_quotes():
         fk.parse_split('a=x; c, "q;r"')
 
 
-def test_the_placeholder_characters_are_refused_in_a_spec():
-    with pytest.raises(ValueError, match="U\\+E000"):
-        fk.parse_split("a=x\ue0000\ue001")
+def test_private_use_characters_in_a_spec_are_kept():
+    """#54: they were refused, as the placeholders were made of two of them."""
+    (a,) = fk.parse_split('a=x\ue0000\ue001, "y;z"')
+    assert a.items == ("x\ue0000\ue001", "y;z")
+
+
+def test_a_quote_after_an_item_with_an_inch_mark_does_not_swallow_the_next_group():
+    """#54: ``,"`` after ``12"`` read as a quoted item running into the next group."""
+    assert [(g.name, g.items) for g in fk.parse_split('a=12" pipe,"; b=3"')] == [
+        ("a", ('12" pipe', '"')),
+        ("b", ('3"',)),
+    ]
+    assert fk.parse_split('a=one, "x;y"; b=two')[0].items == ("one", "x;y")
+    assert fk.parse_split('a="u;v=w", "x,y"')[0].items == ("u;v=w", "x,y")
+
+
+def test_a_quoted_item_in_a_group_name_keeps_its_quotes_in_the_error():
+    with pytest.raises(ValueError, match='x,"y",z'):
+        fk.parse_split('x,"y",z=w')
+
+
+def test_a_long_brief_reports_the_length_it_checked():
+    item = "x" * (fk.MAX_BRIEF_CHARS + 1)
+    with pytest.raises(ValueError) as err:
+        fk.mk_brief(
+            fk.Group("g", (item,)), source_name="t", source_id="s", claude_session_id="s",
+            source_cwd="/w", source_home="/h",
+        )  # fmt: skip
+    counted = int(str(err.value).split(" is ")[1].split()[0])
+    assert fk.MAX_BRIEF_CHARS < counted < fk.MAX_BRIEF_CHARS + 300
 
 
 def test_the_ask_line_does_not_take_the_items_room():
