@@ -423,6 +423,18 @@ def test_a_long_inline_spec_is_read_inline():
     assert b.items == ("y" * 300, "p;q")
 
 
+def test_a_split_file_that_cannot_be_looked_at_is_not_read_inline(monkeypatch):
+    """#57 review: a file named ``split=a.md`` behind a permission error was read as the
+    inline group ``split``; only a name too long to look up is taken as inline."""
+
+    def denied(self):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(fk.Path, "is_file", denied)
+    with pytest.raises(PermissionError):
+        fk.parse_split("split=a.md")
+
+
 def test_a_spec_holding_every_first_private_use_character_is_read():
     """#56: one holding all of U+E000 to U+F8FF was refused, needlessly without a quote, and
     wrongly with one (the higher planes have more)."""

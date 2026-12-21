@@ -38,6 +38,7 @@ The split spec, inline or in a file:
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shlex
@@ -193,12 +194,17 @@ def _parse_file(text: str, *, folder: Optional[Path] = None) -> list[Group]:
 
 
 def _is_file(path: Path) -> bool:
-    """Whether ``path`` is a file; a name the system cannot even look up (too long, say) is
-    not one, so a long inline spec is read inline rather than refused."""
+    """Whether ``path`` is a file; a name too long to look up is not one, so a long inline
+    spec is read inline rather than refused. Any other failure to look (no permission)
+    raises: a split file read as an inline spec would start a wrong session."""
     try:
         return path.is_file()
-    except (OSError, ValueError):  # ValueError: a NUL in the name
+    except ValueError:  # a NUL in the name: no file has one
         return False
+    except OSError as e:
+        if e.errno == errno.ENAMETOOLONG:
+            return False
+        raise
 
 
 def parse_split(spec: str) -> list[Group]:
