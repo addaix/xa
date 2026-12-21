@@ -22,7 +22,7 @@ host keys Just Work. Install overhead: zero.
 | [`SSHHost`](#xa.hosts.ssh.SSHHost)(name, \*, host[, user, ...])   | Transcripts via rsync; actions via ssh exec.   |
 |-----------------------------------------------------------------------------------------|------------------------------------------------|
 
-### *class* xa.hosts.ssh.SSHHost(name, , host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
+### *class* xa.hosts.ssh.SSHHost(name, `*`, host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -39,7 +39,7 @@ Transcripts via rsync; actions via ssh exec.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
-#### spawn(name, , cwd, \*\*opts)
+#### spawn(name, `*`, cwd, \*\*opts)
 
 Spawn `tmux new-session -d 's <name>' 'cd <cwd> && exec claude'` over SSH.
 
@@ -50,7 +50,7 @@ hold an SSH connection open for up to 2 minutes).
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 Pull `<remote_claude_home>/projects/` and `/sessions/` into the cache.
 

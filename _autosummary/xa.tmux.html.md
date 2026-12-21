@@ -53,7 +53,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Minimal view of one tmux session, from `list-sessions`.
 
-### xa.tmux.capture_pane(name, , lines=200, binary='tmux')
+### xa.tmux.capture_pane(name, `*`, lines=200, binary='tmux')
 
 Return the last `lines` of the targeted pane, or ‘’ on failure.
 
@@ -75,7 +75,7 @@ on. Silently tolerates races (processes dying mid-scan) and returns
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### xa.tmux.kill_pane(ref, , binary='tmux')
+### xa.tmux.kill_pane(ref, `*`, binary='tmux')
 
 Close exactly one pane (`session:@window.%pane`), leaving its session and the
 other windows of a shared workspace alone.
@@ -83,7 +83,7 @@ other windows of a shared workspace alone.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.tmux.list_panes(, binary='tmux')
+### xa.tmux.list_panes(`*`, binary='tmux')
 
 Every pane on the server, or `[]` when no server is running.
 
@@ -93,14 +93,14 @@ ephemeral session file, so the two views join without parsing.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxPane`](#xa.tmux.TmuxPane)]
 
-### xa.tmux.list_sessions(, binary='tmux')
+### xa.tmux.list_sessions(`*`, binary='tmux')
 
 Return all live tmux sessions; empty list if server isn’t running.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxSession`](#xa.tmux.TmuxSession)]
 
-### xa.tmux.new_session(name, , command, binary='tmux')
+### xa.tmux.new_session(name, `*`, command, binary='tmux')
 
 Create a detached tmux session running `command` as its pane’s program.
 
@@ -110,14 +110,14 @@ Use `shlex.quote` for untrusted parts.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.tmux.pane_count(name, , binary='tmux')
+### xa.tmux.pane_count(name, `*`, binary='tmux')
 
 Number of panes (across all windows) in the session; 0 if gone.
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### xa.tmux.pane_current_path(name, , binary='tmux')
+### xa.tmux.pane_current_path(name, `*`, binary='tmux')
 
 Working directory of the targeted pane’s program, or None.
 
@@ -127,14 +127,14 @@ This is where a pane’s shell would run a command, which is what
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### xa.tmux.pane_pid(name, , binary='tmux')
+### xa.tmux.pane_pid(name, `*`, binary='tmux')
 
 Return the pid of the first pane’s program, or None if the session is gone.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### xa.tmux.pane_pids(name, , binary='tmux')
+### xa.tmux.pane_pids(name, `*`, binary='tmux')
 
 PIDs of every pane program in the session (all windows, all panes).
 
@@ -165,7 +165,7 @@ ref whenever you have one. Session names in xa match
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.tmux.pipe_pane_to_file(name, , path, binary='tmux')
+### xa.tmux.pipe_pane_to_file(name, `*`, path, binary='tmux')
 
 Start streaming the pane’s output to `path` (append mode).
 
@@ -188,7 +188,7 @@ to care which platform answered.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.tmux.rename_session(old_name, new_name, , binary='tmux')
+### xa.tmux.rename_session(old_name, new_name, `*`, binary='tmux')
 
 Rename a live tmux session.
 

@@ -208,6 +208,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.claude_fs.html">xa.claude_fs</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.cli.html">xa.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.config.html">xa.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/xa.fork.html">xa.fork</a></li>
 <li class="toctree-l3 has-children"><a class="reference internal" href="../../_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
@@ -634,6 +635,7 @@
     <span class="n">trust</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">iterm</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">iterm_profile</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">prompt</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.</span>
 
@@ -649,6 +651,7 @@
 <span class="sd">    :param trust: Pre-accept the workspace-trust prompt for ``cwd`` (off by default: a trusted folder may run its own hooks).</span>
 <span class="sd">    :param iterm: Open the session in an iTerm2 tab on this Mac instead of tmux.</span>
 <span class="sd">    :param iterm_profile: iTerm profile for that tab (implies ``--iterm``).</span>
+<span class="sd">    :param prompt: The session's first message (``xa fork`` writes one per group).</span>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
@@ -680,6 +683,7 @@
             <span class="n">telemetry</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
             <span class="n">trust_folder</span><span class="o">=</span><span class="n">trust</span><span class="p">,</span>
             <span class="n">panes</span><span class="o">=</span><span class="n">_iterm_panes</span><span class="p">(</span><span class="n">iterm_profile</span><span class="p">)</span> <span class="k">if</span> <span class="n">iterm</span> <span class="ow">or</span> <span class="n">iterm_profile</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
@@ -697,6 +701,126 @@
     <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">warning</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"warning:         </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">warning</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
+
+
+<div class="viewcode-block" id="fork_cmd">
+<a class="viewcode-back" href="../../_autosummary/xa.cli.html#xa.cli.fork_cmd">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fork_cmd</span><span class="p">(</span>
+    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">split</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">cwd</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">prefix</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">120.0</span><span class="p">,</span>
+    <span class="n">no_remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">model</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">effort</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">home</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">permission_mode</span><span class="p">:</span> <span class="s2">"Optional[str]"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">trust</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Start one new session per group of a split spec, each briefed with its items.</span>
+
+<span class="sd">    The brief names the source session, the group's items and how to read or resume the</span>
+<span class="sd">    source; it never copies the transcript. Sessions start on this machine, as with</span>
+<span class="sd">    ``xa spawn``.</span>
+
+<span class="sd">    :param session: The source session: full UUID, unique prefix, or its exact name.</span>
+<span class="sd">    :param split: Inline ``"name=item, item; name2=item"``, or a file of ``## name`` headings with ``- item`` lines (and an optional ``cwd:`` line).</span>
+<span class="sd">    :param dry_run: Print the briefs and the spawn commands; start nothing.</span>
+<span class="sd">    :param cwd: Working directory for groups that name none (default: the source's).</span>
+<span class="sd">    :param prefix: Session names are ``&lt;prefix&gt;-&lt;group&gt;`` (default: the source's name).</span>
+<span class="sd">    :param timeout: Seconds to wait for each bridge URL.</span>
+<span class="sd">    :param no_remote_control: Spawn without passing ``--remote-control``.</span>
+<span class="sd">    :param model: Per-session ``claude --model`` (omitted → claude's default).</span>
+<span class="sd">    :param effort: Per-session ``claude --effort`` (omitted → claude's default).</span>
+<span class="sd">    :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).</span>
+<span class="sd">    :param permission_mode: ``claude --permission-mode`` (``bypass`` → ``--dangerously-skip-permissions``).</span>
+<span class="sd">    :param trust: Pre-accept the workspace-trust prompt for each cwd.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">fork</span> <span class="k">as</span> <span class="n">fk</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux</span> <span class="k">as</span> <span class="n">tm</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">split</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="s2">"error: --split is required (e.g. --split 'a=item, item; b=item')"</span><span class="p">,</span>
+            <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">_session_by_id_or_name</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
+        <span class="n">groups</span> <span class="o">=</span> <span class="n">fk</span><span class="o">.</span><span class="n">parse_split</span><span class="p">(</span><span class="n">split</span><span class="p">)</span>
+        <span class="n">plans</span> <span class="o">=</span> <span class="n">fk</span><span class="o">.</span><span class="n">plan_fork</span><span class="p">(</span>
+            <span class="n">groups</span><span class="p">,</span>
+            <span class="n">source_name</span><span class="o">=</span><span class="n">source</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="n">source</span><span class="o">.</span><span class="n">id</span><span class="p">[:</span><span class="mi">8</span><span class="p">],</span>
+            <span class="n">source_id</span><span class="o">=</span><span class="n">source</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+            <span class="n">source_cwd</span><span class="o">=</span><span class="n">source</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span>
+            <span class="n">claude_session_id</span><span class="o">=</span><span class="n">source</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span>
+            <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
+            <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">,</span>
+            <span class="n">taken</span><span class="o">=</span><span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">()},</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="n">_explicit_permission_mode</span><span class="p">(</span><span class="n">permission_mode</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">:</span>
+            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"xa"</span><span class="p">,</span> <span class="s2">"spawn"</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="s2">"--name"</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">flag</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span>
+                <span class="p">(</span><span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">"--effort"</span><span class="p">,</span> <span class="n">effort</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">"--home"</span><span class="p">,</span> <span class="n">home</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">"--permission-mode"</span><span class="p">,</span> <span class="n">permission_mode</span><span class="p">),</span>
+            <span class="p">):</span>
+                <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="n">flag</span><span class="p">,</span> <span class="n">value</span><span class="p">]</span>
+            <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--no-remote-control"</span><span class="p">]</span> <span class="k">if</span> <span class="n">no_remote_control</span> <span class="k">else</span> <span class="p">[]</span>
+            <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--trust"</span><span class="p">]</span> <span class="k">if</span> <span class="n">trust</span> <span class="k">else</span> <span class="p">[]</span>
+            <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--prompt"</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">brief</span><span class="p">]</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"# </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="si">}</span><span class="s2">: its first message"</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">brief</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"# </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="si">}</span><span class="s2">: the command"</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">))</span>
+            <span class="nb">print</span><span class="p">()</span>
+        <span class="k">return</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">started</span> <span class="o">=</span> <span class="n">fk</span><span class="o">.</span><span class="n">fork</span><span class="p">(</span>
+            <span class="n">plans</span><span class="p">,</span>
+            <span class="n">spawn</span><span class="o">=</span><span class="n">ccli</span><span class="o">.</span><span class="n">spawn_session</span><span class="p">,</span>
+            <span class="n">claude_home</span><span class="o">=</span><span class="n">_home_path</span><span class="p">(</span><span class="n">home</span><span class="p">),</span>
+            <span class="n">url_timeout_sec</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+            <span class="n">auto_remote_control</span><span class="o">=</span><span class="ow">not</span> <span class="n">no_remote_control</span><span class="p">,</span>
+            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+            <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
+            <span class="n">permission_mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+            <span class="n">trust_folder</span><span class="o">=</span><span class="n">trust</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">started</span><span class="p">:</span>
+        <span class="n">url</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="si">:</span><span class="s2">&lt;24</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">cwd</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">url</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(no URL yet)'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  warning: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">warning</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_session_by_id_or_name</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The session *ref* names: a full id, a unique id prefix, or an exact session name."""</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">s</span>
+    <span class="n">named</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">sess</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">ref</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">({</span><span class="n">r</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">named</span><span class="p">})</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"several sessions are named </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2">: give its id"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">named</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no session matching </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">named</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="resume_cmd">
@@ -1530,6 +1654,7 @@
     <span class="s2">"info"</span><span class="p">:</span> <span class="n">info_cmd</span><span class="p">,</span>
     <span class="s2">"history"</span><span class="p">:</span> <span class="n">history_cmd</span><span class="p">,</span>
     <span class="s2">"spawn"</span><span class="p">:</span> <span class="n">spawn_cmd</span><span class="p">,</span>
+    <span class="s2">"fork"</span><span class="p">:</span> <span class="n">fork_cmd</span><span class="p">,</span>
     <span class="s2">"resume"</span><span class="p">:</span> <span class="n">resume_cmd</span><span class="p">,</span>
     <span class="s2">"kill"</span><span class="p">:</span> <span class="n">kill_cmd</span><span class="p">,</span>
     <span class="s2">"serve"</span><span class="p">:</span> <span class="n">serve_cmd</span><span class="p">,</span>
@@ -1617,7 +1742,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=4cf6c671"></script>
+</div><script src="../../_static/documentation_options.js?v=e5b6b217"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

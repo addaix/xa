@@ -14,6 +14,7 @@ Entry point: `xa` (see `[project.scripts]` in `pyproject.toml`).
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`archive_list_cmd`](#xa.cli.archive_list_cmd)([limit, json_out])              | List archived sessions (`created` events, newest first).                                                                                         |
 | [`archive_log_cmd`](#xa.cli.archive_log_cmd)(archive_id[, tail_kb])           | Print the pane log for an archived session.                                                                                                      |
+| [`fork_cmd`](#xa.cli.fork_cmd)(session[, split, dry_run, cwd, ...])    | Start one new session per group of a split spec, each briefed with its items.                                                                    |
 | [`gen_secret_cmd`](#xa.cli.gen_secret_cmd)([length])                         | Print a cryptographically strong random hex secret.                                                                                              |
 | [`history_cmd`](#xa.cli.history_cmd)([search, limit, json_out])           | Grep over `~/.claude/history.jsonl`.                                                                                                             |
 | [`info_cmd`](#xa.cli.info_cmd)(session_id[, json_out])                 | Show full metadata + forensics for one session.                                                                                                  |
@@ -57,6 +58,30 @@ Print the pane log for an archived session.
 * **Parameters:**
   * **archive_id** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The archive id (first column of `xa archive list`).
   * **tail_kb** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Only print the last N KB (0 = full log).
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### xa.cli.fork_cmd(session, split=None, dry_run=False, cwd=None, prefix=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, trust=False)
+
+Start one new session per group of a split spec, each briefed with its items.
+
+The brief names the source session, the group’s items and how to read or resume the
+source; it never copies the transcript. Sessions start on this machine, as with
+`xa spawn`.
+
+* **Parameters:**
+  * **session** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The source session: full UUID, unique prefix, or its exact name.
+  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Inline `"name=item, item; name2=item"`, or a file of `## name` headings with `- item` lines (and an optional `cwd:` line).
+  * **dry_run** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the briefs and the spawn commands; start nothing.
+  * **cwd** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Working directory for groups that name none (default: the source’s).
+  * **prefix** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Session names are `<prefix>-<group>` (default: the source’s name).
+  * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for each bridge URL.
+  * **no_remote_control** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Spawn without passing `--remote-control`.
+  * **model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Per-session `claude --model` (omitted → claude’s default).
+  * **effort** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Per-session `claude --effort` (omitted → claude’s default).
+  * **home** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
+  * **permission_mode** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `claude --permission-mode` (`bypass` → `--dangerously-skip-permissions`).
+  * **trust** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Pre-accept the workspace-trust prompt for each cwd.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -248,7 +273,7 @@ behind an mTLS-terminating proxy).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None, trust=False, iterm=False, iterm_profile=None)
+### xa.cli.spawn_cmd(cwd, name=None, timeout=120.0, no_remote_control=False, model=None, effort=None, home=None, permission_mode=None, telemetry=None, trust=False, iterm=False, iterm_profile=None, prompt=None)
 
 Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL.
 
@@ -265,6 +290,7 @@ Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL
   * **trust** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Pre-accept the workspace-trust prompt for `cwd` (off by default: a trusted folder may run its own hooks).
   * **iterm** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Open the session in an iTerm2 tab on this Mac instead of tmux.
   * **iterm_profile** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – iTerm profile for that tab (implies `--iterm`).
+  * **prompt** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The session’s first message (`xa fork` writes one per group).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 

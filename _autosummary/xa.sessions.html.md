@@ -37,7 +37,7 @@ immutable.
 
 Where this session’s pane is, or `None` (a session with no terminal).
 
-### xa.sessions.get_session(session_id, , hosts=None, claude_home=None)
+### xa.sessions.get_session(session_id, `*`, hosts=None, claude_home=None)
 
 Find one session by full ID or unique prefix.
 
@@ -46,7 +46,7 @@ Raises `LookupError` if the prefix is ambiguous.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](#xa.sessions.Session)]
 
-### xa.sessions.iter_local_sessions(, claude_home=PosixPath('/home/runner/.claude'), project_slug=None, include_live=True, tmux_bin=None)
+### xa.sessions.iter_local_sessions(`*`, claude_home=PosixPath('/home/runner/.claude'), project_slug=None, include_live=True, tmux_bin=None)
 
 Legacy local-only iterator.
 
@@ -57,7 +57,7 @@ sessions directly from a fake `~/.claude/`. Wraps a fresh
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Session`](#xa.sessions.Session)]
 
-### xa.sessions.kill_session(session, , hosts=None)
+### xa.sessions.kill_session(session, `*`, hosts=None)
 
 Kill a live `Session`, scoped to what actually belongs to it.
 
@@ -72,7 +72,7 @@ killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.sessions.launch_opts(facts, , claude_home=PosixPath('/home/runner/.claude'), permission_mode=None, euid=None)
+### xa.sessions.launch_opts(facts, `*`, claude_home=PosixPath('/home/runner/.claude'), permission_mode=None, euid=None)
 
 `(resume kwargs, warning)` that bring `facts` back as it was launched.
 
@@ -85,7 +85,7 @@ the process’s own when deciding whether bypass is refused.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### xa.sessions.list_sessions(, hosts=None, project=None, include_forks=True, include_live=True, state=None, limit=None, claude_home=None, tmux_bin=None)
+### xa.sessions.list_sessions(`*`, hosts=None, project=None, include_forks=True, include_live=True, state=None, limit=None, claude_home=None, tmux_bin=None)
 
 Return sessions sorted by recency (live first, then newest-modified).
 
@@ -103,7 +103,7 @@ Filters:
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Session`](#xa.sessions.Session)]
 
-### xa.sessions.resume(session, , cwd=None, name=None, hosts=None, \*\*opts)
+### xa.sessions.resume(session, `*`, cwd=None, name=None, hosts=None, \*\*opts)
 
 Resume a transcript / archived session on its originating host, as it was launched.
 
@@ -121,7 +121,7 @@ its own xa reads its own transcript the same way.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.sessions.resume_shell_command(facts, , claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', cwd=None, remote_control=False, permission_mode=None, euid=None)
+### xa.sessions.resume_shell_command(facts, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', cwd=None, remote_control=False, permission_mode=None, euid=None)
 
 `(shell command, warning)` that resumes `facts`’ session as it was launched.
 

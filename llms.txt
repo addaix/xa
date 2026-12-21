@@ -2,35 +2,35 @@
 
 > Tools for managing remote Claude Code sessions across projects and machines
 
-
 ## Pages
 
-- [xa](index.html.md): &#42;&#42;Manage Claude Code sessions across projects and machines.&#42;&#42;
-- [API reference](api.html.md): | &#96;xa&#96;   | xa — tools for managing remote Claude Code sessions.   |
+- [xa](index.html.md): Manage Claude Code sessions across projects and machines.
+- [API reference](api.html.md): | xa | xa — tools for managing remote Claude Code sessions. |
 - [xa](_autosummary/xa.html.md): xa — tools for managing remote Claude Code sessions.
-- [xa.archive](_autosummary/xa.archive.html.md): Postmortem archive of Claude Code sessions spawned by &#96;xa&#96;.
+- [xa.archive](_autosummary/xa.archive.html.md): Postmortem archive of Claude Code sessions spawned by xa.
 - [xa.claude_cli](_autosummary/xa.claude_cli.html.md): Spawn, resume, and URL-resolve Claude Code sessions.
-- [xa.claude_env](_autosummary/xa.claude_env.html.md): The environment and flags a fresh &#96;claude&#96; process starts with: account and permissions.
-- [xa.claude_fs](_autosummary/xa.claude_fs.html.md): Pure filesystem view of &#96;~/.claude/&#96;.
-- [xa.cli](_autosummary/xa.cli.html.md): Command-line interface for &#96;xa&#96;.
-- [xa.config](_autosummary/xa.config.html.md): TOML config loader for &#96;xa&#96;.
+- [xa.claude_env](_autosummary/xa.claude_env.html.md): The environment and flags a fresh claude process starts with: account and permissions.
+- [xa.claude_fs](_autosummary/xa.claude_fs.html.md): Pure filesystem view of ~/.claude/.
+- [xa.cli](_autosummary/xa.cli.html.md): Command-line interface for xa.
+- [xa.config](_autosummary/xa.config.html.md): TOML config loader for xa.
+- [xa.fork](_autosummary/xa.fork.html.md): Fork a session: start one new session per group of a triage session’s items.
 - [xa.hosts](_autosummary/xa.hosts.html.md): Host abstraction — local, SSH, HTTP backends.
-- [xa.hosts.http](_autosummary/xa.hosts.http.html.md): HTTP host — a remote &#96;xa serve&#96; instance.
+- [xa.hosts.http](_autosummary/xa.hosts.http.html.md): HTTP host — a remote xa serve instance.
 - [xa.hosts.local](_autosummary/xa.hosts.local.html.md): Local in-process host.
 - [xa.hosts.mac](_autosummary/xa.hosts.mac.html.md): The local machine, when it is a Mac: new sessions open in iTerm2 tabs.
 - [xa.hosts.ssh](_autosummary/xa.hosts.ssh.html.md): SSH-backed host.
 - [xa.panes](_autosummary/xa.panes.html.md): Pane providers: where a session’s terminal lives (tmux on a server, iTerm on a Mac).
-- [xa.push](_autosummary/xa.push.html.md): &#96;xa push&#96;: mirror this machine’s live sessions into another host’s xa cache.
+- [xa.push](_autosummary/xa.push.html.md): xa push: mirror this machine’s live sessions into another host’s xa cache.
 - [xa.recovery](_autosummary/xa.recovery.html.md): Bring back the sessions a shutdown killed, each as it was launched.
 - [xa.revive](_autosummary/xa.revive.html.md): Detect — and reconnect — Claude Code panes whose Remote Control dropped.
-- [xa.service](_autosummary/xa.service.html.md): FastAPI service for &#96;xa&#96;.
-- [xa.sessions](_autosummary/xa.sessions.html.md): The unified &#96;Session&#96; domain model and multi-host discovery.
+- [xa.service](_autosummary/xa.service.html.md): FastAPI service for xa.
+- [xa.sessions](_autosummary/xa.sessions.html.md): The unified Session domain model and multi-host discovery.
 - [xa.store](_autosummary/xa.store.html.md): Minimal key-value and append-log storage.
 - [xa.telemetry](_autosummary/xa.telemetry.html.md): Named telemetry profiles: where a session’s OTLP trace export goes, and where its credentials live.
 - [xa.tmux](_autosummary/xa.tmux.html.md): Pure tmux wrappers.
 - [xa.trust](_autosummary/xa.trust.html.md): Pre-accept Claude Code’s workspace-trust prompt for a folder, safely.
-- [For AI agents](ai-agents.html.md): &#96;xa&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-08 09:37 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [For AI agents](ai-agents.html.md): xa ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-21 00:19 UTC from commit aeb9ffd on branch main, for xa 0.1....
 
 ## Optional
 

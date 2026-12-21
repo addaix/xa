@@ -28,7 +28,7 @@ have installed `xa[service]` (pulls in `fastapi` + `uvicorn`).
 | [`Captcha`](#xa.service.Captcha)(\*, key[, ttl_sec])   | Stateless 4-letter captcha with an HMAC-signed token.   |
 |--------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* xa.service.Captcha(, key, ttl_sec=120)
+### *class* xa.service.Captcha(`*`, key, ttl_sec=120)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

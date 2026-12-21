@@ -11,6 +11,7 @@ xa.cli
       archive_forensics_cmd
       archive_list_cmd
       archive_log_cmd
+      fork_cmd
       gen_secret_cmd
       history_cmd
       info_cmd

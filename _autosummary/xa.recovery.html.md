@@ -90,7 +90,7 @@ Linux; macOS prints both kinds under `last reboot`.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### xa.recovery.live_session_ids(, claude_home, tmux_bin=None)
+### xa.recovery.live_session_ids(`*`, claude_home, tmux_bin=None)
 
 Session ids running right now: a live claude, or a tmux pane resuming them.
 
@@ -100,7 +100,7 @@ still at a trust or login prompt), which the session files cannot show.
 * **Return type:**
   [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### xa.recovery.parse_last_stamp(text, , before)
+### xa.recovery.parse_last_stamp(text, `*`, before)
 
 The first `Tue Nov 10 09:50`-style stamp in `text`, as unix time.
 
@@ -118,7 +118,7 @@ at or before `before` (local time).
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### xa.recovery.resume_all(candidates, , claude_home=PosixPath('/home/runner/.claude'), claude_bin=None, tmux_bin=None, url_timeout_sec=120.0, auto_remote_control=True, permission_mode=None, euid=None)
+### xa.recovery.resume_all(candidates, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin=None, tmux_bin=None, url_timeout_sec=120.0, auto_remote_control=True, permission_mode=None, euid=None)
 
 Resume every candidate in its own tmux session, each as it was launched.
 
@@ -133,7 +133,7 @@ claude’s default).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Resumed`](#xa.recovery.Resumed)]
 
-### xa.recovery.sessions_alive_at_shutdown(, claude_home=PosixPath('/home/runner/.claude'), window_sec=120.0, shutdown=None, boot=None, live_ids=None, tmux_bin=None)
+### xa.recovery.sessions_alive_at_shutdown(`*`, claude_home=PosixPath('/home/runner/.claude'), window_sec=120.0, shutdown=None, boot=None, live_ids=None, tmux_bin=None)
 
 The sessions of `claude_home` whose last write fell at the last shutdown.
 
@@ -147,7 +147,7 @@ Sessions in `live_ids` (running now) and headless runs are never candidates.
 * **Return type:**
   [`ShutdownScan`](#xa.recovery.ShutdownScan)
 
-### xa.recovery.tmux_name_for(facts, , taken=())
+### xa.recovery.tmux_name_for(facts, `*`, taken=())
 
 A tmux session name for `facts`: its own name, sanitised, made unique.
 

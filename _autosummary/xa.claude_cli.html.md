@@ -76,7 +76,7 @@ reference: a tmux session name, an iTerm session id.
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.diagnose_bridgeless(session_name, , claude_pid=None, tmux_bin='tmux', panes=None)
+### xa.claude_cli.diagnose_bridgeless(session_name, `*`, claude_pid=None, tmux_bin='tmux', panes=None)
 
 Why has this session no bridge URL? Returns `(verdict, hint)`.
 
@@ -88,7 +88,7 @@ which may legitimately quote `/login`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### xa.claude_cli.find_claude_pid(session_name, , tmux_bin='tmux', panes=None)
+### xa.claude_cli.find_claude_pid(session_name, `*`, tmux_bin='tmux', panes=None)
 
 Return the PID of the claude process living in the pane (`session_name` is the
 pane provider’s own reference: a tmux session name, an iTerm session id).
@@ -100,7 +100,7 @@ the native binary (`comm == "claude"`) and npm/bun installs.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### xa.claude_cli.launch_command(cwd, argv, , claude_home, telemetry=None)
+### xa.claude_cli.launch_command(cwd, argv, `*`, claude_home, telemetry=None)
 
 The shell line that runs `argv` (claude) in `cwd` under `claude_home`’s account.
 
@@ -139,7 +139,7 @@ unrelated process. Uses `/proc` where available, `ps` otherwise.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.prepare_spawn(name, , cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None, trust_folder=False)
+### xa.claude_cli.prepare_spawn(name, `*`, cwd, resume_id=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, claude_name=None, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None, trust_folder=False, prompt=None)
 
 Launch the session’s pane and return without waiting for the URL.
 
@@ -164,11 +164,12 @@ environment says. `permission_mode` / `allow_bypass` are passed to
 (opt-in OTLP trace export; see [`launch_command()`](#xa.claude_cli.launch_command)). `trust_folder` pre-accepts the
 workspace-trust prompt for `cwd` ([`xa.trust.preseed_trust()`](xa.trust.html.md#xa.trust.preseed_trust)) so a headless pane is not
 left waiting on it; off by default, since trusting a folder lets it run its hooks.
+`prompt` is the session’s first message (see `_claude_argv()`).
 
 * **Return type:**
   [`PendingSpawn`](#xa.claude_cli.PendingSpawn)
 
-### xa.claude_cli.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
+### xa.claude_cli.resolve_bridge_url(session_name, `*`, claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
 
 Return `(url, source)` for a live claude session hosted in a pane.
 
@@ -179,7 +180,7 @@ Fallback: regex-scrape `capture-pane` output for the full URL.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
 
-### xa.claude_cli.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
+### xa.claude_cli.resume_session(claude_session_id, `*`, cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
 
 Launch `claude --resume <id>` in a new detached tmux session (or in a pane of
 `panes`, see [`prepare_spawn()`](#xa.claude_cli.prepare_spawn)).
@@ -191,12 +192,12 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False, panes=None)
+### xa.claude_cli.spawn_session(name, `*`, cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False, panes=None, prompt=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
-`trust_folder` and `panes` (a pane provider other than tmux, e.g. iTerm on a
-Mac) are passed to [`prepare_spawn()`](#xa.claude_cli.prepare_spawn).
+`trust_folder`, `panes` (a pane provider other than tmux, e.g. iTerm on a
+Mac) and `prompt` (the first message) are passed to [`prepare_spawn()`](#xa.claude_cli.prepare_spawn).
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the
@@ -216,7 +217,7 @@ instead — this function is simply the composition of the two.
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
 
-### xa.claude_cli.supported_cli_flags(claude_bin='claude', , ttl_sec=900.0)
+### xa.claude_cli.supported_cli_flags(claude_bin='claude', `*`, ttl_sec=900.0)
 
 Long-form flags advertised by `<claude_bin> --help`, cached per binary.
 
@@ -229,7 +230,7 @@ successful probes are cached (for `ttl_sec`); failures are retried.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### xa.claude_cli.tmux_session_dedicated_to(session_name, claude_pid, , tmux_bin='tmux')
+### xa.claude_cli.tmux_session_dedicated_to(session_name, claude_pid, `*`, tmux_bin='tmux')
 
 Is killing this whole tmux session equivalent to killing this claude?
 
@@ -242,7 +243,7 @@ back to signaling the pid instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.wait_for_bridge_url(session_name, , claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None)
+### xa.claude_cli.wait_for_bridge_url(session_name, `*`, claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None)
 
 Poll the ephemeral session file until a bridge URL appears.
 

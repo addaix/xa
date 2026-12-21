@@ -74,6 +74,7 @@
    claude_fs
    cli
    config
+   fork
    hosts
    panes
    push

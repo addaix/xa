@@ -54,7 +54,7 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 
 where iTerm keeps its profiles on macOS
 
-### *class* xa.panes.ITermPanes(, profile='Default', run=None, known_profiles=None, ps=None)
+### *class* xa.panes.ITermPanes(`*`, profile='Default', run=None, known_profiles=None, ps=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -108,14 +108,14 @@ The [`PaneAddress`](#xa.panes.PaneAddress) of a pane of this provider.
 * **Return type:**
   [`PaneAddress`](#xa.panes.PaneAddress)
 
-#### capture(ref, , lines=200)
+#### capture(ref, `*`, lines=200)
 
 The last `lines` of the pane’s text, or “” when it cannot be read.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-#### create(name, , command, cwd=None)
+#### create(name, `*`, command, cwd=None)
 
 Start a pane named `name` running the shell `command`; return its address.
 
@@ -137,7 +137,7 @@ claude process is one of them or below one). `[]` when the pane is gone.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-#### send_text(ref, text, , enter=True)
+#### send_text(ref, text, `*`, enter=True)
 
 Type `text` into the pane, then Enter unless `enter` is false. Raises
 `RuntimeError` when the pane is gone.
@@ -168,7 +168,7 @@ runs AppleScript with `args` as `argv`.
 
 alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* xa.panes.TmuxPanes(, binary='tmux')
+### *class* xa.panes.TmuxPanes(`*`, binary='tmux')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -182,7 +182,7 @@ A bare session name closes that session; a pane ref
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.panes.iterm_profile_names(, plist=PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist'), dynamic_dir=PosixPath('~/Library/Application Support/iTerm2/DynamicProfiles'))
+### xa.panes.iterm_profile_names(`*`, plist=PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist'), dynamic_dir=PosixPath('~/Library/Application Support/iTerm2/DynamicProfiles'))
 
 The names of the iTerm profiles on this Mac: those in its preferences file and the
 JSON dynamic profiles. Empty when the preferences cannot be read (then there is

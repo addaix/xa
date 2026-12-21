@@ -21,14 +21,14 @@ program; over SSH that prompt cannot be shown (see [`xa.panes.osascript_runner()
 | [`MacHost`](#xa.hosts.mac.MacHost)([name, profile, panes])   | This Mac, spawning into iTerm2.   |
 |------------------------------------------------------------------------------------|-----------------------------------|
 
-### *class* xa.hosts.mac.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+### *class* xa.hosts.mac.MacHost(name='local', `*`, profile=None, panes=None, \*\*local_options)
 
 Bases: [`LocalHost`](xa.hosts.local.html.md#xa.hosts.local.LocalHost)
 
 This Mac, spawning into iTerm2. `panes` is the tab provider (default:
 [`iterm_panes()`](#xa.hosts.mac.iterm_panes) with `profile`); other arguments are `LocalHost`’s.
 
-#### capture_pane(name, , lines=200)
+#### capture_pane(name, `*`, lines=200)
 
 `name` as in [`kill()`](#xa.hosts.mac.MacHost.kill); “” when there is no such pane.
 

@@ -26,13 +26,13 @@ can raise `NotImplementedError`.
 | [`SSHHost`](#xa.hosts.SSHHost)(name, \*, host[, user, ...])            | Transcripts via rsync; actions via ssh exec.      |
 | [`HTTPHost`](#xa.hosts.HTTPHost)(name, \*, base_url[, auth, ...])       | Client for a remote `xa serve` instance.          |
 
-### *class* xa.hosts.HTTPHost(name, , base_url, auth=None, username=None, password=None, token=None, timeout=30.0)
+### *class* xa.hosts.HTTPHost(name, `*`, base_url, auth=None, username=None, password=None, token=None, timeout=30.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Client for a remote `xa serve` instance.
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 HTTP sessions are fetched fresh on each listing — no separate sync.
 
@@ -45,27 +45,27 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Duck-typed interface every transport satisfies.
 
-### *class* xa.hosts.LocalHost(name='local', , claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', tmux_bin='tmux', alive_predicate=None)
+### *class* xa.hosts.LocalHost(name='local', `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', tmux_bin='tmux', alive_predicate=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The machine `xa` is running on.
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 No-op — local has nothing to sync.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* xa.hosts.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+### *class* xa.hosts.MacHost(name='local', `*`, profile=None, panes=None, \*\*local_options)
 
 Bases: [`LocalHost`](xa.hosts.local.html.md#xa.hosts.local.LocalHost)
 
 This Mac, spawning into iTerm2. `panes` is the tab provider (default:
 `iterm_panes()` with `profile`); other arguments are [`LocalHost`](#xa.hosts.LocalHost)’s.
 
-#### capture_pane(name, , lines=200)
+#### capture_pane(name, `*`, lines=200)
 
 `name` as in [`kill()`](#xa.hosts.MacHost.kill); “” when there is no such pane.
 
@@ -83,7 +83,7 @@ Close the tmux session called `name`, else the iTerm tab with that id.
 
 `xa.sessions.kill_session` stops the claude process rather than closing its tab
 
-### *class* xa.hosts.SSHHost(name, , host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
+### *class* xa.hosts.SSHHost(name, `*`, host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -100,7 +100,7 @@ Transcripts via rsync; actions via ssh exec.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
-#### spawn(name, , cwd, \*\*opts)
+#### spawn(name, `*`, cwd, \*\*opts)
 
 Spawn `tmux new-session -d 's <name>' 'cd <cwd> && exec claude'` over SSH.
 
@@ -111,7 +111,7 @@ hold an SSH connection open for up to 2 minutes).
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 Pull `<remote_claude_home>/projects/` and `/sessions/` into the cache.
 

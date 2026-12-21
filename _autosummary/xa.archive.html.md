@@ -59,14 +59,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Read-once view of a pane log tail used by death classification.
 
-### xa.archive.append_hidden(events, , id, hidden)
+### xa.archive.append_hidden(events, `*`, id, hidden)
 
 Mark an archived session as hidden (or un-hide it).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.archive.append_label(events, , id, label)
+### xa.archive.append_label(events, `*`, id, label)
 
 Set or clear a user-supplied display label for a session.
 
@@ -77,7 +77,7 @@ up later. Empty-string or `None` label clears any prior label.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.archive.classify_death(pane_kind, , replaced=False, forensics=None, oom_markers=())
+### xa.archive.classify_death(pane_kind, `*`, replaced=False, forensics=None, oom_markers=())
 
 Pick the most specific death reason from available signals.
 
@@ -102,7 +102,7 @@ tmux name) and apply the overlay if present.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.archive.reconcile(events, panes, live_sessions, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.archive.reconcile(events, panes, live_sessions, `*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Emit `gone` events for archived sessions missing from `live_sessions`.
 
@@ -120,7 +120,7 @@ Return per-session summaries, newest-first (by creation time).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ArchiveRecord`](#xa.archive.ArchiveRecord)]
 
-### xa.archive.synthesize_diagnosis(, state, reason=None, forensics=None, oom_markers=())
+### xa.archive.synthesize_diagnosis(`*`, state, reason=None, forensics=None, oom_markers=())
 
 One-paragraph plain-English hint about what likely happened.
 

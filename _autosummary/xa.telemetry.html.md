@@ -60,7 +60,7 @@ Raises `ValueError` naming the missing key (never a value).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-#### shell_export(, xa_command=None)
+#### shell_export(`*`, xa_command=None)
 
 The shell fragment that exports the headers in the pane, or `''` without headers.
 

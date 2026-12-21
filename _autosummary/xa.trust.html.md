@@ -42,7 +42,7 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 The account’s config file cannot be edited safely (not a JSON object, unreadable).
 
-### xa.trust.claude_config_path(claude_home=None, , default_home=None)
+### xa.trust.claude_config_path(claude_home=None, `*`, default_home=None)
 
 Where Claude Code keeps its global config for the account at `claude_home`.
 
@@ -60,7 +60,7 @@ PosixPath('/h/second/.claude.json')
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### xa.trust.preseed_trust(cwd, , claude_home=None, config_path=None)
+### xa.trust.preseed_trust(cwd, `*`, claude_home=None, config_path=None)
 
 Mark `cwd` trusted in the account’s config. `True` if the file changed.
 

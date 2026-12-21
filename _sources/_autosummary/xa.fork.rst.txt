@@ -1,0 +1,28 @@
+xa.fork
+=======
+
+.. automodule:: xa.fork
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_BRIEF_CHARS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      fork
+      mk_brief
+      parse_split
+      plan_fork
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ForkPlan
+      Group
+   

@@ -70,7 +70,7 @@ that failed.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### xa.push.push_commands(records, , home, target, dest, staging, keep_days=7, rsync_bin='rsync', ssh_bin='ssh')
+### xa.push.push_commands(records, `*`, home, target, dest, staging, keep_days=7, rsync_bin='rsync', ssh_bin='ssh')
 
 The commands one push runs, in order. Pure apart from writing into `staging`.
 

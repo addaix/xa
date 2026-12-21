@@ -62,7 +62,7 @@ xa — tools for managing remote Claude Code sessions.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-### *class* xa.FileStore(root, , suffix='')
+### *class* xa.FileStore(root, `*`, suffix='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -78,13 +78,13 @@ Public path accessor (for callers that need to hand the path to tmux).
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### *class* xa.HTTPHost(name, , base_url, auth=None, username=None, password=None, token=None, timeout=30.0)
+### *class* xa.HTTPHost(name, `*`, base_url, auth=None, username=None, password=None, token=None, timeout=30.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Client for a remote `xa serve` instance.
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 HTTP sessions are fetched fresh on each listing — no separate sync.
 
@@ -119,27 +119,27 @@ Append-only JSONL file with an `Iterable` reader.
 True
 ```
 
-### *class* xa.LocalHost(name='local', , claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', tmux_bin='tmux', alive_predicate=None)
+### *class* xa.LocalHost(name='local', `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin='claude', tmux_bin='tmux', alive_predicate=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The machine `xa` is running on.
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 No-op — local has nothing to sync.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* xa.MacHost(name='local', , profile=None, panes=None, \*\*local_options)
+### *class* xa.MacHost(name='local', `*`, profile=None, panes=None, \*\*local_options)
 
 Bases: [`LocalHost`](xa.hosts.local.html.md#xa.hosts.local.LocalHost)
 
 This Mac, spawning into iTerm2. `panes` is the tab provider (default:
 `iterm_panes()` with `profile`); other arguments are [`LocalHost`](#xa.LocalHost)’s.
 
-#### capture_pane(name, , lines=200)
+#### capture_pane(name, `*`, lines=200)
 
 `name` as in [`kill()`](#xa.MacHost.kill); “” when there is no such pane.
 
@@ -157,7 +157,7 @@ Close the tmux session called `name`, else the iTerm tab with that id.
 
 `xa.sessions.kill_session` stops the claude process rather than closing its tab
 
-### *class* xa.SSHHost(name, , host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
+### *class* xa.SSHHost(name, `*`, host, user=None, remote_claude_home='~/.claude', cache_dir=PosixPath('/home/runner/.cache/xa/remotes'), stale_threshold_sec=3600, claude_bin='claude', tmux_bin='tmux', ssh_bin='ssh', rsync_bin='rsync')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -174,7 +174,7 @@ Transcripts via rsync; actions via ssh exec.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
-#### spawn(name, , cwd, \*\*opts)
+#### spawn(name, `*`, cwd, \*\*opts)
 
 Spawn `tmux new-session -d 's <name>' 'cd <cwd> && exec claude'` over SSH.
 
@@ -185,7 +185,7 @@ hold an SSH connection open for up to 2 minutes).
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 Pull `<remote_claude_home>/projects/` and `/sessions/` into the cache.
 
@@ -234,14 +234,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Summary of a transcript JSONL, cheap enough to compute for listings.
 
-### xa.append_hidden(events, , id, hidden)
+### xa.append_hidden(events, `*`, id, hidden)
 
 Mark an archived session as hidden (or un-hide it).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.append_label(events, , id, label)
+### xa.append_label(events, `*`, id, label)
 
 Set or clear a user-supplied display label for a session.
 
@@ -252,7 +252,7 @@ up later. Empty-string or `None` label clears any prior label.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### xa.classify_death(pane_kind, , replaced=False, forensics=None, oom_markers=())
+### xa.classify_death(pane_kind, `*`, replaced=False, forensics=None, oom_markers=())
 
 Pick the most specific death reason from available signals.
 
@@ -306,7 +306,7 @@ Claude Code turns every character that is not a letter, digit or `-` into
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.get_session(session_id, , hosts=None, claude_home=None)
+### xa.get_session(session_id, `*`, hosts=None, claude_home=None)
 
 Find one session by full ID or unique prefix.
 
@@ -315,7 +315,7 @@ Raises `LookupError` if the prefix is ambiguous.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](xa.sessions.html.md#xa.sessions.Session)]
 
-### xa.history_iter(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.history_iter(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Yield entries from `~/.claude/history.jsonl` in file order (oldest first).
 
@@ -325,7 +325,7 @@ every transcript.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`HistoryEntry`](xa.claude_fs.html.md#xa.claude_fs.HistoryEntry)]
 
-### xa.iter_ephemeral_sessions(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.iter_ephemeral_sessions(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Yield all live ephemeral session dicts.
 
@@ -338,7 +338,7 @@ callers who care about actual liveness must validate each dict with
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.iter_local_sessions(, claude_home=PosixPath('/home/runner/.claude'), project_slug=None, include_live=True, tmux_bin=None)
+### xa.iter_local_sessions(`*`, claude_home=PosixPath('/home/runner/.claude'), project_slug=None, include_live=True, tmux_bin=None)
 
 Legacy local-only iterator.
 
@@ -349,7 +349,7 @@ sessions directly from a fake `~/.claude/`. Wraps a fresh
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Session`](xa.sessions.html.md#xa.sessions.Session)]
 
-### xa.iter_project_slugs(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.iter_project_slugs(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Yield slugs (directory names) under `~/.claude/projects/`.
 
@@ -366,7 +366,7 @@ append-only on a live process, so the tail can be partial.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.iter_transcript_files(, claude_home=PosixPath('/home/runner/.claude'), project_slug=None)
+### xa.iter_transcript_files(`*`, claude_home=PosixPath('/home/runner/.claude'), project_slug=None)
 
 Yield transcript JSONL paths, optionally restricted to one project.
 
@@ -377,7 +377,7 @@ stores alongside transcripts.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### xa.kill_session(session, , hosts=None)
+### xa.kill_session(session, `*`, hosts=None)
 
 Kill a live `Session`, scoped to what actually belongs to it.
 
@@ -392,7 +392,7 @@ killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.list_sessions(, hosts=None, project=None, include_forks=True, include_live=True, state=None, limit=None, claude_home=None, tmux_bin=None)
+### xa.list_sessions(`*`, hosts=None, project=None, include_forks=True, include_live=True, state=None, limit=None, claude_home=None, tmux_bin=None)
 
 Return sessions sorted by recency (live first, then newest-modified).
 
@@ -455,14 +455,14 @@ limitation, so we accept it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.read_ephemeral_session(pid, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.read_ephemeral_session(pid, `*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Read the per-process session file for `pid` if present.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.reconcile(events, panes, live_sessions, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.reconcile(events, panes, live_sessions, `*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Emit `gone` events for archived sessions missing from `live_sessions`.
 
@@ -480,7 +480,7 @@ Return per-session summaries, newest-first (by creation time).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ArchiveRecord`](xa.archive.html.md#xa.archive.ArchiveRecord)]
 
-### xa.resolve_bridge_url(session_name, , claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
+### xa.resolve_bridge_url(session_name, `*`, claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
 
 Return `(url, source)` for a live claude session hosted in a pane.
 
@@ -491,7 +491,7 @@ Fallback: regex-scrape `capture-pane` output for the full URL.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
 
-### xa.resume(session, , cwd=None, name=None, hosts=None, \*\*opts)
+### xa.resume(session, `*`, cwd=None, name=None, hosts=None, \*\*opts)
 
 Resume a transcript / archived session on its originating host, as it was launched.
 
@@ -509,7 +509,7 @@ its own xa reads its own transcript the same way.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.resume_session(claude_session_id, , cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
+### xa.resume_session(claude_session_id, `*`, cwd, name=None, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, allow_bypass=False, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, panes=None)
 
 Launch `claude --resume <id>` in a new detached tmux session (or in a pane of
 `panes`, see `prepare_spawn()`).
@@ -521,12 +521,12 @@ is tmux-only so a resume never clobbers the session’s existing name.
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
-### xa.spawn_session(name, , cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False, panes=None)
+### xa.spawn_session(name, `*`, cwd, claude_bin='claude', claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', url_timeout_sec=120.0, auto_remote_control=True, model=None, effort=None, permission_mode=None, pane_log_path=None, archive_store=None, pane_store=None, archive_id=None, telemetry=None, trust_folder=False, panes=None, prompt=None)
 
 Create a detached tmux session running `claude` in `cwd`.
 
-`trust_folder` and `panes` (a pane provider other than tmux, e.g. iTerm on a
-Mac) are passed to `prepare_spawn()`.
+`trust_folder`, `panes` (a pane provider other than tmux, e.g. iTerm on a
+Mac) and `prompt` (the first message) are passed to `prepare_spawn()`.
 
 Waits up to `url_timeout_sec` for the bridge URL to appear, dismissing
 the “trust this folder” prompt and enabling remote control (via the
@@ -570,7 +570,7 @@ should use `iter_transcript_events` directly.
 * **Return type:**
   [`TranscriptMeta`](xa.claude_fs.html.md#xa.claude_fs.TranscriptMeta)
 
-### xa.transcript_path(cwd, session_id, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.transcript_path(cwd, session_id, `*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Return the transcript path for `(cwd, session_id)` if it exists.
 
@@ -599,6 +599,7 @@ True
 | [`claude_fs`](xa.claude_fs.html.md#module-xa.claude_fs)   | Pure filesystem view of `~/.claude/`.                                                               |
 | [`cli`](xa.cli.html.md#module-xa.cli)               | Command-line interface for `xa`.                                                                    |
 | [`config`](xa.config.html.md#module-xa.config)         | TOML config loader for `xa`.                                                                        |
+| [`fork`](xa.fork.html.md#module-xa.fork)             | Fork a session: start one new session per group of a triage session's items.                        |
 | [`hosts`](xa.hosts.html.md#module-xa.hosts)           | Host abstraction — local, SSH, HTTP backends.                                                       |
 | [`panes`](xa.panes.html.md#module-xa.panes)           | Pane providers: where a session's terminal lives (tmux on a server, iTerm on a Mac).                |
 | [`push`](xa.push.html.md#module-xa.push)             | `xa push`: mirror this machine's live sessions into another host's xa cache.                        |

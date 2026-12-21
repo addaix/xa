@@ -211,6 +211,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.claude_fs.html">xa.claude_fs</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.cli.html">xa.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.config.html">xa.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/xa.fork.html">xa.fork</a></li>
 <li class="toctree-l3 has-children"><a class="reference internal" href="_autosummary/xa.hosts.html">xa.hosts</a><input aria-label="Toggle navigation of xa.hosts" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l4"><a class="reference internal" href="_autosummary/xa.hosts.http.html">xa.hosts.http</a></li>
 <li class="toctree-l4"><a class="reference internal" href="_autosummary/xa.hosts.local.html">xa.hosts.local</a></li>
@@ -597,6 +598,12 @@ xa<span class="w"> </span><span class="nb">history</span><span class="w"> </span
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">spawn</span> <span class="pre">&lt;cwd&gt;</span></code></p></td>
 <td><p>Start <code class="docutils literal notranslate"><span class="pre">claude</span></code> in tmux, print phone URL</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">spawn</span> <span class="pre">&lt;cwd&gt;</span> <span class="pre">--prompt</span> <span class="pre">TEXT</span></code></p></td>
+<td><p>The same, with TEXT as the session’s first message</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">fork</span> <span class="pre">&lt;session&gt;</span> <span class="pre">--split</span> <span class="pre">'a=item,</span> <span class="pre">item;</span> <span class="pre">b=item'</span> <span class="pre">[--dry-run]</span></code></p></td>
+<td><p>One new session per group, each briefed with its items, the source’s id and how to open a copy of it (<code class="docutils literal notranslate"><span class="pre">--split</span></code> also takes a file of <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">name</span></code> headings and <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">item</span></code> lines)</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">resume</span> <span class="pre">&lt;id&gt;…</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">--resume</span></code> in a new tmux pane, in the original cwd, model and permission mode</p></td>
 </tr>
@@ -893,7 +900,7 @@ testing conventions, known pitfalls).</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 09:37 UTC from <a href="https://github.com/addaix/xa/commit/3bab079d187d7f133cc71300f14c7ec60c00d27a">3bab079</a> (main) · xa 0.1.26 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-21 00:19 UTC from <a href="https://github.com/addaix/xa/commit/aeb9ffd2de7dfe65f7bf3187f793092f3d786a7f">aeb9ffd</a> (main) · xa 0.1.27 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -978,7 +985,7 @@ testing conventions, known pitfalls).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=4cf6c671"></script>
+</div><script src="_static/documentation_options.js?v=e5b6b217"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

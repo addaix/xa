@@ -97,7 +97,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Summary of a transcript JSONL, cheap enough to compute for listings.
 
-### xa.claude_fs.account_default_model(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.account_default_model(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 The `model` the account’s `settings.json` sets, or `None`.
 
@@ -141,7 +141,7 @@ Claude Code turns every character that is not a letter, digit or `-` into
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.claude_fs.ephemeral_session_alive(eph, , proc_root=PosixPath('/proc'))
+### xa.claude_fs.ephemeral_session_alive(eph, `*`, proc_root=PosixPath('/proc'))
 
 Is the process behind an ephemeral session dict actually alive?
 
@@ -165,7 +165,7 @@ Checks, strongest first:
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_fs.history_iter(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.history_iter(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Yield entries from `~/.claude/history.jsonl` in file order (oldest first).
 
@@ -175,7 +175,7 @@ every transcript.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`HistoryEntry`](#xa.claude_fs.HistoryEntry)]
 
-### xa.claude_fs.iter_ephemeral_sessions(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.iter_ephemeral_sessions(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Yield all live ephemeral session dicts.
 
@@ -188,7 +188,7 @@ callers who care about actual liveness must validate each dict with
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.claude_fs.iter_project_slugs(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.iter_project_slugs(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Yield slugs (directory names) under `~/.claude/projects/`.
 
@@ -205,7 +205,7 @@ append-only on a live process, so the tail can be partial.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.claude_fs.iter_transcript_files(, claude_home=PosixPath('/home/runner/.claude'), project_slug=None)
+### xa.claude_fs.iter_transcript_files(`*`, claude_home=PosixPath('/home/runner/.claude'), project_slug=None)
 
 Yield transcript JSONL paths, optionally restricted to one project.
 
@@ -243,14 +243,14 @@ limitation, so we accept it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.claude_fs.read_ephemeral_session(pid, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.read_ephemeral_session(pid, `*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Read the per-process session file for `pid` if present.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.claude_fs.remote_control_at_startup(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.remote_control_at_startup(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Is this host set to auto-connect Remote Control for every session?
 
@@ -268,7 +268,7 @@ xa uses it to explain a missing URL, never to decide behavior.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-### xa.claude_fs.resume_model(facts, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.resume_model(facts, `*`, claude_home=PosixPath('/home/runner/.claude'))
 
 The `--model` that brings `facts` back on its own model, or `None` for none.
 
@@ -312,7 +312,7 @@ should use `iter_transcript_events` directly.
 * **Return type:**
   [`TranscriptMeta`](#xa.claude_fs.TranscriptMeta)
 
-### xa.claude_fs.transcript_path(cwd, session_id, , claude_home=PosixPath('/home/runner/.claude'))
+### xa.claude_fs.transcript_path(cwd, session_id, `*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Return the transcript path for `(cwd, session_id)` if it exists.
 

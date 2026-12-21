@@ -28,7 +28,7 @@ the archive API.
 |----------------------------------------------------------------------------------|---------------------------------------------------|
 | [`JsonLinesStore`](#xa.store.JsonLinesStore)(path)            | Append-only JSONL file with an `Iterable` reader. |
 
-### *class* xa.store.FileStore(root, , suffix='')
+### *class* xa.store.FileStore(root, `*`, suffix='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

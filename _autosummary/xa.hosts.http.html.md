@@ -19,13 +19,13 @@ or `requests`; `xa.hosts.http` works in any Python 3.10+ install.
 | [`HTTPHost`](#xa.hosts.http.HTTPHost)(name, \*, base_url[, auth, ...])   | Client for a remote `xa serve` instance.   |
 |----------------------------------------------------------------------------------------------|--------------------------------------------|
 
-### *class* xa.hosts.http.HTTPHost(name, , base_url, auth=None, username=None, password=None, token=None, timeout=30.0)
+### *class* xa.hosts.http.HTTPHost(name, `*`, base_url, auth=None, username=None, password=None, token=None, timeout=30.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Client for a remote `xa serve` instance.
 
-#### sync(, force=False)
+#### sync(`*`, force=False)
 
 HTTP sessions are fetched fresh on each listing — no separate sync.
 

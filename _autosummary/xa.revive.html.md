@@ -381,7 +381,7 @@ The pane says nothing either way. Never acted on.
 
 Every verdict [`DEFAULT_RULES`](#xa.revive.DEFAULT_RULES) can produce. Custom rules may add more.
 
-### xa.revive.check(, panes=None, store=None, ticks=2, actionable=frozenset({'reconnectable'}))
+### xa.revive.check(`*`, panes=None, store=None, ticks=2, actionable=frozenset({'reconnectable'}))
 
 Report-only revive check, meant for a timer: **sends nothing, ever.**
 
@@ -492,7 +492,7 @@ recycled must never direct keystrokes at an unrelated process.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.revive.hint_for(verdict, , tmux_name=None)
+### xa.revive.hint_for(verdict, `*`, tmux_name=None)
 
 Human fix-it line for a verdict, or `None` when there is nothing to say.
 
@@ -511,7 +511,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### xa.revive.local_panes(, claude_home=PosixPath('/home/runner/.claude'))
+### xa.revive.local_panes(`*`, claude_home=PosixPath('/home/runner/.claude'))
 
 Yield one [`PaneRef`](#xa.revive.PaneRef) per live claude that records a tmux pane.
 
@@ -570,7 +570,7 @@ status knows nothing about.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### xa.revive.restart_server_mode(state, , cwd=None, apply=False, rate_guard=None, send=None, resolve_cwd=None)
+### xa.revive.restart_server_mode(state, `*`, cwd=None, apply=False, rate_guard=None, send=None, resolve_cwd=None)
 
 Restart a died `claude remote-control` server in its own directory.
 
@@ -607,7 +607,7 @@ command, and a running TUI would take it as prompt text.
 * **Return type:**
   [`ReviveAction`](#xa.revive.ReviveAction)
 
-### xa.revive.revive(, panes=None, apply=False, include_held_elsewhere=False, rate_guard=None, send=None, actionable=frozenset({'reconnectable'}))
+### xa.revive.revive(`*`, panes=None, apply=False, include_held_elsewhere=False, rate_guard=None, send=None, actionable=frozenset({'reconnectable'}))
 
 Reconnect every dropped pane. \*\*Dry run unless `apply=True`.\*\*
 
