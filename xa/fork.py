@@ -224,13 +224,37 @@ def _is_file(path: Path) -> bool:
 
 
 def _unsearchable(path: Path) -> Path:
-    """The first folder on the way to ``path`` (from the root) the user cannot search, else
-    the folder ``path`` is in: what a ``PermissionError`` looking for it is about."""
-    folders = reversed(path.absolute().parents)
-    found = next(
-        (f for f in folders if os.path.isdir(f) and not os.access(f, os.X_OK)), None
-    )
-    return found or path.absolute().parent
+    """What a ``PermissionError`` looking for ``path`` is about: the first folder on the way
+    to it that this process cannot search, else the deepest folder on the way that is there.
+
+    The way starts at the root for an absolute path, and at the current folder for a
+    relative one: a relative lookup never passes through the folders above it (#60). The
+    effective user is asked, not the real one, where the system can tell them apart (a
+    setuid or ``setpriv`` start).
+
+    >>> str(_unsearchable(Path("/no/such/folder/x.md"))) == Path("/no").anchor
+    True
+    """
+    asks_effective = os.access in os.supports_effective_ids
+    effective = {"effective_ids": True} if asks_effective else {}
+    if path.anchor:  # from a root (Windows: ``\\x`` has one and no drive)
+        way = list(reversed(path.parents))
+        named = way
+    else:  # asked relatively, so a current folder below one we cannot search still answers
+        way = [Path("."), *(p for p in reversed(path.parents) if p != Path("."))]
+        try:
+            here = Path.cwd()
+        except OSError:  # the current folder is gone, or we cannot name it
+            here = Path(".")
+        named = [here / p for p in way]
+    deepest = named[0]
+    for folder, name in zip(way, named):
+        if not os.path.isdir(folder):
+            break
+        if not os.access(folder, os.X_OK, **effective):
+            return name
+        deepest = name
+    return deepest
 
 
 def parse_split(spec: str) -> list[Group]:
