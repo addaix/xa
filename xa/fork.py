@@ -13,9 +13,9 @@ The split spec, inline or in a file:
   ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in
   double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;
   a quote anywhere else is just a character (``a=the 12" screen``). A quoted item cannot
-  hold a double quote itself, and one after a ``,`` cannot begin with another group's
-  ``; name=``: ``a=12" pipe,"; b=3"`` reads two ways (two groups, or a quoted ``; b=3``), so
-  it is refused (write the groups in a split file).
+  hold a double quote itself, nor begin with another group's ``; name=``:
+  ``a=12" pipe,"; b=3"`` or ``a=x; c="; b=3"`` reads two ways (two groups, or a quoted
+  ``; b=3``), so it is refused (write the groups in a split file).
 - a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a
   ``cwd: <dir>`` line for that group (a relative one is read from the file's folder)::
 
@@ -38,9 +38,11 @@ The split spec, inline or in a file:
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shlex
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
@@ -54,11 +56,24 @@ _GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 #: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to
 #: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)
 _QUOTED_ITEM = re.compile(r'((?:^|;)[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
-#: what a quoted item after a ``,`` must not begin with: another group's ``; name=``
+#: what a quoted item must not begin with: another group's ``; name=``
 _STARTS_A_GROUP = re.compile(r"\s*;\s*[A-Za-z0-9][A-Za-z0-9_-]*\s*=")
 #: where the characters that stand for a quoted item while the spec is split are taken from
-#: (the first two the spec does not hold)
-_HOLD_RANGE = range(0xE000, 0xF900)
+#: (the first two the spec does not hold): the private-use areas, the plane-15 and plane-16
+#: ones after the first, so a spec holds them all only if it is millions of characters long
+_HOLD_RANGES = (
+    range(0xE000, 0xF900),
+    range(0xF0000, 0xFFFFE),
+    range(0x100000, 0x10FFFE),
+)
+#: what a lookup may say of a spec that is not a file's path (anything else is raised)
+#: (pathlib's own list, as ``Path.is_file`` read it before 3.14, plus a name too long; on
+#: Windows: a drive not ready, an invalid name such as one holding ``"``, a name it cannot
+#: resolve, a name too long)
+_NOT_A_FILE = frozenset(
+    {errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG, errno.EBADF}
+)
+_NOT_A_FILE_WINERRORS = frozenset({21, 123, 206, 1921})
 #: what makes a spec look like a file's path rather than the inline form
 _PATH_LIKE = re.compile(r"^[~./]|[/\\]|\.(md|txt)$")
 
@@ -98,12 +113,15 @@ def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
     """``spec`` with each quoted item replaced by a placeholder, the items, and the two
     characters the placeholders are made of (characters the spec does not hold).
 
-    A quoted item after a ``,`` that would begin with another group (``; name=``) is refused:
+    A quoted item that would begin with another group (``; name=``) is refused:
     ``a=12" pipe,"; b=3"`` may be two groups or one quoted ``; b=3``, and either guess starts a
-    wrong session for the other reading.
+    wrong session for the other reading. A spec with no ``"`` is returned as it is, with no
+    placeholder characters.
     """
+    if '"' not in spec:
+        return spec, [], ("", "")
     present = set(spec)
-    free = (chr(c) for c in _HOLD_RANGE if chr(c) not in present)
+    free = (chr(c) for r in _HOLD_RANGES for c in r if chr(c) not in present)
     hold = (next(free, None), next(free, None))
     if None in hold:
         raise ValueError(
@@ -113,10 +131,10 @@ def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
     out: list[str] = []
     pos = 0
     for m in _QUOTED_ITEM.finditer(spec):
-        if m[1] == "," and _STARTS_A_GROUP.match(m[3]):
+        if _STARTS_A_GROUP.match(m[3]):
             raise ValueError(
-                f"split spec: {m[0][1:].strip()!r} reads two ways: a quoted item, or a quote "
-                "then another group; write the groups in a split file"
+                f"split spec: {m[0].lstrip(',;').strip()!r} reads two ways: a quoted item, "
+                "or a quote then another group; write the groups in a split file"
             )
         out.append(spec[pos : m.start()])
         out.append(f"{m[1]}{m[2]}{hold[0]}{len(kept)}{hold[1]}")
@@ -130,6 +148,8 @@ def _parse_inline(spec: str) -> list[Group]:
     held, kept, hold = _hold_quoted(spec)
 
     def back(text: str, *, quoted: bool = False) -> str:
+        if not kept:  # nothing held (and no placeholder characters to look for)
+            return text
         q = '"' if quoted else ""
         pattern = re.escape(hold[0]) + r"(\d+)" + re.escape(hold[1])
         return re.sub(pattern, lambda m: q + kept[int(m[1])] + q, text)
@@ -182,6 +202,24 @@ def _parse_file(text: str, *, folder: Optional[Path] = None) -> list[Group]:
     return groups
 
 
+def _is_file(path: Path) -> bool:
+    """Whether ``path`` is a file; a name too long to look up is not one, so a long inline
+    spec is read inline rather than refused. Any other failure to look (no permission)
+    raises: a split file read as an inline spec would start a wrong session. (``stat``
+    itself, as ``Path.is_file`` swallows every ``OSError`` from Python 3.14 on.)"""
+    try:
+        return stat.S_ISREG(path.stat().st_mode)
+    except ValueError:  # a NUL in the name: no file has one
+        return False
+    except OSError as e:
+        if (
+            e.errno in _NOT_A_FILE
+            or getattr(e, "winerror", None) in _NOT_A_FILE_WINERRORS
+        ):
+            return False
+        raise
+
+
 def parse_split(spec: str) -> list[Group]:
     """The groups of a split spec: a path to a spec file, else the inline form.
 
@@ -192,7 +230,7 @@ def parse_split(spec: str) -> list[Group]:
     """
     path = Path(spec).expanduser()
     one_line = "\n" not in spec
-    if one_line and path.is_file():
+    if one_line and _is_file(path):
         groups = _parse_file(path.read_text("utf-8"), folder=path.absolute().parent)
     elif one_line and "=" not in spec and _PATH_LIKE.search(spec.strip()):
         raise ValueError(f"no split file {spec.strip()!r}")
