@@ -245,7 +245,12 @@ def test_the_brief_says_how_an_agent_asks_a_copy_from_its_shell():
     assert "(/h/projects/-w/sid-1.jsonl)" in brief
     command = brief.split("ask a copy: `")[1].split("`")[0]
     argv = shlex.split(command)
-    assert argv[:3] == ["cd", "/w x", "&&"] and "CLAUDE_CONFIG_DIR=/h" in argv
+    from xa import claude_env as cenv
+
+    # the account prefix is xa's own (the home resolved: a drive letter on Windows)
+    account = cenv.account_env_tokens("/h", environ={}, markers=cenv.PASTE_MARKERS)
+    assert argv[:3] == ["cd", "/w x", "&&"] and argv[3 : 3 + len(account)] == account
+    assert any(a.startswith("CLAUDE_CONFIG_DIR=") for a in account)
     assert argv[argv.index("claude") :] == [
         "claude", "-p", "--resume", "sid-1", "--fork-session", "<question>",
     ]  # fmt: skip
