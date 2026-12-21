@@ -495,6 +495,23 @@
         <span class="k">raise</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_from</span><span class="p">(</span><span class="n">here</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">relative</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``relative`` named from the folder ``here``, its leading ``..`` taken as the folders</span>
+<span class="sd">    above ``here``. ``here`` is ``Path.cwd()``: a real path on Linux and macOS, so no link</span>
+<span class="sd">    can send them elsewhere; on Windows it keeps a junction as named, and Windows reads</span>
+<span class="sd">    ``..`` by the name too, so the folder named is still the one meant.</span>
+
+<span class="sd">    &gt;&gt;&gt; _from(Path("/p/c"), Path("../c/sub")).as_posix(), _from(Path("/p/c"), Path(".")).as_posix()</span>
+<span class="sd">    ('/p/c/sub', '/p/c')</span>
+<span class="sd">    """</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">relative</span><span class="o">.</span><span class="n">parts</span>
+    <span class="n">up</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">part</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="k">if</span> <span class="n">part</span> <span class="o">!=</span> <span class="s2">".."</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">here</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">up</span><span class="p">):</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">parent</span>
+    <span class="k">return</span> <span class="n">base</span><span class="o">.</span><span class="n">joinpath</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">[</span><span class="n">up</span><span class="p">:])</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_unsearchable</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""What a ``PermissionError`` looking for ``path`` is about: the first folder on the way</span>
 <span class="sd">    to it that this process cannot search, else the deepest folder on the way that is there.</span>
@@ -502,13 +519,18 @@
 <span class="sd">    The way starts at the root for an absolute path, and at the current folder for a</span>
 <span class="sd">    relative one: a relative lookup never passes through the folders above it (#60). The</span>
 <span class="sd">    effective user is asked, not the real one, where the system can tell them apart (a</span>
-<span class="sd">    setuid or ``setpriv`` start).</span>
+<span class="sd">    setuid or ``setpriv`` start). A relative folder is named from the current one, its</span>
+<span class="sd">    leading ``..`` taken as the folders above it (``x/..`` is left as written: past a link,</span>
+<span class="sd">    only the system knows where it goes). A Windows path on a drive but from no root</span>
+<span class="sd">    (``C:x``) is taken from that drive's current folder.</span>
 
 <span class="sd">    &gt;&gt;&gt; str(_unsearchable(Path("/no/such/folder/x.md"))) == Path("/no").anchor</span>
 <span class="sd">    True</span>
 <span class="sd">    """</span>
     <span class="n">asks_effective</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">access</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">supports_effective_ids</span>
     <span class="n">effective</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"effective_ids"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">asks_effective</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">drive</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">root</span><span class="p">:</span>  <span class="c1"># ``C:x``: from that drive's current folder (#62)</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">anchor</span><span class="p">:</span>  <span class="c1"># from a root (Windows: ``\\x`` has one and no drive)</span>
         <span class="n">way</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">reversed</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parents</span><span class="p">))</span>
         <span class="n">named</span> <span class="o">=</span> <span class="n">way</span>
@@ -516,9 +538,10 @@
         <span class="n">way</span> <span class="o">=</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="s2">"."</span><span class="p">),</span> <span class="o">*</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parents</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="o">!=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"."</span><span class="p">))]</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">here</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
-        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># the current folder is gone, or we cannot name it</span>
-            <span class="n">here</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-        <span class="n">named</span> <span class="o">=</span> <span class="p">[</span><span class="n">here</span> <span class="o">/</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">way</span><span class="p">]</span>
+        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># gone, or not ours to name (macOS: EPERM in a protected folder)</span>
+            <span class="n">named</span> <span class="o">=</span> <span class="n">way</span>  <span class="c1"># as written: ``..`` taken lexically from ``.`` would lose a level</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">named</span> <span class="o">=</span> <span class="p">[</span><span class="n">_from</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">way</span><span class="p">]</span>
     <span class="n">deepest</span> <span class="o">=</span> <span class="n">named</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">for</span> <span class="n">folder</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">way</span><span class="p">,</span> <span class="n">named</span><span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">folder</span><span class="p">):</span>
@@ -758,7 +781,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=895ced55"></script>
+</div><script src="../../_static/documentation_options.js?v=617face5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
