@@ -132,7 +132,9 @@ def cli_subcommands(
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return frozenset()
     section = (out.stdout + out.stderr).partition("\nCommands:")[2]
-    listed = re.findall(r"^  ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)", section, re.MULTILINE)
+    listed = re.findall(
+        r"^  ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)", section, re.MULTILINE
+    )
     names = frozenset(n for entry in listed for n in entry.split("|"))  # an alias too
     _commands_cache[claude_bin] = (time.time(), names)
     return names
