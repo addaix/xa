@@ -319,7 +319,8 @@ def build_api(
         name = req.name or _generate_name()
         if not _NAME_RE.match(name):
             raise HTTPException(
-                400, "Invalid name (allowed: letters, digits, _.-, max 48)"
+                400,
+                f"Invalid name (allowed: letters, digits, _.-, max {tm.NAME_MAX_CHARS})",
             )
         for label, value in (("model", req.model), ("effort", req.effort)):
             if value and not _OPT_VALUE_RE.match(value):
@@ -682,7 +683,9 @@ def build_api(
         """
         label = (req.label or "").strip()
         if label and not _NAME_RE.match(label):
-            raise HTTPException(400, "Label must match [A-Za-z0-9_.-]{1,48}")
+            raise HTTPException(
+                400, f"Label must match [A-Za-z0-9_.-]{{1,{tm.NAME_MAX_CHARS}}}"
+            )
 
         # Try to find a matching Session (live or transcript-only). If
         # none, we still accept the request and record the overlay —

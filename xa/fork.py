@@ -28,6 +28,8 @@ The split spec, inline or in a file:
 ('https://x.org/?q=1,2;3', 'two')
 >>> [g.items for g in parse_split('a=the 12" screen; b=the 6" pipe')]
 [('the 12" screen',), ('the 6" pipe',)]
+>>> parse_split('a=set FOO="bar", "x"')[0].items
+('set FOO="bar"', 'x')
 """
 
 from __future__ import annotations
@@ -45,8 +47,11 @@ from xa.tmux import NAME_MAX_CHARS as MAX_SESSION_NAME_CHARS
 MAX_BRIEF_CHARS = 4000
 #: a group name becomes part of a tmux session name: letters, digits, ``-`` and ``_``
 _GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
-#: a whole item in double quotes, right after ``=``, ``,`` or ``;`` and up to the next one
-_QUOTED_ITEM = re.compile(r'(?<=[=,;])(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
+#: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to
+#: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)
+_QUOTED_ITEM = re.compile(r'((?:^|;)\s*[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
+#: what stands for a quoted item while the spec is split (refused in a spec)
+_HOLD = ("\ue000", "\ue001")
 #: what makes a spec look like a file's path rather than the inline form
 _PATH_LIKE = re.compile(r"^[~./]|[/\\]|\.(md|txt)$")
 
@@ -83,21 +88,25 @@ def _group(name: str, items: Iterable[str], *, cwd: Optional[str] = None) -> Gro
 
 
 def _parse_inline(spec: str) -> list[Group]:
+    if any(c in spec for c in _HOLD):
+        raise ValueError("split spec: U+E000 and U+E001 are not allowed in it")
     kept: list[str] = []
 
     def keep(m: re.Match) -> str:  # a quoted item, out of the way of the separators
-        kept.append(m[2])
-        return f"{m[1]}\ue000{len(kept) - 1}\ue001"
+        kept.append(m[3])
+        return f"{m[1]}{m[2]}{_HOLD[0]}{len(kept) - 1}{_HOLD[1]}"
 
-    def back(text: str) -> str:
-        return re.sub(r"\ue000(\d+)\ue001", lambda m: kept[int(m[1])], text)
+    def back(text: str, *, quoted: bool = False) -> str:
+        q = '"' if quoted else ""
+        hold = re.escape(_HOLD[0]) + r"(\d+)" + re.escape(_HOLD[1])
+        return re.sub(hold, lambda m: q + kept[int(m[1])] + q, text)
 
     groups = []
     for part in (p for p in _QUOTED_ITEM.sub(keep, spec).split(";") if p.strip()):
         name, sep, items = part.partition("=")
         if not sep:
             raise ValueError(
-                f"split group {back(part).strip()!r}: write name=item, item "
+                f"split group {back(part, quoted=True).strip()!r}: write name=item, item "
                 "(or give the path of a split file)"
             )
         groups.append(_group(back(name), (back(i) for i in items.split(","))))
@@ -173,7 +182,8 @@ def mk_brief(
     source_home: Optional[str] = None,
 ) -> str:
     """The first message of the session that takes *group*: what it was given, by whom,
-    and where to look for details. Short by design (at most :data:`MAX_BRIEF_CHARS`).
+    and where to look for details. Short by design (at most :data:`MAX_BRIEF_CHARS`, not
+    counting the line that says how to ask the source, which is the same for every group).
 
     The source is read, never resumed: ``claude -p --resume <id> --fork-session`` asks a
     copy under a new id, where a plain resume would run a second process on the source's
@@ -227,7 +237,8 @@ def mk_brief(
         f"{transcript}.{ask} Do not wait on it or write to it."
     )
     brief = "\n".join(lines)
-    if len(brief) > MAX_BRIEF_CHARS:
+    # the items' room: the ask line is the same for every group, and not counted
+    if len(brief) - len(ask) > MAX_BRIEF_CHARS:
         raise ValueError(
             f"the brief for group {group.name!r} is {len(brief)} characters, over "
             f"{MAX_BRIEF_CHARS}: put long items in an issue and name the issue"

@@ -204,6 +204,8 @@ def test_an_item_in_double_quotes_keeps_its_semicolons_and_commas():
         ('a=5" screen, b', [('5" screen', "b")]),
         ('a="open, b', [('"open', "b")]),
         ('a=say "hi", x', [('say "hi"', "x")]),
+        ('a=set FOO="bar"', [('set FOO="bar"',)]),
+        ('a=use --flag="p,q"', [('use --flag="p', 'q"')]),
     ],
 )  # fmt: skip
 def test_a_quote_that_is_not_around_a_whole_item_is_a_character(spec, items):
@@ -355,3 +357,22 @@ def test_the_subcommands_are_read_from_the_help(monkeypatch):
     assert ccli.cli_subcommands("claude-x") == {"doctor", "update", "upgrade", "mcp"}
     assert "--print" in ccli.supported_cli_flags("claude-x")
     assert len(runs) == 1  # one --help serves both
+
+
+def test_an_error_shows_a_quoted_item_with_its_quotes():
+    with pytest.raises(ValueError, match="split group 'c, \"q;r\"'"):
+        fk.parse_split('a=x; c, "q;r"')
+
+
+def test_the_placeholder_characters_are_refused_in_a_spec():
+    with pytest.raises(ValueError, match="U\\+E000"):
+        fk.parse_split("a=x\ue0000\ue001")
+
+
+def test_the_ask_line_does_not_take_the_items_room():
+    item = "x" * (fk.MAX_BRIEF_CHARS - 500)
+    brief = fk.mk_brief(
+        fk.Group("g", (item,)), source_name="t", source_id="s", claude_session_id="s",
+        source_cwd="/w", source_home="/h",
+    )  # fmt: skip
+    assert len(brief) > fk.MAX_BRIEF_CHARS and item in brief
