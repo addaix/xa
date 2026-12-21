@@ -517,9 +517,10 @@ def test_a_folder_that_cannot_be_searched_says_so(monkeypatch):
     assert str(inline.value).endswith(f"check that you can search {fk.Path.cwd()}")
     with pytest.raises(PermissionError) as a_path:
         fk.parse_split("/srv/private-xa58/split.md")
-    assert str(a_path.value).endswith("check that you can search /srv/private-xa58")
-    monkeypatch.setattr(fk.os, "access", lambda p, mode: str(p) != "/srv")
+    private = fk.Path("/srv/private-xa58").absolute()  # a drive letter in front on Windows
+    assert str(a_path.value).endswith(f"check that you can search {private}")
+    monkeypatch.setattr(fk.os, "access", lambda p, mode: p != private.parent)
     monkeypatch.setattr(fk.os.path, "isdir", lambda p: True)
     with pytest.raises(PermissionError) as above:
         fk.parse_split("/srv/private-xa58/split.md")
-    assert str(above.value).endswith("check that you can search /srv")  # the first one
+    assert str(above.value).endswith(f"check that you can search {private.parent}")  # the first
