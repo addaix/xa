@@ -375,18 +375,20 @@ def test_private_use_characters_in_a_spec_are_kept():
     assert a.items == ("x\ue0000\ue001", "y;z")
 
 
-def test_a_quote_after_an_item_with_an_inch_mark_does_not_swallow_the_next_group():
-    """#54: ``,"`` after ``12"`` read as a quoted item running into the next group."""
-    assert [(g.name, g.items) for g in fk.parse_split('a=12" pipe,"; b=3"')] == [
-        ("a", ('12" pipe', '"')),
-        ("b", ('3"',)),
-    ]
+@pytest.mark.parametrize(
+    "spec",
+    ['a=12" pipe,"; b=3"', 'a=x, "; b=1"', 'a=x, ";k=v"', 'a=5" and 6" pipe,"; b=3"', 'a=x, " ; b-c = 1"'],
+)
+def test_a_quoted_item_that_may_be_another_group_is_refused(spec):
+    """#54 and its review: ``,"; b=`` reads two ways, and either guess starts a wrong session."""
+    with pytest.raises(ValueError, match="reads two ways"):
+        fk.parse_split(spec)
+
+
+def test_quoted_items_that_do_not_begin_a_group_are_kept():
     assert fk.parse_split('a=one, "x;y"; b=two')[0].items == ("one", "x;y")
     assert fk.parse_split('a="u;v=w", "x,y"')[0].items == ("u;v=w", "x,y")
-    assert [(g.name, g.items) for g in fk.parse_split('a=5" and 6" pipe,"; b=3"')] == [
-        ("a", ('5" and 6" pipe', '"')),
-        ("b", ('3"',)),
-    ]
+    assert fk.parse_split('a="; b=1"')[0].items == ("; b=1",)  # right after name=: one reading
 
 
 @pytest.mark.parametrize(

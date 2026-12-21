@@ -12,9 +12,10 @@ The split spec, inline or in a file:
 - inline, groups separated by ``;``, each ``name=item, item``:
   ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in
   double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;
-  a quote anywhere else is just a character (``a=the 12" screen``), and so is one right
-  after a ``,`` whose "item" would begin with another group (``a=12" pipe,"; b=3"``). A
-  quoted item cannot hold a double quote itself.
+  a quote anywhere else is just a character (``a=the 12" screen``). A quoted item cannot
+  hold a double quote itself, and one after a ``,`` cannot begin with another group's
+  ``; name=``: ``a=12" pipe,"; b=3"`` reads two ways (two groups, or a quoted ``; b=3``), so
+  it is refused (write the groups in a split file).
 - a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a
   ``cwd: <dir>`` line for that group (a relative one is read from the file's folder)::
 
@@ -52,7 +53,7 @@ MAX_BRIEF_CHARS = 4000
 _GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 #: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to
 #: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)
-_QUOTED_ITEM = re.compile(r'((?:^|;)\s*[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
+_QUOTED_ITEM = re.compile(r'((?:^|;)[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
 #: what a quoted item after a ``,`` must not begin with: another group's ``; name=``
 _STARTS_A_GROUP = re.compile(r"\s*;\s*[A-Za-z0-9][A-Za-z0-9_-]*\s*=")
 #: where the characters that stand for a quoted item while the spec is split are taken from
@@ -97,8 +98,9 @@ def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
     """``spec`` with each quoted item replaced by a placeholder, the items, and the two
     characters the placeholders are made of (characters the spec does not hold).
 
-    A ``"`` right after a ``,`` opens no item when what it would hold begins with another
-    group (``; name=``): ``a=12" pipe,"; b=3"`` is two groups, not ``a`` swallowing ``b``.
+    A quoted item after a ``,`` that would begin with another group (``; name=``) is refused:
+    ``a=12" pipe,"; b=3"`` may be two groups or one quoted ``; b=3``, and either guess starts a
+    wrong session for the other reading.
     """
     present = set(spec)
     free = (chr(c) for c in _HOLD_RANGE if chr(c) not in present)
@@ -107,15 +109,17 @@ def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
         raise ValueError("split spec: it uses every private-use character; write a split file")
     kept: list[str] = []
     out: list[str] = []
-    pos = start = 0
-    while m := _QUOTED_ITEM.search(spec, start):
+    pos = 0
+    for m in _QUOTED_ITEM.finditer(spec):
         if m[1] == "," and _STARTS_A_GROUP.match(m[3]):
-            start = m.start() + 1  # an inch mark and the next group, not a quoted item
-            continue
+            raise ValueError(
+                f"split spec: {m[0][1:].strip()!r} reads two ways: a quoted item, or a quote "
+                "then another group; write the groups in a split file"
+            )
         out.append(spec[pos : m.start()])
         out.append(f"{m[1]}{m[2]}{hold[0]}{len(kept)}{hold[1]}")
         kept.append(m[3])
-        pos = start = m.end()
+        pos = m.end()
     out.append(spec[pos:])
     return "".join(out), kept, hold
 
