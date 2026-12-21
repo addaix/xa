@@ -14,6 +14,11 @@ Key gotchas encoded below:
 - `list_sessions` returns an empty list (not raises) when the tmux
   server isn’t running; tmux exits non-zero in that case and we absorb it.
 
+### Module Attributes
+
+| [`NAME_MAX_CHARS`](#xa.tmux.NAME_MAX_CHARS)   | its names match `[A-Za-z0-9_.-]{1,48}`   |
+|-------------------------------------------------------------------|------------------------------------------|
+
 ### Functions
 
 | [`capture_pane`](#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                          |
@@ -40,6 +45,13 @@ Key gotchas encoded below:
 | [`TmuxPane`](#xa.tmux.TmuxPane)(target, pid, current_command, ...)    | Minimal view of one tmux pane, from `list-panes -a`.    |
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 | [`TmuxSession`](#xa.tmux.TmuxSession)(name, created, activity, attached) | Minimal view of one tmux session, from `list-sessions`. |
+
+### xa.tmux.NAME_MAX_CHARS *= 48*
+
+its names match `[A-Za-z0-9_.-]{1,48}`
+
+* **Type:**
+  the longest session name xa accepts
 
 ### *class* xa.tmux.TmuxPane(target, pid, current_command, current_path)
 

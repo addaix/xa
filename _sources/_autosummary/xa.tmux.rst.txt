@@ -4,6 +4,12 @@ xa.tmux
 .. automodule:: xa.tmux
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      NAME_MAX_CHARS
+   
    .. rubric:: Functions
 
    .. autosummary::

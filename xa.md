@@ -1,4 +1,4 @@
-> built 2026-12-21 12:54 UTC from 4bf0dd7 (main) · xa 0.1.28. Details: build_info.json
+> built 2026-12-21 15:14 UTC from 9e776ae (main) · xa 0.1.29. Details: build_info.json
 
 # index.html.md
 
@@ -1296,20 +1296,22 @@ anything.
 
 ### Functions
 
-| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                            | Blocking half of the spawn: wait for the URL, then report.                                                                                                    |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])       | Why has this session no bridge URL? Returns `(verdict, hint)`.                                                                                                |
-| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin, ...]) | Return the PID of the claude process living in the pane (`session_name` is the pane provider's own reference: a tmux session name, an iTerm session id).      |
-| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...])  | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account.                                                                              |
-| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                   | Fresh 12-char hex id used as the key for pane logs + archive events.                                                                                          |
-| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                 | Portable positive identity check — used before ever signaling a pid.                                                                                          |
-| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])     | Launch the session's pane and return without waiting for the URL.                                                                                             |
-| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                                                                            |
-| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session (or in a pane of `panes`, see [`prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)). |
-| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                                                                     |
-| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                       |
-| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                         |
-| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears.                                                                                                   |
+| [`cli_subcommands`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.cli_subcommands)([claude_bin, ttl_sec])             | The subcommands `<claude_bin> --help` lists under `Commands:`, cached like [`supported_cli_flags()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags); empty when the binary cannot be run.   |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`complete_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.complete_spawn)(pending)                            | Blocking half of the spawn: wait for the URL, then report.                                                                                                                                |
+| [`diagnose_bridgeless`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.diagnose_bridgeless)(session_name, \*[, ...])       | Why has this session no bridge URL? Returns `(verdict, hint)`.                                                                                                                            |
+| [`find_claude_pid`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)(session_name, \*[, tmux_bin, ...]) | Return the PID of the claude process living in the pane (`session_name` is the pane provider's own reference: a tmux session name, an iTerm session id).                                  |
+| [`launch_command`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.launch_command)(cwd, argv, \*, claude_home[, ...])  | The shell line that runs `argv` (claude) in `cwd` under `claude_home`'s account.                                                                                                          |
+| [`new_archive_id`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.new_archive_id)()                                   | Fresh 12-char hex id used as the key for pane logs + archive events.                                                                                                                      |
+| [`pid_is_claude`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.pid_is_claude)(pid)                                 | Portable positive identity check — used before ever signaling a pid.                                                                                                                      |
+| [`prepare_spawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)(name, \*, cwd[, resume_id, ...])     | Launch the session's pane and return without waiting for the URL.                                                                                                                         |
+| [`refuse_subcommand_prompt`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.refuse_subcommand_prompt)(prompt, \*, commands)     | Refuse a first message that is only a claude subcommand's name (`update`, `doctor`): claude may run that command instead of taking it as a message.                                       |
+| [`resolve_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                                                                                                        |
+| [`resume_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session (or in a pane of `panes`, see [`prepare_spawn()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.prepare_spawn)).                             |
+| [`spawn_session`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                                                                                                 |
+| [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                                                   |
+| [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                                                     |
+| [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears.                                                                                                                               |
 
 ### Classes
 
@@ -1338,6 +1340,14 @@ the caller gets an immediate acknowledgment.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What `spawn_session` / `resume_session` return to the caller.
+
+### xa.claude_cli.cli_subcommands(claude_bin='claude', `*`, ttl_sec=900.0)
+
+The subcommands `<claude_bin> --help` lists under `Commands:`, cached like
+[`supported_cli_flags()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags); empty when the binary cannot be run.
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### xa.claude_cli.complete_spawn(pending)
 
@@ -1460,6 +1470,22 @@ left waiting on it; off by default, since trusting a folder lets it run its hook
 
 * **Return type:**
   [`PendingSpawn`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.PendingSpawn)
+
+### xa.claude_cli.refuse_subcommand_prompt(prompt, `*`, commands)
+
+Refuse a first message that is only a claude subcommand’s name (`update`,
+`doctor`): claude may run that command instead of taking it as a message.
+
+```pycon
+>>> refuse_subcommand_prompt("update", commands={"update", "doctor"})
+Traceback (most recent call last):
+...
+ValueError: the prompt 'update' is the name of a claude command, which claude may run instead: say more ('please update ...')
+>>> refuse_subcommand_prompt("update the README", commands={"update"})
+```
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### xa.claude_cli.resolve_bridge_url(session_name, `*`, claude_home=PosixPath('/home/runner/.claude'), tmux_bin='tmux', scrape_lines=400, panes=None)
 
@@ -2266,7 +2292,7 @@ source; it never copies the transcript. Sessions start on this machine, as with
 
 * **Parameters:**
   * **session** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The source session: full UUID, unique prefix, or its exact name.
-  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Inline `"name=item, item; name2=item"`, or a file of `## name` headings with `- item` lines (and an optional `cwd:` line).
+  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Inline `"name=item, item; name2=item"` (an item holding `;` or `,` in double quotes), or a file of `## name` headings with `- item` lines (and an optional `cwd:` line, relative to the file).
   * **dry_run** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the briefs and the spawn commands; start nothing.
   * **cwd** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Working directory for groups that name none (default: the source’s).
   * **prefix** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Session names are `<prefix>-<group>` (default: the source’s name).
@@ -2624,9 +2650,12 @@ never copied.
 The split spec, inline or in a file:
 
 - inline, groups separated by `;`, each `name=item, item`:
-  `"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"`
+  `"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"`. A whole item in
+  double quotes keeps its `;` and `,` (a URL with a query): `a="https://x?q=1,2"`;
+  a quote anywhere else is just a character (`a=the 12" screen`), and a quoted item
+  cannot hold a double quote itself.
 - a file, one group per `## name` heading, its items as `- `` lines, and optionally a
-  ``cwd: <dir>` line for that group:
+  ``cwd: <dir>` line for that group (a relative one is read from the file’s folder):
   ```default
   ## parser
   cwd: /work/xa
@@ -2637,6 +2666,12 @@ The split spec, inline or in a file:
 ```pycon
 >>> [(g.name, g.items) for g in parse_split("a=one, two; b=three")]
 [('a', ('one', 'two')), ('b', ('three',))]
+>>> parse_split('a="https://x.org/?q=1,2;3", two')[0].items
+('https://x.org/?q=1,2;3', 'two')
+>>> [g.items for g in parse_split('a=the 12" screen; b=the 6" pipe')]
+[('the 12" screen',), ('the 6" pipe',)]
+>>> parse_split('a=set FOO="bar", "x"')[0].items
+('set FOO="bar"', 'x')
 ```
 
 ### Module Attributes
@@ -2646,7 +2681,7 @@ The split spec, inline or in a file:
 
 ### Functions
 
-| [`fork`](_autosummary/xa.fork.html.md#xa.fork.fork)(plans, \*, spawn, \*\*spawn_opts)             | Start one session per plan with `spawn(name, cwd=..., prompt=brief, **spawn_opts)` ([`xa.claude_cli.spawn_session()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session) by default in the CLI): `(plan, result)` pairs, in order.   |
+| [`fork`](_autosummary/xa.fork.html.md#xa.fork.fork)(plans, \*, spawn[, on_start])                 | Start one session per plan with `spawn(name, cwd=..., prompt=brief, **spawn_opts)` ([`xa.claude_cli.spawn_session()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session) by default in the CLI): `(plan, result)` pairs, in order.   |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`mk_brief`](_autosummary/xa.fork.html.md#xa.fork.mk_brief)(group, \*, source_name, source_id[, ...]) | The first message of the session that takes *group*: what it was given, by whom, and where to look for details.                                                                                                                                            |
 | [`parse_split`](_autosummary/xa.fork.html.md#xa.fork.parse_split)(spec)                                  | The groups of a split spec: a path to a spec file, else the inline form.                                                                                                                                                                                   |
@@ -2677,33 +2712,39 @@ a brief points, it never carries the work
 * **Type:**
   the longest brief sent as a first message
 
-### xa.fork.fork(plans, `*`, spawn, \*\*spawn_opts)
+### xa.fork.fork(plans, `*`, spawn, on_start=None, \*\*spawn_opts)
 
 Start one session per plan with `spawn(name, cwd=..., prompt=brief, **spawn_opts)`
 ([`xa.claude_cli.spawn_session()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session) by default in the CLI): `(plan, result)` pairs,
-in order. A spawn that raises stops the fork; the sessions already started stay.
+in order. `on_start(plan, result)` is called as each one starts, so a caller can say
+what started before a spawn that raises stops the fork (those sessions stay).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`ForkPlan`](_autosummary/xa.fork.html.md#xa.fork.ForkPlan), [`object`](https://docs.python.org/3/builtins/functions.html#object)]]
 
-### xa.fork.mk_brief(group, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, others=())
+### xa.fork.mk_brief(group, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, others=(), transcript_path=None, source_home=None)
 
 The first message of the session that takes *group*: what it was given, by whom,
-and where to look for details. Short by design (at most [`MAX_BRIEF_CHARS`](_autosummary/xa.fork.html.md#xa.fork.MAX_BRIEF_CHARS)).
+and where to look for details. Short by design (at most [`MAX_BRIEF_CHARS`](_autosummary/xa.fork.html.md#xa.fork.MAX_BRIEF_CHARS), not
+counting the line that says how to ask the source, which is the same for every group).
 
-The source is read, never resumed: `claude --resume <id> --fork-session` opens a copy
-under a new id, where a plain resume would run a second process on the source’s own
-transcript.
+The source is read, never resumed: `claude -p --resume <id> --fork-session` asks a
+copy under a new id, where a plain resume would run a second process on the source’s
+own transcript. The copy is asked with `-p`, which an agent can run from its shell,
+from the source’s folder and under the source’s account (`source_home`), since a
+session is found only there.
 
 ```pycon
 >>> print(mk_brief(Group('docs', ('rewrite the README',)), source_name='triage',
 ...                source_id='0b5e7c1a', claude_session_id='0b5e7c1a',
-...                source_cwd='/w', others=['parser']))
+...                source_cwd='/w', others=['parser'],
+...                transcript_path='/h/projects/-w/0b5e7c1a.jsonl', source_home='/h'))
+...
 Forked from session triage (0b5e7c1a) by xa fork, as group 'docs'. Your item:
 - rewrite the README
 
 The other groups (parser) went to sessions of their own: leave their items alone.
-For the context behind an item, read the source session (`xa info 0b5e7c1a`), or open a copy of it in /w with `claude --resume 0b5e7c1a --fork-session`. Do not wait on it or write to it.
+For the context behind an item, read the source session (`xa info 0b5e7c1a`) or its transcript (/h/projects/-w/0b5e7c1a.jsonl). To ask it a question, ask a copy: `cd /w && env -u CLAUDECODE ... -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h claude -p --resume 0b5e7c1a --fork-session "<question>"`. Do not wait on it or write to it.
 ```
 
 * **Return type:**
@@ -2723,11 +2764,12 @@ ValueError: group 'x' has no items
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Group`](_autosummary/xa.fork.html.md#xa.fork.Group)]
 
-### xa.fork.plan_fork(groups, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, cwd=None, prefix=None, taken=())
+### xa.fork.plan_fork(groups, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, cwd=None, prefix=None, taken=(), transcript_path=None, source_home=None)
 
 One [`ForkPlan`](_autosummary/xa.fork.html.md#xa.fork.ForkPlan) per group. A group’s cwd is its own, else *cwd*, else the
 source session’s. Session names are `<prefix>-<group>` (prefix: the source’s name);
-a name in *taken* (live sessions) is refused rather than reused.
+a name in *taken* (live sessions), or longer than `MAX_SESSION_NAME_CHARS`, is
+refused rather than reused or cut.
 
 ```pycon
 >>> [p.session_name for p in plan_fork([Group('a', ('x',))], source_name='tri',
@@ -4713,6 +4755,11 @@ Key gotchas encoded below:
 - `list_sessions` returns an empty list (not raises) when the tmux
   server isn’t running; tmux exits non-zero in that case and we absorb it.
 
+### Module Attributes
+
+| [`NAME_MAX_CHARS`](_autosummary/xa.tmux.html.md#xa.tmux.NAME_MAX_CHARS)   | its names match `[A-Za-z0-9_.-]{1,48}`   |
+|-------------------------------------------------------------------|------------------------------------------|
+
 ### Functions
 
 | [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                          |
@@ -4739,6 +4786,13 @@ Key gotchas encoded below:
 | [`TmuxPane`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxPane)(target, pid, current_command, ...)    | Minimal view of one tmux pane, from `list-panes -a`.    |
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 | [`TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)(name, created, activity, attached) | Minimal view of one tmux session, from `list-sessions`. |
+
+### xa.tmux.NAME_MAX_CHARS *= 48*
+
+its names match `[A-Za-z0-9_.-]{1,48}`
+
+* **Type:**
+  the longest session name xa accepts
 
 ### *class* xa.tmux.TmuxPane(target, pid, current_command, current_path)
 
@@ -5041,18 +5095,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 12:54 UTC** from commit 4bf0dd7 on branch main, for **xa 0.1.28** (from pyproject.toml).
+This documentation was built on **2026-12-21 15:14 UTC** from commit 9e776ae on branch main, for **xa 0.1.29** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.28) is behind the latest release on PyPI (0.1.29): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 4bf0dd7315f1ae4552be0641b8b7271ef52550ef |
+| Commit              | 9e776ae03aeb0089105dad638c666b8de43822a9 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5063,9 +5115,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 50804885089                                                                   |
+| Run          | 50831014674                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 4bf0dd7315f1ae4552be0641b8b7271ef52550ef (in the history of the built commit) |
+| Event commit | 9e776ae03aeb0089105dad638c666b8de43822a9 (in the history of the built commit) |
 
 ## Tools
 
@@ -5090,13 +5142,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.29, newer than the documented version (0.1.28).
+Latest release: 0.1.29, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 4bf0dd7315f1ae4552be0641b8b7271ef52550ef
+git checkout 9e776ae03aeb0089105dad638c666b8de43822a9
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -12,9 +12,12 @@ never copied.
 The split spec, inline or in a file:
 
 - inline, groups separated by `;`, each `name=item, item`:
-  `"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"`
+  `"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"`. A whole item in
+  double quotes keeps its `;` and `,` (a URL with a query): `a="https://x?q=1,2"`;
+  a quote anywhere else is just a character (`a=the 12" screen`), and a quoted item
+  cannot hold a double quote itself.
 - a file, one group per `## name` heading, its items as `- `` lines, and optionally a
-  ``cwd: <dir>` line for that group:
+  ``cwd: <dir>` line for that group (a relative one is read from the file’s folder):
   ```default
   ## parser
   cwd: /work/xa
@@ -25,6 +28,12 @@ The split spec, inline or in a file:
 ```pycon
 >>> [(g.name, g.items) for g in parse_split("a=one, two; b=three")]
 [('a', ('one', 'two')), ('b', ('three',))]
+>>> parse_split('a="https://x.org/?q=1,2;3", two')[0].items
+('https://x.org/?q=1,2;3', 'two')
+>>> [g.items for g in parse_split('a=the 12" screen; b=the 6" pipe')]
+[('the 12" screen',), ('the 6" pipe',)]
+>>> parse_split('a=set FOO="bar", "x"')[0].items
+('set FOO="bar"', 'x')
 ```
 
 ### Module Attributes
@@ -34,7 +43,7 @@ The split spec, inline or in a file:
 
 ### Functions
 
-| [`fork`](#xa.fork.fork)(plans, \*, spawn, \*\*spawn_opts)             | Start one session per plan with `spawn(name, cwd=..., prompt=brief, **spawn_opts)` ([`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session) by default in the CLI): `(plan, result)` pairs, in order.   |
+| [`fork`](#xa.fork.fork)(plans, \*, spawn[, on_start])                 | Start one session per plan with `spawn(name, cwd=..., prompt=brief, **spawn_opts)` ([`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session) by default in the CLI): `(plan, result)` pairs, in order.   |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`mk_brief`](#xa.fork.mk_brief)(group, \*, source_name, source_id[, ...]) | The first message of the session that takes *group*: what it was given, by whom, and where to look for details.                                                                                                                                            |
 | [`parse_split`](#xa.fork.parse_split)(spec)                                  | The groups of a split spec: a path to a spec file, else the inline form.                                                                                                                                                                                   |
@@ -65,33 +74,39 @@ a brief points, it never carries the work
 * **Type:**
   the longest brief sent as a first message
 
-### xa.fork.fork(plans, `*`, spawn, \*\*spawn_opts)
+### xa.fork.fork(plans, `*`, spawn, on_start=None, \*\*spawn_opts)
 
 Start one session per plan with `spawn(name, cwd=..., prompt=brief, **spawn_opts)`
 ([`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session) by default in the CLI): `(plan, result)` pairs,
-in order. A spawn that raises stops the fork; the sessions already started stay.
+in order. `on_start(plan, result)` is called as each one starts, so a caller can say
+what started before a spawn that raises stops the fork (those sessions stay).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`ForkPlan`](#xa.fork.ForkPlan), [`object`](https://docs.python.org/3/builtins/functions.html#object)]]
 
-### xa.fork.mk_brief(group, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, others=())
+### xa.fork.mk_brief(group, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, others=(), transcript_path=None, source_home=None)
 
 The first message of the session that takes *group*: what it was given, by whom,
-and where to look for details. Short by design (at most [`MAX_BRIEF_CHARS`](#xa.fork.MAX_BRIEF_CHARS)).
+and where to look for details. Short by design (at most [`MAX_BRIEF_CHARS`](#xa.fork.MAX_BRIEF_CHARS), not
+counting the line that says how to ask the source, which is the same for every group).
 
-The source is read, never resumed: `claude --resume <id> --fork-session` opens a copy
-under a new id, where a plain resume would run a second process on the source’s own
-transcript.
+The source is read, never resumed: `claude -p --resume <id> --fork-session` asks a
+copy under a new id, where a plain resume would run a second process on the source’s
+own transcript. The copy is asked with `-p`, which an agent can run from its shell,
+from the source’s folder and under the source’s account (`source_home`), since a
+session is found only there.
 
 ```pycon
 >>> print(mk_brief(Group('docs', ('rewrite the README',)), source_name='triage',
 ...                source_id='0b5e7c1a', claude_session_id='0b5e7c1a',
-...                source_cwd='/w', others=['parser']))
+...                source_cwd='/w', others=['parser'],
+...                transcript_path='/h/projects/-w/0b5e7c1a.jsonl', source_home='/h'))
+...
 Forked from session triage (0b5e7c1a) by xa fork, as group 'docs'. Your item:
 - rewrite the README
 
 The other groups (parser) went to sessions of their own: leave their items alone.
-For the context behind an item, read the source session (`xa info 0b5e7c1a`), or open a copy of it in /w with `claude --resume 0b5e7c1a --fork-session`. Do not wait on it or write to it.
+For the context behind an item, read the source session (`xa info 0b5e7c1a`) or its transcript (/h/projects/-w/0b5e7c1a.jsonl). To ask it a question, ask a copy: `cd /w && env -u CLAUDECODE ... -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h claude -p --resume 0b5e7c1a --fork-session "<question>"`. Do not wait on it or write to it.
 ```
 
 * **Return type:**
@@ -111,11 +126,12 @@ ValueError: group 'x' has no items
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Group`](#xa.fork.Group)]
 
-### xa.fork.plan_fork(groups, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, cwd=None, prefix=None, taken=())
+### xa.fork.plan_fork(groups, `*`, source_name, source_id, source_cwd=None, claude_session_id=None, cwd=None, prefix=None, taken=(), transcript_path=None, source_home=None)
 
 One [`ForkPlan`](#xa.fork.ForkPlan) per group. A group’s cwd is its own, else *cwd*, else the
 source session’s. Session names are `<prefix>-<group>` (prefix: the source’s name);
-a name in *taken* (live sessions) is refused rather than reused.
+a name in *taken* (live sessions), or longer than `MAX_SESSION_NAME_CHARS`, is
+refused rather than reused or cut.
 
 ```pycon
 >>> [p.session_name for p in plan_fork([Group('a', ('x',))], source_name='tri',

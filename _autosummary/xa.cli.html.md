@@ -71,7 +71,7 @@ source; it never copies the transcript. Sessions start on this machine, as with
 
 * **Parameters:**
   * **session** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The source session: full UUID, unique prefix, or its exact name.
-  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Inline `"name=item, item; name2=item"`, or a file of `## name` headings with `- item` lines (and an optional `cwd:` line).
+  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Inline `"name=item, item; name2=item"` (an item holding `;` or `,` in double quotes), or a file of `## name` headings with `- item` lines (and an optional `cwd:` line, relative to the file).
   * **dry_run** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the briefs and the spawn commands; start nothing.
   * **cwd** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Working directory for groups that name none (default: the source’s).
   * **prefix** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Session names are `<prefix>-<group>` (default: the source’s name).

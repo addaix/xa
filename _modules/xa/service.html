@@ -458,7 +458,7 @@
 <span class="c1">#: session file is rewritten, so a bare read would always miss.</span>
 <span class="n">RC_ENABLE_TIMEOUT_SEC</span> <span class="o">=</span> <span class="mf">15.0</span>
 
-<span class="n">_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]{1,48}$"</span><span class="p">)</span>
+<span class="n">_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"^[A-Za-z0-9_.-]</span><span class="se">{{</span><span class="s2">1,</span><span class="si">{</span><span class="n">tm</span><span class="o">.</span><span class="n">NAME_MAX_CHARS</span><span class="si">}</span><span class="se">}}</span><span class="s2">$"</span><span class="p">)</span>
 
 <span class="c1"># Model / effort values ride into a shell command (shlex-quoted, so this</span>
 <span class="c1"># is defense-in-depth plus early typo feedback). Permissive enough for</span>
@@ -599,7 +599,8 @@
         <span class="n">name</span> <span class="o">=</span> <span class="n">req</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="n">_generate_name</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">_NAME_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span>
-                <span class="mi">400</span><span class="p">,</span> <span class="s2">"Invalid name (allowed: letters, digits, _.-, max 48)"</span>
+                <span class="mi">400</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"Invalid name (allowed: letters, digits, _.-, max </span><span class="si">{</span><span class="n">tm</span><span class="o">.</span><span class="n">NAME_MAX_CHARS</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"model"</span><span class="p">,</span> <span class="n">req</span><span class="o">.</span><span class="n">model</span><span class="p">),</span> <span class="p">(</span><span class="s2">"effort"</span><span class="p">,</span> <span class="n">req</span><span class="o">.</span><span class="n">effort</span><span class="p">)):</span>
             <span class="k">if</span> <span class="n">value</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_OPT_VALUE_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
@@ -962,7 +963,9 @@
 <span class="sd">        """</span>
         <span class="n">label</span> <span class="o">=</span> <span class="p">(</span><span class="n">req</span><span class="o">.</span><span class="n">label</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">label</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_NAME_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">label</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="s2">"Label must match [A-Za-z0-9_.-]{1,48}"</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span>
+                <span class="mi">400</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Label must match [A-Za-z0-9_.-]</span><span class="se">{{</span><span class="s2">1,</span><span class="si">{</span><span class="n">tm</span><span class="o">.</span><span class="n">NAME_MAX_CHARS</span><span class="si">}</span><span class="se">}}</span><span class="s2">"</span>
+            <span class="p">)</span>
 
         <span class="c1"># Try to find a matching Session (live or transcript-only). If</span>
         <span class="c1"># none, we still accept the request and record the overlay —</span>
@@ -1174,7 +1177,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=47c14350"></script>
+</div><script src="../../_static/documentation_options.js?v=ee813736"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -276,9 +276,12 @@
 <span class="sd">The split spec, inline or in a file:</span>
 
 <span class="sd">- inline, groups separated by ``;``, each ``name=item, item``:</span>
-<span class="sd">  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``</span>
+<span class="sd">  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in</span>
+<span class="sd">  double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;</span>
+<span class="sd">  a quote anywhere else is just a character (``a=the 12" screen``), and a quoted item</span>
+<span class="sd">  cannot hold a double quote itself.</span>
 <span class="sd">- a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a</span>
-<span class="sd">  ``cwd: &lt;dir&gt;`` line for that group::</span>
+<span class="sd">  ``cwd: &lt;dir&gt;`` line for that group (a relative one is read from the file's folder)::</span>
 
 <span class="sd">      ## parser</span>
 <span class="sd">      cwd: /work/xa</span>
@@ -287,20 +290,36 @@
 
 <span class="sd">&gt;&gt;&gt; [(g.name, g.items) for g in parse_split("a=one, two; b=three")]</span>
 <span class="sd">[('a', ('one', 'two')), ('b', ('three',))]</span>
+<span class="sd">&gt;&gt;&gt; parse_split('a="https://x.org/?q=1,2;3", two')[0].items</span>
+<span class="sd">('https://x.org/?q=1,2;3', 'two')</span>
+<span class="sd">&gt;&gt;&gt; [g.items for g in parse_split('a=the 12" screen; b=the 6" pipe')]</span>
+<span class="sd">[('the 12" screen',), ('the 6" pipe',)]</span>
+<span class="sd">&gt;&gt;&gt; parse_split('a=set FOO="bar", "x"')[0].items</span>
+<span class="sd">('set FOO="bar"', 'x')</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa.tmux</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAME_MAX_CHARS</span> <span class="k">as</span> <span class="n">MAX_SESSION_NAME_CHARS</span>
 
 <span class="c1">#: the longest brief sent as a first message: a brief points, it never carries the work</span>
 <span class="n">MAX_BRIEF_CHARS</span> <span class="o">=</span> <span class="mi">4000</span>
 <span class="c1">#: a group name becomes part of a tmux session name: letters, digits, ``-`` and ``_``</span>
 <span class="n">_GROUP_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][A-Za-z0-9_-]*"</span><span class="p">)</span>
+<span class="c1">#: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to</span>
+<span class="c1">#: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)</span>
+<span class="n">_QUOTED_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'((?:^|;)\s*[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))'</span><span class="p">)</span>
+<span class="c1">#: what stands for a quoted item while the spec is split (refused in a spec)</span>
+<span class="n">_HOLD</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"</span><span class="se">\ue000</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\ue001</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1">#: what makes a spec look like a file's path rather than the inline form</span>
+<span class="n">_PATH_LIKE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[~./]|[/</span><span class="se">\\</span><span class="s2">]|\.(md|txt)$"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="Group">
@@ -341,16 +360,32 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse_inline</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Group</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="n">spec</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_HOLD</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"split spec: U+E000 and U+E001 are not allowed in it"</span><span class="p">)</span>
+    <span class="n">kept</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>  <span class="c1"># a quoted item, out of the way of the separators</span>
+        <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}{</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">}{</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}{</span><span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}{</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">back</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">quoted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="s1">'"'</span> <span class="k">if</span> <span class="n">quoted</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">hold</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"(\d+)"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">_HOLD</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">hold</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">q</span> <span class="o">+</span> <span class="n">kept</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])]</span> <span class="o">+</span> <span class="n">q</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+
     <span class="n">groups</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
+    <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">_QUOTED_ITEM</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">keep</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
         <span class="n">name</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">items</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">sep</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"split group </span><span class="si">{</span><span class="n">part</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2">: write name=item, item"</span><span class="p">)</span>
-        <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_group</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">items</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)))</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"split group </span><span class="si">{</span><span class="n">back</span><span class="p">(</span><span class="n">part</span><span class="p">,</span><span class="w"> </span><span class="n">quoted</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2">: write name=item, item "</span>
+                <span class="s2">"(or give the path of a split file)"</span>
+            <span class="p">)</span>
+        <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_group</span><span class="p">(</span><span class="n">back</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="p">(</span><span class="n">back</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">))))</span>
     <span class="k">return</span> <span class="n">groups</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_parse_file</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Group</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_parse_file</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Group</span><span class="p">]:</span>
     <span class="n">groups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Group</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -374,7 +409,9 @@
         <span class="k">elif</span> <span class="n">stripped</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"- "</span><span class="p">,</span> <span class="s2">"* "</span><span class="p">)):</span>
             <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">stripped</span><span class="p">[</span><span class="mi">2</span><span class="p">:])</span>
         <span class="k">elif</span> <span class="n">stripped</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"cwd:"</span><span class="p">):</span>
-            <span class="n">cwd</span> <span class="o">=</span> <span class="n">stripped</span><span class="p">[</span><span class="mi">4</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span>
+            <span class="n">cwd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">stripped</span><span class="p">[</span><span class="mi">4</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="ow">or</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">cwd</span> <span class="ow">and</span> <span class="n">folder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">cwd</span><span class="p">):</span>
+                <span class="n">cwd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">cwd</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"split file: </span><span class="si">{</span><span class="n">stripped</span><span class="si">!r}</span><span class="s2"> is not '- item' or 'cwd: dir'"</span><span class="p">)</span>
     <span class="n">close</span><span class="p">()</span>
@@ -392,11 +429,13 @@
 <span class="sd">    ValueError: group 'x' has no items</span>
 <span class="sd">    """</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-    <span class="n">groups</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">_parse_file</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
-        <span class="k">if</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
-        <span class="k">else</span> <span class="n">_parse_inline</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">one_line</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span>
+    <span class="k">if</span> <span class="n">one_line</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+        <span class="n">groups</span> <span class="o">=</span> <span class="n">_parse_file</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="n">folder</span><span class="o">=</span><span class="n">path</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">one_line</span> <span class="ow">and</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span> <span class="ow">and</span> <span class="n">_PATH_LIKE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no split file </span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">groups</span> <span class="o">=</span> <span class="n">_parse_inline</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">groups</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the split spec names no group"</span><span class="p">)</span>
     <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">g</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">]</span>
@@ -416,22 +455,29 @@
     <span class="n">source_cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">claude_session_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">others</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">transcript_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source_home</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The first message of the session that takes *group*: what it was given, by whom,</span>
-<span class="sd">    and where to look for details. Short by design (at most :data:`MAX_BRIEF_CHARS`).</span>
+<span class="sd">    and where to look for details. Short by design (at most :data:`MAX_BRIEF_CHARS`, not</span>
+<span class="sd">    counting the line that says how to ask the source, which is the same for every group).</span>
 
-<span class="sd">    The source is read, never resumed: ``claude --resume &lt;id&gt; --fork-session`` opens a copy</span>
-<span class="sd">    under a new id, where a plain resume would run a second process on the source's own</span>
-<span class="sd">    transcript.</span>
+<span class="sd">    The source is read, never resumed: ``claude -p --resume &lt;id&gt; --fork-session`` asks a</span>
+<span class="sd">    copy under a new id, where a plain resume would run a second process on the source's</span>
+<span class="sd">    own transcript. The copy is asked with ``-p``, which an agent can run from its shell,</span>
+<span class="sd">    from the source's folder and under the source's account (``source_home``), since a</span>
+<span class="sd">    session is found only there.</span>
 
 <span class="sd">    &gt;&gt;&gt; print(mk_brief(Group('docs', ('rewrite the README',)), source_name='triage',</span>
 <span class="sd">    ...                source_id='0b5e7c1a', claude_session_id='0b5e7c1a',</span>
-<span class="sd">    ...                source_cwd='/w', others=['parser']))</span>
+<span class="sd">    ...                source_cwd='/w', others=['parser'],</span>
+<span class="sd">    ...                transcript_path='/h/projects/-w/0b5e7c1a.jsonl', source_home='/h'))</span>
+<span class="sd">    ... # doctest: +ELLIPSIS</span>
 <span class="sd">    Forked from session triage (0b5e7c1a) by xa fork, as group 'docs'. Your item:</span>
 <span class="sd">    - rewrite the README</span>
 <span class="sd">    &lt;BLANKLINE&gt;</span>
 <span class="sd">    The other groups (parser) went to sessions of their own: leave their items alone.</span>
-<span class="sd">    For the context behind an item, read the source session (`xa info 0b5e7c1a`), or open a copy of it in /w with `claude --resume 0b5e7c1a --fork-session`. Do not wait on it or write to it.</span>
+<span class="sd">    For the context behind an item, read the source session (`xa info 0b5e7c1a`) or its transcript (/h/projects/-w/0b5e7c1a.jsonl). To ask it a question, ask a copy: `cd /w &amp;&amp; env -u CLAUDECODE ... -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h claude -p --resume 0b5e7c1a --fork-session "&lt;question&gt;"`. Do not wait on it or write to it.</span>
 <span class="sd">    """</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
         <span class="sa">f</span><span class="s2">"Forked from session </span><span class="si">{</span><span class="n">source_name</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">source_id</span><span class="si">}</span><span class="s2">) by xa fork, as group "</span>
@@ -445,18 +491,31 @@
             <span class="sa">f</span><span class="s2">"The other groups (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">others</span><span class="p">)</span><span class="si">}</span><span class="s2">) went to sessions of their own: "</span>
             <span class="s2">"leave their items alone."</span>
         <span class="p">)</span>
-    <span class="n">copy</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">", or open a copy of it</span><span class="si">{</span><span class="sa">f</span><span class="s1">' in </span><span class="si">{</span><span class="n">source_cwd</span><span class="si">}</span><span class="s1">'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">source_cwd</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2"> with "</span>
-        <span class="sa">f</span><span class="s2">"`claude --resume </span><span class="si">{</span><span class="n">claude_session_id</span><span class="si">}</span><span class="s2"> --fork-session`"</span>
-        <span class="k">if</span> <span class="n">claude_session_id</span>
-        <span class="k">else</span> <span class="s2">""</span>
-    <span class="p">)</span>
+    <span class="n">ask</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">claude_session_id</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">xa.claude_env</span><span class="w"> </span><span class="kn">import</span> <span class="n">PASTE_MARKERS</span><span class="p">,</span> <span class="n">account_env_tokens</span>
+
+        <span class="c1"># the source's account as xa runs it (the default home unsets CLAUDE_CONFIG_DIR),</span>
+        <span class="c1"># and without the asking session's own markers, which would make the copy run as it</span>
+        <span class="n">account</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">account_env_tokens</span><span class="p">(</span><span class="n">source_home</span><span class="p">,</span> <span class="n">environ</span><span class="o">=</span><span class="p">{},</span> <span class="n">markers</span><span class="o">=</span><span class="n">PASTE_MARKERS</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">source_home</span>
+            <span class="k">else</span> <span class="p">[]</span>
+        <span class="p">)</span>
+        <span class="n">command</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">source_cwd</span><span class="p">)</span><span class="si">}</span><span class="s2"> &amp;&amp; "</span> <span class="k">if</span> <span class="n">source_cwd</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">t</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">account</span><span class="p">)</span>
+            <span class="o">+</span> <span class="sa">f</span><span class="s1">'claude -p --resume </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">claude_session_id</span><span class="p">)</span><span class="si">}</span><span class="s1"> --fork-session "&lt;question&gt;"'</span>
+        <span class="p">)</span>
+        <span class="n">ask</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" To ask it a question, ask a copy: `</span><span class="si">{</span><span class="n">command</span><span class="si">}</span><span class="s2">`."</span>
+    <span class="n">transcript</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" or its transcript (</span><span class="si">{</span><span class="n">transcript_path</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">transcript_path</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">"For the context behind an item, read the source session (`xa info </span><span class="si">{</span><span class="n">source_id</span><span class="si">}</span><span class="s2">`)"</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">copy</span><span class="si">}</span><span class="s2">. Do not wait on it or write to it."</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">transcript</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">ask</span><span class="si">}</span><span class="s2"> Do not wait on it or write to it."</span>
     <span class="p">)</span>
     <span class="n">brief</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_BRIEF_CHARS</span><span class="p">:</span>
+    <span class="c1"># the items' room: the ask line is the same for every group, and not counted</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">ask</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_BRIEF_CHARS</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"the brief for group </span><span class="si">{</span><span class="n">group</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">brief</span><span class="p">)</span><span class="si">}</span><span class="s2"> characters, over "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">MAX_BRIEF_CHARS</span><span class="si">}</span><span class="s2">: put long items in an issue and name the issue"</span>
@@ -477,10 +536,13 @@
     <span class="n">cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">taken</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">transcript_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source_home</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ForkPlan</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""One :class:`ForkPlan` per group. A group's cwd is its own, else *cwd*, else the</span>
 <span class="sd">    source session's. Session names are ``&lt;prefix&gt;-&lt;group&gt;`` (prefix: the source's name);</span>
-<span class="sd">    a name in *taken* (live sessions) is refused rather than reused.</span>
+<span class="sd">    a name in *taken* (live sessions), or longer than :data:`MAX_SESSION_NAME_CHARS`, is</span>
+<span class="sd">    refused rather than reused or cut.</span>
 
 <span class="sd">    &gt;&gt;&gt; [p.session_name for p in plan_fork([Group('a', ('x',))], source_name='tri',</span>
 <span class="sd">    ...                                     source_id='s1', source_cwd='/w')]</span>
@@ -498,6 +560,11 @@
                 <span class="sa">f</span><span class="s2">"group </span><span class="si">{</span><span class="n">g</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: no cwd (the source has none): pass --cwd"</span>
             <span class="p">)</span>
         <span class="n">session_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">g</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">session_name</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_SESSION_NAME_CHARS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"session name </span><span class="si">{</span><span class="n">session_name</span><span class="si">!r}</span><span class="s2"> is over </span><span class="si">{</span><span class="n">MAX_SESSION_NAME_CHARS</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="s2">"characters: give a shorter --prefix or group name"</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">session_name</span> <span class="ow">in</span> <span class="n">taken</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a session named </span><span class="si">{</span><span class="n">session_name</span><span class="si">!r}</span><span class="s2"> is already live"</span><span class="p">)</span>
         <span class="n">brief</span> <span class="o">=</span> <span class="n">mk_brief</span><span class="p">(</span>
@@ -507,6 +574,8 @@
             <span class="n">source_cwd</span><span class="o">=</span><span class="n">source_cwd</span><span class="p">,</span>
             <span class="n">claude_session_id</span><span class="o">=</span><span class="n">claude_session_id</span><span class="p">,</span>
             <span class="n">others</span><span class="o">=</span><span class="n">names</span><span class="p">,</span>
+            <span class="n">transcript_path</span><span class="o">=</span><span class="n">transcript_path</span><span class="p">,</span>
+            <span class="n">source_home</span><span class="o">=</span><span class="n">source_home</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">plans</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ForkPlan</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">session_name</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">target</span><span class="p">),</span> <span class="n">brief</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">plans</span></div>
@@ -519,16 +588,21 @@
     <span class="n">plans</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ForkPlan</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">spawn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+    <span class="n">on_start</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">ForkPlan</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">spawn_opts</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">ForkPlan</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Start one session per plan with ``spawn(name, cwd=..., prompt=brief, **spawn_opts)``</span>
 <span class="sd">    (:func:`xa.claude_cli.spawn_session` by default in the CLI): ``(plan, result)`` pairs,</span>
-<span class="sd">    in order. A spawn that raises stops the fork; the sessions already started stay.</span>
+<span class="sd">    in order. ``on_start(plan, result)`` is called as each one starts, so a caller can say</span>
+<span class="sd">    what started before a spawn that raises stops the fork (those sessions stay).</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="p">[</span>
-        <span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">spawn</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">brief</span><span class="p">,</span> <span class="o">**</span><span class="n">spawn_opts</span><span class="p">))</span>
-        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">plans</span>
-    <span class="p">]</span></div>
+    <span class="n">started</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">spawn</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">brief</span><span class="p">,</span> <span class="o">**</span><span class="n">spawn_opts</span><span class="p">)</span>
+        <span class="n">started</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">p</span><span class="p">,</span> <span class="n">result</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">on_start</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">on_start</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">started</span></div>
 
 </pre></div>
         </article>
@@ -558,7 +632,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=47c14350"></script>
+</div><script src="../../_static/documentation_options.js?v=ee813736"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
