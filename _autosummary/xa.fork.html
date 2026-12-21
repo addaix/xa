@@ -289,7 +289,10 @@ double quotes keeps its <code class="docutils literal notranslate"><span class="
 a quote anywhere else is just a character (<code class="docutils literal notranslate"><span class="pre">a=the</span> <span class="pre">12&quot;</span> <span class="pre">screen</span></code>). A quoted item cannot
 hold a double quote itself, nor begin with another group’s <code class="docutils literal notranslate"><span class="pre">;</span> <span class="pre">name=</span></code>:
 <code class="docutils literal notranslate"><span class="pre">a=12&quot;</span> <span class="pre">pipe,&quot;;</span> <span class="pre">b=3&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">a=x;</span> <span class="pre">c=&quot;;</span> <span class="pre">b=3&quot;</span></code> reads two ways (two groups, or a quoted
-<code class="docutils literal notranslate"><span class="pre">;</span> <span class="pre">b=3</span></code>), so it is refused (write the groups in a split file).</p></li>
+<code class="docutils literal notranslate"><span class="pre">;</span> <span class="pre">b=3</span></code>), so it is refused (write the groups in a split file). One that holds
+<code class="docutils literal notranslate"><span class="pre">;</span> <span class="pre">name=</span></code> further in is taken whole: <code class="docutils literal notranslate"><span class="pre">a=&quot;x;</span> <span class="pre">b=1&quot;</span></code> is the one item <code class="docutils literal notranslate"><span class="pre">x;</span> <span class="pre">b=1</span></code>, as a
+URL’s <code class="docutils literal notranslate"><span class="pre">;jsessionid=</span></code> is (the other reading, items <code class="docutils literal notranslate"><span class="pre">&quot;x</span></code> and <code class="docutils literal notranslate"><span class="pre">1&quot;</span></code>, has a stray quote
+at each end).</p></li>
 <li><p>a file, one group per <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">name</span></code> heading, its items as <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">``</span> <span class="pre">lines,</span> <span class="pre">and</span> <span class="pre">optionally</span> <span class="pre">a</span>
 <span class="pre">``cwd:</span> <span class="pre">&lt;dir&gt;</span></code> line for that group (a relative one is read from the file’s folder):</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1">## parser</span>
@@ -534,7 +537,7 @@ refused rather than reused or cut.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=00ad03d8"></script>
+</div><script src="../_static/documentation_options.js?v=201c9933"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

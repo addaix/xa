@@ -17,7 +17,10 @@ The split spec, inline or in a file:
   a quote anywhere else is just a character (`a=the 12" screen`). A quoted item cannot
   hold a double quote itself, nor begin with another group’s `; name=`:
   `a=12" pipe,"; b=3"` or `a=x; c="; b=3"` reads two ways (two groups, or a quoted
-  `; b=3`), so it is refused (write the groups in a split file).
+  `; b=3`), so it is refused (write the groups in a split file). One that holds
+  `; name=` further in is taken whole: `a="x; b=1"` is the one item `x; b=1`, as a
+  URL’s `;jsessionid=` is (the other reading, items `"x` and `1"`, has a stray quote
+  at each end).
 - a file, one group per `## name` heading, its items as `- `` lines, and optionally a
   ``cwd: <dir>` line for that group (a relative one is read from the file’s folder):
   ```default

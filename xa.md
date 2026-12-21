@@ -1,4 +1,4 @@
-> built 2026-12-21 20:23 UTC from ecd9657 (main) · xa 0.1.31. Details: build_info.json
+> built 2026-12-21 22:34 UTC from c9b9dcb (main) · xa 0.1.32. Details: build_info.json
 
 # index.html.md
 
@@ -2655,7 +2655,10 @@ The split spec, inline or in a file:
   a quote anywhere else is just a character (`a=the 12" screen`). A quoted item cannot
   hold a double quote itself, nor begin with another group’s `; name=`:
   `a=12" pipe,"; b=3"` or `a=x; c="; b=3"` reads two ways (two groups, or a quoted
-  `; b=3`), so it is refused (write the groups in a split file).
+  `; b=3`), so it is refused (write the groups in a split file). One that holds
+  `; name=` further in is taken whole: `a="x; b=1"` is the one item `x; b=1`, as a
+  URL’s `;jsessionid=` is (the other reading, items `"x` and `1"`, has a stray quote
+  at each end).
 - a file, one group per `## name` heading, its items as `- `` lines, and optionally a
   ``cwd: <dir>` line for that group (a relative one is read from the file’s folder):
   ```default
@@ -5099,18 +5102,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 20:23 UTC** from commit ecd9657 on branch main, for **xa 0.1.31** (from pyproject.toml).
+This documentation was built on **2026-12-21 22:34 UTC** from commit c9b9dcb on branch main, for **xa 0.1.32** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.31) is behind the latest release on PyPI (0.1.32): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ecd96571262f6590bfb272132f8cc43fdd0803ef |
+| Commit              | c9b9dcbd08dbcc2fd5519e7709e54e1d66073b2b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5121,9 +5122,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 50890568626                                                                   |
+| Run          | 50915274569                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ecd96571262f6590bfb272132f8cc43fdd0803ef (in the history of the built commit) |
+| Event commit | c9b9dcbd08dbcc2fd5519e7709e54e1d66073b2b (in the history of the built commit) |
 
 ## Tools
 
@@ -5148,13 +5149,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.32, newer than the documented version (0.1.31).
+Latest release: 0.1.32, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout ecd96571262f6590bfb272132f8cc43fdd0803ef
+git checkout c9b9dcbd08dbcc2fd5519e7709e54e1d66073b2b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
