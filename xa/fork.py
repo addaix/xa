@@ -10,9 +10,12 @@ never copied.
 The split spec, inline or in a file:
 
 - inline, groups separated by ``;``, each ``name=item, item``:
-  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``
+  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in
+  double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;
+  a quote anywhere else is just a character (``a=the 12" screen``), and a quoted item
+  cannot hold a double quote itself.
 - a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a
-  ``cwd: <dir>`` line for that group::
+  ``cwd: <dir>`` line for that group (a relative one is read from the file's folder)::
 
       ## parser
       cwd: /work/xa
@@ -21,20 +24,36 @@ The split spec, inline or in a file:
 
 >>> [(g.name, g.items) for g in parse_split("a=one, two; b=three")]
 [('a', ('one', 'two')), ('b', ('three',))]
+>>> parse_split('a="https://x.org/?q=1,2;3", two')[0].items
+('https://x.org/?q=1,2;3', 'two')
+>>> [g.items for g in parse_split('a=the 12" screen; b=the 6" pipe')]
+[('the 12" screen',), ('the 6" pipe',)]
+>>> parse_split('a=set FOO="bar", "x"')[0].items
+('set FOO="bar"', 'x')
 """
 
 from __future__ import annotations
 
 import os
 import re
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
+
+from xa.tmux import NAME_MAX_CHARS as MAX_SESSION_NAME_CHARS
 
 #: the longest brief sent as a first message: a brief points, it never carries the work
 MAX_BRIEF_CHARS = 4000
 #: a group name becomes part of a tmux session name: letters, digits, ``-`` and ``_``
 _GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+#: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to
+#: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)
+_QUOTED_ITEM = re.compile(r'((?:^|;)\s*[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
+#: what stands for a quoted item while the spec is split (refused in a spec)
+_HOLD = ("\ue000", "\ue001")
+#: what makes a spec look like a file's path rather than the inline form
+_PATH_LIKE = re.compile(r"^[~./]|[/\\]|\.(md|txt)$")
 
 
 @dataclass(frozen=True)
@@ -69,16 +88,32 @@ def _group(name: str, items: Iterable[str], *, cwd: Optional[str] = None) -> Gro
 
 
 def _parse_inline(spec: str) -> list[Group]:
+    if any(c in spec for c in _HOLD):
+        raise ValueError("split spec: U+E000 and U+E001 are not allowed in it")
+    kept: list[str] = []
+
+    def keep(m: re.Match) -> str:  # a quoted item, out of the way of the separators
+        kept.append(m[3])
+        return f"{m[1]}{m[2]}{_HOLD[0]}{len(kept) - 1}{_HOLD[1]}"
+
+    def back(text: str, *, quoted: bool = False) -> str:
+        q = '"' if quoted else ""
+        hold = re.escape(_HOLD[0]) + r"(\d+)" + re.escape(_HOLD[1])
+        return re.sub(hold, lambda m: q + kept[int(m[1])] + q, text)
+
     groups = []
-    for part in (p for p in spec.split(";") if p.strip()):
+    for part in (p for p in _QUOTED_ITEM.sub(keep, spec).split(";") if p.strip()):
         name, sep, items = part.partition("=")
         if not sep:
-            raise ValueError(f"split group {part.strip()!r}: write name=item, item")
-        groups.append(_group(name, items.split(",")))
+            raise ValueError(
+                f"split group {back(part, quoted=True).strip()!r}: write name=item, item "
+                "(or give the path of a split file)"
+            )
+        groups.append(_group(back(name), (back(i) for i in items.split(","))))
     return groups
 
 
-def _parse_file(text: str) -> list[Group]:
+def _parse_file(text: str, *, folder: Optional[Path] = None) -> list[Group]:
     groups: list[Group] = []
     name: Optional[str] = None
     items: list[str] = []
@@ -102,7 +137,9 @@ def _parse_file(text: str) -> list[Group]:
         elif stripped.startswith(("- ", "* ")):
             items.append(stripped[2:])
         elif stripped.startswith("cwd:"):
-            cwd = stripped[4:].strip() or None
+            cwd = os.path.expanduser(stripped[4:].strip()) or None
+            if cwd and folder is not None and not os.path.isabs(cwd):
+                cwd = os.path.normpath(os.path.join(folder, cwd))
         else:
             raise ValueError(f"split file: {stripped!r} is not '- item' or 'cwd: dir'")
     close()
@@ -118,11 +155,13 @@ def parse_split(spec: str) -> list[Group]:
     ValueError: group 'x' has no items
     """
     path = Path(spec).expanduser()
-    groups = (
-        _parse_file(path.read_text("utf-8"))
-        if "\n" not in spec and path.is_file()
-        else _parse_inline(spec)
-    )
+    one_line = "\n" not in spec
+    if one_line and path.is_file():
+        groups = _parse_file(path.read_text("utf-8"), folder=path.absolute().parent)
+    elif one_line and "=" not in spec and _PATH_LIKE.search(spec.strip()):
+        raise ValueError(f"no split file {spec.strip()!r}")
+    else:
+        groups = _parse_inline(spec)
     if not groups:
         raise ValueError("the split spec names no group")
     names = [g.name for g in groups]
@@ -139,22 +178,29 @@ def mk_brief(
     source_cwd: Optional[str] = None,
     claude_session_id: Optional[str] = None,
     others: Iterable[str] = (),
+    transcript_path: Optional[str] = None,
+    source_home: Optional[str] = None,
 ) -> str:
     """The first message of the session that takes *group*: what it was given, by whom,
-    and where to look for details. Short by design (at most :data:`MAX_BRIEF_CHARS`).
+    and where to look for details. Short by design (at most :data:`MAX_BRIEF_CHARS`, not
+    counting the line that says how to ask the source, which is the same for every group).
 
-    The source is read, never resumed: ``claude --resume <id> --fork-session`` opens a copy
-    under a new id, where a plain resume would run a second process on the source's own
-    transcript.
+    The source is read, never resumed: ``claude -p --resume <id> --fork-session`` asks a
+    copy under a new id, where a plain resume would run a second process on the source's
+    own transcript. The copy is asked with ``-p``, which an agent can run from its shell,
+    from the source's folder and under the source's account (``source_home``), since a
+    session is found only there.
 
     >>> print(mk_brief(Group('docs', ('rewrite the README',)), source_name='triage',
     ...                source_id='0b5e7c1a', claude_session_id='0b5e7c1a',
-    ...                source_cwd='/w', others=['parser']))
+    ...                source_cwd='/w', others=['parser'],
+    ...                transcript_path='/h/projects/-w/0b5e7c1a.jsonl', source_home='/h'))
+    ... # doctest: +ELLIPSIS
     Forked from session triage (0b5e7c1a) by xa fork, as group 'docs'. Your item:
     - rewrite the README
     <BLANKLINE>
     The other groups (parser) went to sessions of their own: leave their items alone.
-    For the context behind an item, read the source session (`xa info 0b5e7c1a`), or open a copy of it in /w with `claude --resume 0b5e7c1a --fork-session`. Do not wait on it or write to it.
+    For the context behind an item, read the source session (`xa info 0b5e7c1a`) or its transcript (/h/projects/-w/0b5e7c1a.jsonl). To ask it a question, ask a copy: `cd /w && env -u CLAUDECODE ... -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h claude -p --resume 0b5e7c1a --fork-session "<question>"`. Do not wait on it or write to it.
     """
     lines = [
         f"Forked from session {source_name} ({source_id}) by xa fork, as group "
@@ -168,18 +214,31 @@ def mk_brief(
             f"The other groups ({', '.join(others)}) went to sessions of their own: "
             "leave their items alone."
         )
-    copy = (
-        f", or open a copy of it{f' in {source_cwd}' if source_cwd else ''} with "
-        f"`claude --resume {claude_session_id} --fork-session`"
-        if claude_session_id
-        else ""
-    )
+    ask = ""
+    if claude_session_id:
+        from xa.claude_env import PASTE_MARKERS, account_env_tokens
+
+        # the source's account as xa runs it (the default home unsets CLAUDE_CONFIG_DIR),
+        # and without the asking session's own markers, which would make the copy run as it
+        account = (
+            account_env_tokens(source_home, environ={}, markers=PASTE_MARKERS)
+            if source_home
+            else []
+        )
+        command = (
+            (f"cd {shlex.quote(source_cwd)} && " if source_cwd else "")
+            + "".join(f"{shlex.quote(t)} " for t in account)
+            + f'claude -p --resume {shlex.quote(claude_session_id)} --fork-session "<question>"'
+        )
+        ask = f" To ask it a question, ask a copy: `{command}`."
+    transcript = f" or its transcript ({transcript_path})" if transcript_path else ""
     lines.append(
         f"For the context behind an item, read the source session (`xa info {source_id}`)"
-        f"{copy}. Do not wait on it or write to it."
+        f"{transcript}.{ask} Do not wait on it or write to it."
     )
     brief = "\n".join(lines)
-    if len(brief) > MAX_BRIEF_CHARS:
+    # the items' room: the ask line is the same for every group, and not counted
+    if len(brief) - len(ask) > MAX_BRIEF_CHARS:
         raise ValueError(
             f"the brief for group {group.name!r} is {len(brief)} characters, over "
             f"{MAX_BRIEF_CHARS}: put long items in an issue and name the issue"
@@ -197,10 +256,13 @@ def plan_fork(
     cwd: Optional[str] = None,
     prefix: Optional[str] = None,
     taken: Iterable[str] = (),
+    transcript_path: Optional[str] = None,
+    source_home: Optional[str] = None,
 ) -> list[ForkPlan]:
     """One :class:`ForkPlan` per group. A group's cwd is its own, else *cwd*, else the
     source session's. Session names are ``<prefix>-<group>`` (prefix: the source's name);
-    a name in *taken* (live sessions) is refused rather than reused.
+    a name in *taken* (live sessions), or longer than :data:`MAX_SESSION_NAME_CHARS`, is
+    refused rather than reused or cut.
 
     >>> [p.session_name for p in plan_fork([Group('a', ('x',))], source_name='tri',
     ...                                     source_id='s1', source_cwd='/w')]
@@ -218,6 +280,11 @@ def plan_fork(
                 f"group {g.name!r}: no cwd (the source has none): pass --cwd"
             )
         session_name = f"{stem}-{g.name}"
+        if len(session_name) > MAX_SESSION_NAME_CHARS:
+            raise ValueError(
+                f"session name {session_name!r} is over {MAX_SESSION_NAME_CHARS} "
+                "characters: give a shorter --prefix or group name"
+            )
         if session_name in taken:
             raise ValueError(f"a session named {session_name!r} is already live")
         brief = mk_brief(
@@ -227,6 +294,8 @@ def plan_fork(
             source_cwd=source_cwd,
             claude_session_id=claude_session_id,
             others=names,
+            transcript_path=transcript_path,
+            source_home=source_home,
         )
         plans.append(ForkPlan(g, session_name, os.path.expanduser(target), brief))
     return plans
@@ -236,13 +305,18 @@ def fork(
     plans: Iterable[ForkPlan],
     *,
     spawn: Callable[..., object],
+    on_start: Optional[Callable[[ForkPlan, object], None]] = None,
     **spawn_opts,
 ) -> list[tuple[ForkPlan, object]]:
     """Start one session per plan with ``spawn(name, cwd=..., prompt=brief, **spawn_opts)``
     (:func:`xa.claude_cli.spawn_session` by default in the CLI): ``(plan, result)`` pairs,
-    in order. A spawn that raises stops the fork; the sessions already started stay.
+    in order. ``on_start(plan, result)`` is called as each one starts, so a caller can say
+    what started before a spawn that raises stops the fork (those sessions stay).
     """
-    return [
-        (p, spawn(p.session_name, cwd=p.cwd, prompt=p.brief, **spawn_opts))
-        for p in plans
-    ]
+    started = []
+    for p in plans:
+        result = spawn(p.session_name, cwd=p.cwd, prompt=p.brief, **spawn_opts)
+        started.append((p, result))
+        if on_start is not None:
+            on_start(p, result)
+    return started

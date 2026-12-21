@@ -19,7 +19,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional, Sequence
+from typing import Iterable, Literal, Optional, Sequence
 
 from xa import claude_env as cenv
 from xa import claude_fs as cfs
@@ -95,6 +95,15 @@ def supported_cli_flags(
     cached = _flags_cache.get(claude_bin)
     if cached is not None and time.time() - cached[0] < ttl_sec:
         return cached[1]
+    text = _help_text(claude_bin)
+    if text is None:
+        return frozenset()
+    _remember_help(claude_bin, text)
+    return _flags_cache[claude_bin][1]
+
+
+def _help_text(claude_bin: str) -> Optional[str]:
+    """What ``<claude_bin> --help`` prints, or ``None`` when it cannot be run."""
     try:
         out = subprocess.run(
             [claude_bin, "--help"],
@@ -104,10 +113,56 @@ def supported_cli_flags(
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    return out.stdout + out.stderr
+
+
+def _remember_help(claude_bin: str, text: str) -> None:
+    """Cache the flags and the subcommands of one ``--help``: one probe serves both."""
+    now = time.time()
+    _flags_cache[claude_bin] = (now, frozenset(re.findall(r"--[a-z][a-z0-9-]*", text)))
+    section = text.partition("\nCommands:")[2]
+    listed = re.findall(
+        r"^  ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)", section, re.MULTILINE
+    )
+    names = frozenset(n for entry in listed for n in entry.split("|"))  # an alias too
+    _commands_cache[claude_bin] = (now, names)
+
+
+_commands_cache: dict[str, tuple[float, frozenset[str]]] = {}
+
+
+def cli_subcommands(
+    claude_bin: str = DEFAULT_CLAUDE_BIN, *, ttl_sec: float = _FLAGS_TTL_SEC
+) -> frozenset[str]:
+    """The subcommands ``<claude_bin> --help`` lists under ``Commands:``, cached like
+    :func:`supported_cli_flags`; empty when the binary cannot be run."""
+    cached = _commands_cache.get(claude_bin)
+    if cached is not None and time.time() - cached[0] < ttl_sec:
+        return cached[1]
+    text = _help_text(claude_bin)
+    if text is None:
         return frozenset()
-    flags = frozenset(re.findall(r"--[a-z][a-z0-9-]*", out.stdout + out.stderr))
-    _flags_cache[claude_bin] = (time.time(), flags)
-    return flags
+    _remember_help(claude_bin, text)
+    return _commands_cache[claude_bin][1]
+
+
+def refuse_subcommand_prompt(prompt: Optional[str], *, commands: Iterable[str]) -> None:
+    """Refuse a first message that is only a claude subcommand's name (``update``,
+    ``doctor``): claude may run that command instead of taking it as a message.
+
+    >>> refuse_subcommand_prompt("update", commands={"update", "doctor"})
+    Traceback (most recent call last):
+    ...
+    ValueError: the prompt 'update' is the name of a claude command, which claude may run instead: say more ('please update ...')
+    >>> refuse_subcommand_prompt("update the README", commands={"update"})
+    """
+    word = (prompt or "").strip()
+    if word and word in set(commands):
+        raise ValueError(
+            f"the prompt {word!r} is the name of a claude command, which claude may run "
+            f"instead: say more ('please {word} ...')"
+        )
 
 
 def _claude_argv(
@@ -481,6 +536,8 @@ def prepare_spawn(
     left waiting on it; off by default, since trusting a folder lets it run its hooks.
     ``prompt`` is the session's first message (see :func:`_claude_argv`).
     """
+    if prompt:  # before anything is changed for a spawn it refuses (the folder's trust)
+        refuse_subcommand_prompt(prompt, commands=cli_subcommands(claude_bin))
     if not Path(cwd).is_dir():
         raise FileNotFoundError(f"cwd does not exist: {cwd}")
     if trust_folder:
