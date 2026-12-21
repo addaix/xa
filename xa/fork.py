@@ -15,7 +15,10 @@ The split spec, inline or in a file:
   a quote anywhere else is just a character (``a=the 12" screen``). A quoted item cannot
   hold a double quote itself, nor begin with another group's ``; name=``:
   ``a=12" pipe,"; b=3"`` or ``a=x; c="; b=3"`` reads two ways (two groups, or a quoted
-  ``; b=3``), so it is refused (write the groups in a split file).
+  ``; b=3``), so it is refused (write the groups in a split file). One that holds
+  ``; name=`` further in is taken whole: ``a="x; b=1"`` is the one item ``x; b=1``, as a
+  URL's ``;jsessionid=`` is (the other reading, items ``"x`` and ``1"``, has a stray quote
+  at each end).
 - a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a
   ``cwd: <dir>`` line for that group (a relative one is read from the file's folder)::
 
@@ -220,6 +223,16 @@ def _is_file(path: Path) -> bool:
         raise
 
 
+def _unsearchable(path: Path) -> Path:
+    """The first folder on the way to ``path`` (from the root) the user cannot search, else
+    the folder ``path`` is in: what a ``PermissionError`` looking for it is about."""
+    folders = reversed(path.absolute().parents)
+    found = next(
+        (f for f in folders if os.path.isdir(f) and not os.access(f, os.X_OK)), None
+    )
+    return found or path.absolute().parent
+
+
 def parse_split(spec: str) -> list[Group]:
     """The groups of a split spec: a path to a spec file, else the inline form.
 
@@ -228,9 +241,22 @@ def parse_split(spec: str) -> list[Group]:
     ...
     ValueError: group 'x' has no items
     """
-    path = Path(spec).expanduser()
+    try:
+        path = Path(spec).expanduser()
+    # ``~nosuchuser...``: no home to look in, so no file there either
+    except RuntimeError:
+        path = Path(spec)
     one_line = "\n" not in spec
-    if one_line and _is_file(path):
+    try:
+        a_file = one_line and _is_file(path)
+    # the folder xa runs from (or the file's) cannot be searched
+    except PermissionError as e:
+        raise PermissionError(
+            e.errno,
+            f"cannot tell whether {spec.strip()!r} names a split file ({e.strerror}): "
+            f"check that you can search {_unsearchable(path)}",
+        ) from e  # the name looked up stays on the cause: the message holds the spec
+    if a_file:
         groups = _parse_file(path.read_text("utf-8"), folder=path.absolute().parent)
     elif one_line and "=" not in spec and _PATH_LIKE.search(spec.strip()):
         raise ValueError(f"no split file {spec.strip()!r}")

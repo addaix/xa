@@ -485,3 +485,42 @@ def test_the_ask_line_does_not_take_the_items_room():
         source_cwd="/w", source_home="/h",
     )  # fmt: skip
     assert len(brief) > fk.MAX_BRIEF_CHARS and item in brief
+
+
+def test_an_unknown_users_home_is_read_inline_not_a_traceback():
+    """#58: ``~nosuchuser`` made ``expanduser`` raise RuntimeError, which the CLI did not catch."""
+    with pytest.raises(ValueError):  # read inline: not a group name, said plainly
+        fk.parse_split("~nosuchuser-xa58=one, two")
+    with pytest.raises(ValueError, match="no split file"):
+        fk.parse_split("~nosuchuser-xa58/split.md")
+
+
+def test_a_quoted_item_holding_a_group_further_in_is_one_item():
+    """#58: only a quoted item that begins with ``; name=`` reads two ways."""
+    assert fk.parse_split('a="x; b=1"')[0].items == ("x; b=1",)
+    assert fk.parse_split('a=x, "https://h/p;jsessionid=1"')[0].items == (
+        "x",
+        "https://h/p;jsessionid=1",
+    )
+
+
+def test_a_folder_that_cannot_be_searched_says_so(monkeypatch):
+    """#58: run from a folder the user cannot search, the file check's PermissionError
+    reached the user as a bare errno; it now says what to do."""
+
+    def refused(self, *a, **k):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(fk.Path, "stat", refused)
+    with pytest.raises(PermissionError, match="run xa|you can search") as inline:
+        fk.parse_split("a=one; b=two")
+    assert str(inline.value).endswith(f"check that you can search {fk.Path.cwd()}")
+    with pytest.raises(PermissionError) as a_path:
+        fk.parse_split("/srv/private-xa58/split.md")
+    private = fk.Path("/srv/private-xa58").absolute()  # a drive letter in front on Windows
+    assert str(a_path.value).endswith(f"check that you can search {private}")
+    monkeypatch.setattr(fk.os, "access", lambda p, mode: p != private.parent)
+    monkeypatch.setattr(fk.os.path, "isdir", lambda p: True)
+    with pytest.raises(PermissionError) as above:
+        fk.parse_split("/srv/private-xa58/split.md")
+    assert str(above.value).endswith(f"check that you can search {private.parent}")  # the first
