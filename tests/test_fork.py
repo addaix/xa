@@ -383,6 +383,25 @@ def test_a_quote_after_an_item_with_an_inch_mark_does_not_swallow_the_next_group
     ]
     assert fk.parse_split('a=one, "x;y"; b=two')[0].items == ("one", "x;y")
     assert fk.parse_split('a="u;v=w", "x,y"')[0].items == ("u;v=w", "x,y")
+    assert [(g.name, g.items) for g in fk.parse_split('a=5" and 6" pipe,"; b=3"')] == [
+        ("a", ('5" and 6" pipe', '"')),
+        ("b", ('3"',)),
+    ]
+
+
+@pytest.mark.parametrize(
+    "spec, items",
+    [
+        ('a=the 12" screen, "https://x.org/?q=1;r=2"', [('the 12" screen', "https://x.org/?q=1;r=2")]),
+        ('a=12", "x;y"; b=z', [('12"', "x;y"), ("z",)]),
+        ('a=b"c, "d;e"', [('b"c', "d;e")]),
+        ('a=12" pipe, x, "y;z"', [('12" pipe', "x", "y;z")]),
+        ('a="1;2", 12" thing, "x;y"', [("1;2", '12" thing', "x;y")]),
+    ],
+)  # fmt: skip
+def test_an_inch_mark_leaves_later_quoted_items_quoted(spec, items):
+    """#55 review: counting quotes turned quoting off for the rest of a group."""
+    assert [g.items for g in fk.parse_split(spec)] == items
 
 
 def test_a_quoted_item_in_a_group_name_keeps_its_quotes_in_the_error():

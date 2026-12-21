@@ -13,8 +13,8 @@ The split spec, inline or in a file:
   ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in
   double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;
   a quote anywhere else is just a character (``a=the 12" screen``), and so is one right
-  after a ``,`` when the item before it holds a quote of its own (``a=12" pipe,"``). A quoted
-  item cannot hold a double quote itself.
+  after a ``,`` whose "item" would begin with another group (``a=12" pipe,"; b=3"``). A
+  quoted item cannot hold a double quote itself.
 - a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a
   ``cwd: <dir>`` line for that group (a relative one is read from the file's folder)::
 
@@ -53,6 +53,8 @@ _GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 #: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to
 #: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)
 _QUOTED_ITEM = re.compile(r'((?:^|;)\s*[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))')
+#: what a quoted item after a ``,`` must not begin with: another group's ``; name=``
+_STARTS_A_GROUP = re.compile(r"\s*;\s*[A-Za-z0-9][A-Za-z0-9_-]*\s*=")
 #: where the characters that stand for a quoted item while the spec is split are taken from
 #: (the first two the spec does not hold)
 _HOLD_RANGE = range(0xE000, 0xF900)
@@ -95,8 +97,8 @@ def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
     """``spec`` with each quoted item replaced by a placeholder, the items, and the two
     characters the placeholders are made of (characters the spec does not hold).
 
-    A ``"`` right after a ``,`` opens no item when the group's items so far hold a quote of
-    their own: ``a=12" pipe,"; b=3"`` is two groups, not ``a`` swallowing ``b``.
+    A ``"`` right after a ``,`` opens no item when what it would hold begins with another
+    group (``; name=``): ``a=12" pipe,"; b=3"`` is two groups, not ``a`` swallowing ``b``.
     """
     present = set(spec)
     free = (chr(c) for c in _HOLD_RANGE if chr(c) not in present)
@@ -107,11 +109,9 @@ def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
     out: list[str] = []
     pos = start = 0
     while m := _QUOTED_ITEM.search(spec, start):
-        if m[1] == ",":
-            group = ("".join(out) + spec[pos : m.start()]).rpartition(";")[2]
-            if group.partition("=")[2].count('"') % 2:
-                start = m.start() + 1  # the quote pairs with one before it
-                continue
+        if m[1] == "," and _STARTS_A_GROUP.match(m[3]):
+            start = m.start() + 1  # an inch mark and the next group, not a quoted item
+            continue
         out.append(spec[pos : m.start()])
         out.append(f"{m[1]}{m[2]}{hold[0]}{len(kept)}{hold[1]}")
         kept.append(m[3])
@@ -270,7 +270,7 @@ def mk_brief(
     if counted > MAX_BRIEF_CHARS:
         raise ValueError(
             f"the brief for group {group.name!r} is {counted} characters (not counting the "
-            f"line on asking the source), over {MAX_BRIEF_CHARS}: put long items in an issue "
+            f"sentence on asking the source), over {MAX_BRIEF_CHARS}: put long items in an issue "
             "and name the issue"
         )
     return brief
