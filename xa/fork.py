@@ -106,7 +106,9 @@ def _hold_quoted(spec: str) -> tuple[str, list[str], tuple[str, str]]:
     free = (chr(c) for c in _HOLD_RANGE if chr(c) not in present)
     hold = (next(free, None), next(free, None))
     if None in hold:
-        raise ValueError("split spec: it uses every private-use character; write a split file")
+        raise ValueError(
+            "split spec: it uses every private-use character; write a split file"
+        )
     kept: list[str] = []
     out: list[str] = []
     pos = 0
@@ -141,7 +143,9 @@ def _parse_inline(spec: str) -> list[Group]:
                 "(or give the path of a split file)"
             )
         # a quoted item in the name part keeps its quotes, so the error shows the spec as written
-        groups.append(_group(back(name, quoted=True), (back(i) for i in items.split(","))))
+        groups.append(
+            _group(back(name, quoted=True), (back(i) for i in items.split(",")))
+        )
     return groups
 
 
