@@ -25,6 +25,7 @@ The split spec, inline or in a file:
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -227,7 +228,7 @@ def plan_fork(
             claude_session_id=claude_session_id,
             others=names,
         )
-        plans.append(ForkPlan(g, session_name, str(Path(target).expanduser()), brief))
+        plans.append(ForkPlan(g, session_name, os.path.expanduser(target), brief))
     return plans
 
 
