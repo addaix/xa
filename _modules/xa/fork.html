@@ -279,9 +279,9 @@
 <span class="sd">  ``"parser=addaix/xa#12, addaix/xa#14; docs=rewrite the README"``. A whole item in</span>
 <span class="sd">  double quotes keeps its ``;`` and ``,`` (a URL with a query): ``a="https://x?q=1,2"``;</span>
 <span class="sd">  a quote anywhere else is just a character (``a=the 12" screen``). A quoted item cannot</span>
-<span class="sd">  hold a double quote itself, and one after a ``,`` cannot begin with another group's</span>
-<span class="sd">  ``; name=``: ``a=12" pipe,"; b=3"`` reads two ways (two groups, or a quoted ``; b=3``), so</span>
-<span class="sd">  it is refused (write the groups in a split file).</span>
+<span class="sd">  hold a double quote itself, nor begin with another group's ``; name=``:</span>
+<span class="sd">  ``a=12" pipe,"; b=3"`` or ``a=x; c="; b=3"`` reads two ways (two groups, or a quoted</span>
+<span class="sd">  ``; b=3``), so it is refused (write the groups in a split file).</span>
 <span class="sd">- a file, one group per ``## name`` heading, its items as ``- `` lines, and optionally a</span>
 <span class="sd">  ``cwd: &lt;dir&gt;`` line for that group (a relative one is read from the file's folder)::</span>
 
@@ -304,9 +304,11 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">errno</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">stat</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
@@ -320,11 +322,24 @@
 <span class="c1">#: a whole item in double quotes: right after its group's ``name=`` or a ``,``, and up to</span>
 <span class="c1">#: the next ``,`` or ``;`` (a quote after another ``=``, as in ``FOO="bar"``, is text)</span>
 <span class="n">_QUOTED_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'((?:^|;)[^;=,"]*=|,)(\s*)"([^"]*)"(?=\s*(?:[,;]|$))'</span><span class="p">)</span>
-<span class="c1">#: what a quoted item after a ``,`` must not begin with: another group's ``; name=``</span>
+<span class="c1">#: what a quoted item must not begin with: another group's ``; name=``</span>
 <span class="n">_STARTS_A_GROUP</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*;\s*[A-Za-z0-9][A-Za-z0-9_-]*\s*="</span><span class="p">)</span>
 <span class="c1">#: where the characters that stand for a quoted item while the spec is split are taken from</span>
-<span class="c1">#: (the first two the spec does not hold)</span>
-<span class="n">_HOLD_RANGE</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="mh">0xE000</span><span class="p">,</span> <span class="mh">0xF900</span><span class="p">)</span>
+<span class="c1">#: (the first two the spec does not hold): the private-use areas, the plane-15 and plane-16</span>
+<span class="c1">#: ones after the first, so a spec holds them all only if it is millions of characters long</span>
+<span class="n">_HOLD_RANGES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="nb">range</span><span class="p">(</span><span class="mh">0xE000</span><span class="p">,</span> <span class="mh">0xF900</span><span class="p">),</span>
+    <span class="nb">range</span><span class="p">(</span><span class="mh">0xF0000</span><span class="p">,</span> <span class="mh">0xFFFFE</span><span class="p">),</span>
+    <span class="nb">range</span><span class="p">(</span><span class="mh">0x100000</span><span class="p">,</span> <span class="mh">0x10FFFE</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="c1">#: what a lookup may say of a spec that is not a file's path (anything else is raised)</span>
+<span class="c1">#: (pathlib's own list, as ``Path.is_file`` read it before 3.14, plus a name too long; on</span>
+<span class="c1">#: Windows: a drive not ready, an invalid name such as one holding ``"``, a name it cannot</span>
+<span class="c1">#: resolve, a name too long)</span>
+<span class="n">_NOT_A_FILE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="n">errno</span><span class="o">.</span><span class="n">ENOENT</span><span class="p">,</span> <span class="n">errno</span><span class="o">.</span><span class="n">ENOTDIR</span><span class="p">,</span> <span class="n">errno</span><span class="o">.</span><span class="n">ELOOP</span><span class="p">,</span> <span class="n">errno</span><span class="o">.</span><span class="n">ENAMETOOLONG</span><span class="p">,</span> <span class="n">errno</span><span class="o">.</span><span class="n">EBADF</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="n">_NOT_A_FILE_WINERRORS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">21</span><span class="p">,</span> <span class="mi">123</span><span class="p">,</span> <span class="mi">206</span><span class="p">,</span> <span class="mi">1921</span><span class="p">})</span>
 <span class="c1">#: what makes a spec look like a file's path rather than the inline form</span>
 <span class="n">_PATH_LIKE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[~./]|[/</span><span class="se">\\</span><span class="s2">]|\.(md|txt)$"</span><span class="p">)</span>
 
@@ -370,12 +385,15 @@
 <span class="w">    </span><span class="sd">"""``spec`` with each quoted item replaced by a placeholder, the items, and the two</span>
 <span class="sd">    characters the placeholders are made of (characters the spec does not hold).</span>
 
-<span class="sd">    A quoted item after a ``,`` that would begin with another group (``; name=``) is refused:</span>
+<span class="sd">    A quoted item that would begin with another group (``; name=``) is refused:</span>
 <span class="sd">    ``a=12" pipe,"; b=3"`` may be two groups or one quoted ``; b=3``, and either guess starts a</span>
-<span class="sd">    wrong session for the other reading.</span>
+<span class="sd">    wrong session for the other reading. A spec with no ``"`` is returned as it is, with no</span>
+<span class="sd">    placeholder characters.</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="s1">'"'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">spec</span><span class="p">,</span> <span class="p">[],</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
     <span class="n">present</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
-    <span class="n">free</span> <span class="o">=</span> <span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_HOLD_RANGE</span> <span class="k">if</span> <span class="nb">chr</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">present</span><span class="p">)</span>
+    <span class="n">free</span> <span class="o">=</span> <span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_HOLD_RANGES</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">r</span> <span class="k">if</span> <span class="nb">chr</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">present</span><span class="p">)</span>
     <span class="n">hold</span> <span class="o">=</span> <span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="n">free</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">next</span><span class="p">(</span><span class="n">free</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
     <span class="k">if</span> <span class="kc">None</span> <span class="ow">in</span> <span class="n">hold</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -385,10 +403,10 @@
     <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">pos</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_QUOTED_ITEM</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">","</span> <span class="ow">and</span> <span class="n">_STARTS_A_GROUP</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">3</span><span class="p">]):</span>
+        <span class="k">if</span> <span class="n">_STARTS_A_GROUP</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">3</span><span class="p">]):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"split spec: </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2"> reads two ways: a quoted item, or a quote "</span>
-                <span class="s2">"then another group; write the groups in a split file"</span>
+                <span class="sa">f</span><span class="s2">"split spec: </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s1">',;'</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2"> reads two ways: a quoted item, "</span>
+                <span class="s2">"or a quote then another group; write the groups in a split file"</span>
             <span class="p">)</span>
         <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="n">pos</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()])</span>
         <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}{</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">}{</span><span class="n">hold</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}{</span><span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span><span class="si">}{</span><span class="n">hold</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -402,6 +420,8 @@
     <span class="n">held</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">hold</span> <span class="o">=</span> <span class="n">_hold_quoted</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">back</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">quoted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">kept</span><span class="p">:</span>  <span class="c1"># nothing held (and no placeholder characters to look for)</span>
+            <span class="k">return</span> <span class="n">text</span>
         <span class="n">q</span> <span class="o">=</span> <span class="s1">'"'</span> <span class="k">if</span> <span class="n">quoted</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="n">pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">hold</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"(\d+)"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">hold</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
         <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">q</span> <span class="o">+</span> <span class="n">kept</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">])]</span> <span class="o">+</span> <span class="n">q</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
@@ -454,6 +474,24 @@
     <span class="k">return</span> <span class="n">groups</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_file</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether ``path`` is a file; a name too long to look up is not one, so a long inline</span>
+<span class="sd">    spec is read inline rather than refused. Any other failure to look (no permission)</span>
+<span class="sd">    raises: a split file read as an inline spec would start a wrong session. (``stat``</span>
+<span class="sd">    itself, as ``Path.is_file`` swallows every ``OSError`` from Python 3.14 on.)"""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_ISREG</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mode</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># a NUL in the name: no file has one</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">e</span><span class="o">.</span><span class="n">errno</span> <span class="ow">in</span> <span class="n">_NOT_A_FILE</span>
+            <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"winerror"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_NOT_A_FILE_WINERRORS</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">raise</span>
+
+
 <div class="viewcode-block" id="parse_split">
 <a class="viewcode-back" href="../../_autosummary/xa.fork.html#xa.fork.parse_split">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_split</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Group</span><span class="p">]:</span>
@@ -466,7 +504,7 @@
 <span class="sd">    """</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
     <span class="n">one_line</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span>
-    <span class="k">if</span> <span class="n">one_line</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">one_line</span> <span class="ow">and</span> <span class="n">_is_file</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
         <span class="n">groups</span> <span class="o">=</span> <span class="n">_parse_file</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="n">folder</span><span class="o">=</span><span class="n">path</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">one_line</span> <span class="ow">and</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span> <span class="ow">and</span> <span class="n">_PATH_LIKE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no split file </span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>

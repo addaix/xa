@@ -1,17 +1,19 @@
 # About this build
 
-This documentation was built on **2026-12-21 18:41 UTC** from commit f110bf8 on branch main, for **xa 0.1.31** (from pyproject.toml).
+This documentation was built on **2026-12-21 20:23 UTC** from commit ecd9657 on branch main, for **xa 0.1.31** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.31) is behind the latest release on PyPI (0.1.32): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f110bf8324928d2bc9ecf4c8607d79fed34e6e7a |
+| Commit              | ecd96571262f6590bfb272132f8cc43fdd0803ef |
 | Branch              | main                                     |
-| Tags at this commit | 0.1.31                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/xa             |
 
@@ -20,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 50871644273                                                                   |
+| Run          | 50890568626                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ac10559912d2e6d9f26674893b2e85042057de4d (in the history of the built commit) |
+| Event commit | ecd96571262f6590bfb272132f8cc43fdd0803ef (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.31, the same as the documented version.
+Latest release: 0.1.32, newer than the documented version (0.1.31).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout f110bf8324928d2bc9ecf4c8607d79fed34e6e7a
+git checkout ecd96571262f6590bfb272132f8cc43fdd0803ef
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
