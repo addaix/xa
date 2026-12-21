@@ -442,8 +442,11 @@ def resume_shell_command(
     The line suits a pane by default. ``for_person`` makes it one a person pastes in a
     shell of theirs: short (only :data:`xa.claude_env.PASTE_MARKERS` unset, nothing copied
     from this process's environment) and without ``exec``, so quitting claude leaves their
-    shell open. Nothing of this process's environment is assumed of theirs either: a bypass
-    root may only use under ``IS_SANDBOX`` is dropped, with the warning.
+    shell open, in the session's folder. Nothing of this process's environment is assumed
+    of theirs either: a bypass root may only use under ``IS_SANDBOX`` is dropped, with a
+    warning saying how to put it back. Whether that shell is root is still judged by this
+    process's ``euid`` (or ``euid=``): a root shell pasted into from a user's line refuses
+    the bypass flag at startup, visibly.
 
     >>> from xa.claude_fs import LaunchFacts
     >>> f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)
@@ -459,6 +462,11 @@ def resume_shell_command(
         euid=euid,
         environ=environ,
     )
+    if for_person and warning and cenv.BYPASS_FLAG in warning:
+        warning = (
+            f"{cenv.BYPASS_FLAG} left off: Claude Code refuses it to root unless "
+            f"{cenv.SANDBOX_VAR}=1; if the shell you paste into has it, add the flag"
+        )
     target = cwd or facts.cwd
     if not target:
         raise ValueError("cannot infer cwd — pass cwd=...")

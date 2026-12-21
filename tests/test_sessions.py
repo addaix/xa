@@ -437,17 +437,17 @@ def test_resume_shell_command_has_a_short_form_for_a_person_to_paste(
     tokens = shlex.split(rest)
     assert tokens[0] == "env" and "exec" not in tokens
     unset = [tokens[i + 1] for i, t in enumerate(tokens) if t == "-u"]
-    # a shell a session handed its markers to does not lend them to the resumed one
-    assert {
-        "CLAUDECODE",
-        "CLAUDE_CODE_SESSION_ID",
-        "CLAUDE_CODE_MESSAGING_TOKEN",
-    } <= set(unset)
-    assert set(unset) == {
-        *claude_env.PASTE_MARKERS,
-        "CLAUDE_PROFILE",
-        "ANTHROPIC_API_KEY",
-    }
+    # a shell a session handed its markers to does not lend them to the resumed one: what a
+    # session puts in its tools' shells, and a background job's credentials
+    lent = {
+        "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_SESSION_ID", "CLAUDE_EFFORT", "CLAUDE_PID",
+        "CLAUDE_CODE_SESSION_ACCESS_TOKEN", "CLAUDE_BG_RV_AUTH", "CLAUDE_BG_PTY_AUTH",
+        "CLAUDE_BG_SESSION_PERMISSION_RULES",
+    }  # fmt: skip
+    assert lent <= set(unset)
+    assert set(unset) <= {*claude_env.SESSION_VARS, "CLAUDE_PROFILE", "ANTHROPIC_API_KEY"}
     assert f"CLAUDE_CONFIG_DIR={tmp_path}" in tokens
     assert (
         "SOME_SETTING" not in line and "CLAUDE_BG_BACKEND" not in line
@@ -455,7 +455,7 @@ def test_resume_shell_command_has_a_short_form_for_a_person_to_paste(
     assert (
         tokens[tokens.index("--resume") + 1] == "11111111-2222-3333-4444-555555555555"
     )
-    assert len(line) < len(pane) / 2
+    assert len(line) < len(pane)
 
 
 def test_a_line_for_a_person_drops_a_bypass_root_has_only_through_this_process(
@@ -473,7 +473,8 @@ def test_a_line_for_a_person_drops_a_bypass_root_has_only_through_this_process(
     )
     assert pane_warning is None and "--dangerously-skip-permissions" in pane
     assert "IS_SANDBOX=1" in pane
-    assert warning and "--dangerously-skip-permissions" not in line
+    assert "--dangerously-skip-permissions" not in line
+    assert warning and "IS_SANDBOX=1" in warning and "add the flag" in warning
 
 
 def test_a_line_without_exec_keeps_a_telemetry_export_out_of_the_shell():

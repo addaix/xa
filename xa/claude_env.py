@@ -109,20 +109,39 @@ SESSION_VARS = (
     "CLAUDE_SESSION_ID",
 )
 
-#: The markers a line a *person* pastes still unsets: the few that would make the resumed
-#: session run as another one, with its sockets and tokens. A shell may carry them without
-#: being a session's own (a tmux server started by a session hands them to every window, an
-#: editor's terminal has the SSE port, a Bash tool's shell has them all); the rest of
-#: :data:`SESSION_VARS` is plumbing a person's shell never has, left off to keep the line short.
+#: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS`
+#: a shell of theirs can inherit from a session and that would make the resumed one run as
+#: another (its identity, sockets and tokens, its parent and attendance, its effort, a
+#: background job's credentials and permission rules). A session exports these to its tools'
+#: shells, and a tmux server or a terminal started from one hands them on. Left off, to keep
+#: the line short, is the background dispatcher's own bookkeeping (timings, tiers, origins),
+#: which changes nothing about who the session is.
 PASTE_MARKERS = (
     "CLAUDECODE",
+    "CLAUDE_BG_AUTH_SNAPSHOT_PATH",
+    "CLAUDE_BG_CLAIM_AUTH",
+    "CLAUDE_BG_PTY_AUTH",
+    "CLAUDE_BG_RENDEZVOUS_SOCK",
+    "CLAUDE_BG_RV_AUTH",
+    "CLAUDE_BG_SESSION_PERMISSION_RULES",
+    "CLAUDE_BG_SOCKET_TOKENS_PATH",
+    "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_CLOUD_SESSION_ID",
     "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EXECPATH",
     "CLAUDE_CODE_MESSAGING_SOCKET",
     "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_REMOTE_SESSION_ID",
     "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
+    "CLAUDE_CODE_SESSION_ATTENDED",
     "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_KIND",
+    "CLAUDE_CODE_SESSION_NAME",
     "CLAUDE_CODE_SSE_PORT",
+    "CLAUDE_EFFORT",
     "CLAUDE_PID",
+    "CLAUDE_PROJECT_DIR",
     "CLAUDE_SESSION_ID",
 )
 
