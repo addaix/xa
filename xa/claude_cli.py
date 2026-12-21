@@ -19,7 +19,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal, Optional, Sequence
 
 from xa import claude_env as cenv
 from xa import claude_fs as cfs
@@ -386,13 +386,30 @@ class PendingSpawn:
 
 
 def launch_command(
-    cwd: str, argv: list[str], *, claude_home: Path, telemetry=None
+    cwd: str,
+    argv: list[str],
+    *,
+    claude_home: Path,
+    telemetry=None,
+    environ: Optional[dict] = None,
+    markers: Sequence[str] = cenv.SESSION_VARS,
+    exec_: bool = True,
 ) -> str:
     """The shell line that runs ``argv`` (claude) in ``cwd`` under ``claude_home``'s account.
 
     ``cd <cwd> && exec env -u ... K=V ... claude ...``, each token quoted. Only the
     account's own variables go on the line (:func:`xa.claude_env.account_env_tokens`),
     never a secret.
+
+    The defaults suit a pane this process spawns: every session marker unset, the
+    ``CLAUDE*`` names of this process's environment (``environ``, default ``os.environ``)
+    stated, and ``exec``, so the pane ends with claude. A line a person pastes wants
+    ``environ={}, markers=(), exec_=False``: a short ``env`` list, and quitting claude
+    leaves their shell (a terminal tab, an ssh connection) open.
+
+    >>> launch_command('/w', ['claude'], claude_home=Path('/h/.claude'), environ={},
+    ...                markers=(), exec_=False)
+    'cd /w && env -u CLAUDE_PROFILE -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h/.claude claude'
 
     ``telemetry`` (a :class:`xa.telemetry.TelemetryProfile`, default ``None``) adds its
     trace-export variables and, when it has headers, a pane-side ``export`` that reads
@@ -402,12 +419,14 @@ def launch_command(
     'cd /w && exe'
     """
     traces = telemetry.traces() if telemetry else None
-    tokens = cenv.account_env_tokens(Path(claude_home), telemetry=traces) + list(argv)
+    tokens = cenv.account_env_tokens(
+        Path(claude_home), environ=environ, markers=markers, telemetry=traces
+    ) + list(argv)
     export = telemetry.shell_export() if telemetry else ""
     # the export runs before the cd: ``python -m xa`` puts the cwd on sys.path, and the
     # session's folder is not trusted code
     head = (f"{export} && " if export else "") + f"cd {shlex.quote(cwd)} && "
-    return head + "exec " + " ".join(shlex.quote(a) for a in tokens)
+    return head + ("exec " if exec_ else "") + " ".join(shlex.quote(a) for a in tokens)
 
 
 def prepare_spawn(

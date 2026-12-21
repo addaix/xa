@@ -408,14 +408,27 @@ def env_prefix(
 
 
 def account_env_tokens(
-    home, *, environ: Optional[dict] = None, telemetry: Optional[OtlpTraces] = None
+    home,
+    *,
+    environ: Optional[dict] = None,
+    markers: Sequence[str] = SESSION_VARS,
+    telemetry: Optional[OtlpTraces] = None,
 ) -> list[str]:
     """The ``env`` prefix that runs a command under ``home``'s account, markers stripped.
+
+    ``environ`` (default ``os.environ``) is the environment the line is made from, and
+    ``markers`` the session markers it unsets (:func:`env_prefix`): ``environ={}`` and
+    ``markers=()`` give the short prefix for a line a person pastes in a fresh shell.
 
     >>> toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})
     >>> toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])
     ('CLAUDE_CONFIG_DIR=/h/b', True)
+    >>> account_env_tokens('/h/b', environ={}, markers=())
+    ['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
     """
     return env_prefix(
-        child_env(environ, home=home), environ=environ, telemetry=telemetry
+        child_env(environ, home=home),
+        environ=environ,
+        markers=markers,
+        telemetry=telemetry,
     )

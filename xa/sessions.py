@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Iterable, Iterator, Literal, Mapping, Optional
+from typing import Iterable, Iterator, Literal, Mapping, Optional, Sequence
 
 from xa import claude_cli as ccli
+from xa import claude_env as cenv
 from xa import claude_fs as cfs
 from xa.panes import DFLT_PROVIDER, PaneAddress, pane_provider
 
@@ -421,6 +422,9 @@ def resume_shell_command(
     remote_control: bool = False,
     permission_mode: Optional[str] = None,
     euid: Optional[int] = None,
+    environ: Optional[dict] = None,
+    markers: Sequence[str] = cenv.SESSION_VARS,
+    exec_: bool = True,
 ) -> tuple[str, Optional[str]]:
     """``(shell command, warning)`` that resumes ``facts``' session as it was launched.
 
@@ -430,7 +434,9 @@ def resume_shell_command(
     command is for a fresh shell and carries no secret. It never runs ``claude_bin``:
     every flag is written, so run it where that claude is new enough
     (:func:`xa.claude_cli.prepare_spawn` is what probes). ``warning`` is what had to
-    be dropped (bypass refused to root), else ``None``.
+    be dropped (bypass refused to root), else ``None``. ``environ``, ``markers`` and
+    ``exec_`` are :func:`xa.claude_cli.launch_command`'s: the defaults suit a pane;
+    ``environ={}, markers=(), exec_=False`` give a short line a person pastes.
 
     >>> from xa.claude_fs import LaunchFacts
     >>> f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)
@@ -454,7 +460,15 @@ def resume_shell_command(
         remote_control=remote_control,
         **opts,
     )
-    return ccli.launch_command(target, argv, claude_home=Path(claude_home)), warning
+    line = ccli.launch_command(
+        target,
+        argv,
+        claude_home=Path(claude_home),
+        environ=environ,
+        markers=markers,
+        exec_=exec_,
+    )
+    return line, warning
 
 
 def _host_for(session: Session, hosts: Optional[Mapping[str, object]]) -> object:

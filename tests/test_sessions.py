@@ -414,3 +414,29 @@ def test_resume_shell_command_needs_a_cwd(tmp_path):
 
     with pytest.raises(ValueError):
         sessions.resume_shell_command(_facts(cwd=None), claude_home=tmp_path)
+
+
+def test_resume_shell_command_has_a_short_form_for_a_person_to_paste(tmp_path, monkeypatch):
+    """#47: no session markers, nothing copied from this process, no exec."""
+    import shlex
+
+    from xa import sessions
+
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("CLAUDE_PROFILE", "work")
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
+    pane, _ = sessions.resume_shell_command(_facts(), claude_home=tmp_path, euid=1000)
+    line, warning = sessions.resume_shell_command(
+        _facts(), claude_home=tmp_path, euid=1000, environ={}, markers=(), exec_=False
+    )
+    assert warning is None and " && exec " in pane  # the pane's line is unchanged
+    first, _, rest = line.partition(" && ")
+    assert shlex.split(first) == ["cd", "/work dir/it's"]
+    tokens = shlex.split(rest)
+    assert tokens[0] == "env" and "exec" not in tokens
+    unset = {tokens[i + 1] for i, t in enumerate(tokens) if t == "-u"}
+    assert unset == {"CLAUDE_PROFILE", "ANTHROPIC_API_KEY"}  # still never another account's label or key
+    assert f"CLAUDE_CONFIG_DIR={tmp_path}" in tokens
+    assert "CLAUDECODE" not in line and "CLAUDE_CODE_ENTRYPOINT" not in line
+    assert tokens[tokens.index("--resume") + 1] == "11111111-2222-3333-4444-555555555555"
+    assert len(line) < len(pane)
