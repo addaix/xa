@@ -185,3 +185,136 @@ def test_a_missing_split_is_an_error(capsys):
     with pytest.raises(SystemExit):
         cli.fork_cmd("anything")
     assert "--split is required" in capsys.readouterr().err
+
+
+# --- #49: rough edges ------------------------------------------------------------------
+
+
+def test_an_item_in_double_quotes_keeps_its_semicolons_and_commas():
+    (a, b) = fk.parse_split('a="https://x.org/?q=1,2;3", two; b=three')
+    assert a.items == ("https://x.org/?q=1,2;3", "two") and b.items == ("three",)
+    with pytest.raises(ValueError, match="not closed"):
+        fk.parse_split('a="open, b')
+
+
+def test_a_spec_file_that_is_not_there_is_named_as_such():
+    with pytest.raises(ValueError, match="no split file 'plans/split.md'"):
+        fk.parse_split("plans/split.md")
+
+
+def test_a_relative_cwd_in_a_spec_file_is_read_from_the_file_s_folder(tmp_path):
+    spec = tmp_path / "plans" / "split.md"
+    spec.parent.mkdir()
+    spec.write_text("## a\ncwd: ../work\n- x\n## b\ncwd: /abs\n- y\n")
+    (a, b) = fk.parse_split(str(spec))
+    assert a.cwd == str(tmp_path / "work") and b.cwd == "/abs"
+
+
+def test_a_session_name_over_the_limit_is_refused():
+    group = fk.Group("g" * fk.MAX_SESSION_NAME_CHARS, ("x",))
+    with pytest.raises(ValueError, match="shorter --prefix"):
+        fk.plan_fork([group], source_name="t", source_id="i", source_cwd="/w")
+
+
+def test_the_brief_says_how_an_agent_asks_a_copy_from_its_shell():
+    brief = fk.mk_brief(
+        fk.Group("docs", ("a",)),
+        source_name="t",
+        source_id="sid-1",
+        claude_session_id="sid-1",
+        source_cwd="/w x",
+        transcript_path="/h/projects/-w/sid-1.jsonl",
+        source_home="/h",
+    )
+    assert "(/h/projects/-w/sid-1.jsonl)" in brief
+    command = brief.split("ask a copy: `")[1].split("`")[0]
+    assert shlex.split(command) == [
+        "cd", "/w x", "&&", "CLAUDE_CONFIG_DIR=/h", "claude", "-p", "--resume", "sid-1",
+        "--fork-session", "<question>",
+    ]  # fmt: skip
+
+
+def _session(id, name):
+    from xa import sessions as sess
+
+    return sess.Session(
+        id=id, claude_session_id=id, bridge_session_id=None, host="local", cwd="/w",
+        project_slug="/w", state="live", live_pid=None, tmux_name=None, name=name,
+        summary=None, first_user_message=None, turn_count=0, forked_from=None,
+        created=None, modified=None, url=None, url_source=None, transcript_path=None,
+    )  # fmt: skip
+
+
+def test_a_name_made_of_hex_letters_is_a_name_before_an_id_prefix(monkeypatch):
+    from xa import cli
+    from xa import sessions as sess
+
+    rows = [_session("cafe0001", "other"), _session("12345678", "cafe")]
+    monkeypatch.setattr(sess, "list_sessions", lambda **kw: rows)
+    assert cli._session_by_id_or_name("cafe").id == "12345678"
+    assert cli._session_by_id_or_name("cafe0001").id == "cafe0001"
+    assert cli._session_by_id_or_name("1234").id == "12345678"
+    rows.append(_session("12349999", None))
+    with pytest.raises(LookupError, match="several"):
+        cli._session_by_id_or_name("1234")
+
+
+def test_a_failed_spawn_says_which_sessions_already_started(monkeypatch, capsys):
+    from xa import cli
+    from xa import sessions as sess
+    from xa import tmux as tm
+
+    monkeypatch.setattr(sess, "list_sessions", lambda **kw: [_session("sid-9", "tri")])
+    monkeypatch.setattr(tm, "list_sessions", lambda: [])
+
+    def spawn(name, **kw):
+        if name == "tri-b":
+            raise RuntimeError("tmux is gone")
+        return name
+
+    monkeypatch.setattr(ccli, "spawn_session", spawn)
+    with pytest.raises(SystemExit):
+        cli.fork_cmd("tri", split="a=x; b=y; c=z")
+    out, err = capsys.readouterr()
+    assert "tri-a" in out
+    assert "started (still running): tri-a" in err and "not started: tri-b, tri-c" in err
+
+
+def test_the_dry_run_command_keeps_the_timeout(monkeypatch, capsys):
+    from xa import cli
+    from xa import sessions as sess
+    from xa import tmux as tm
+
+    monkeypatch.setattr(sess, "list_sessions", lambda **kw: [_session("sid-9", "tri")])
+    monkeypatch.setattr(tm, "list_sessions", lambda: [])
+    cli.fork_cmd("tri", split="a=x", dry_run=True, timeout=30)
+    argv = shlex.split(capsys.readouterr().out.split("# tri-a: the command\n")[1])
+    assert argv[argv.index("--timeout") + 1] == "30"
+
+
+def test_a_prompt_that_is_a_claude_command_name_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(ccli, "cli_subcommands", lambda *a, **k: frozenset({"update"}))
+    work = tmp_path / "w"
+    work.mkdir()
+    with pytest.raises(ValueError, match="name of a claude command"):
+        ccli.prepare_spawn(
+            "n1", cwd=str(work), claude_bin="claude", claude_home=tmp_path / ".claude",
+            prompt=" update ",
+        )  # fmt: skip
+
+
+def test_the_subcommands_are_read_from_the_help(monkeypatch):
+    import subprocess
+
+    help_text = (
+        "Usage: claude [options] [command] [prompt]\n\nOptions:\n  -p, --print  print\n\n"
+        "Commands:\n  doctor                 Check health\n  update|upgrade         Update\n"
+        "  mcp [options]          Manage MCP\n"
+    )
+    monkeypatch.setattr(ccli, "_commands_cache", {})
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=help_text, stderr=""),
+    )
+    assert ccli.cli_subcommands("claude-x") == {"doctor", "update", "upgrade", "mcp"}

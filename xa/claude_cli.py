@@ -19,7 +19,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional, Sequence
+from typing import Iterable, Literal, Optional, Sequence
 
 from xa import claude_env as cenv
 from xa import claude_fs as cfs
@@ -108,6 +108,52 @@ def supported_cli_flags(
     flags = frozenset(re.findall(r"--[a-z][a-z0-9-]*", out.stdout + out.stderr))
     _flags_cache[claude_bin] = (time.time(), flags)
     return flags
+
+
+_commands_cache: dict[str, tuple[float, frozenset[str]]] = {}
+
+
+def cli_subcommands(
+    claude_bin: str = DEFAULT_CLAUDE_BIN, *, ttl_sec: float = _FLAGS_TTL_SEC
+) -> frozenset[str]:
+    """The subcommands ``<claude_bin> --help`` lists under ``Commands:``, cached like
+    :func:`supported_cli_flags`; empty when the binary cannot be run."""
+    cached = _commands_cache.get(claude_bin)
+    if cached is not None and time.time() - cached[0] < ttl_sec:
+        return cached[1]
+    try:
+        out = subprocess.run(
+            [claude_bin, "--help"],
+            capture_output=True,
+            text=True,
+            timeout=15.0,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return frozenset()
+    section = (out.stdout + out.stderr).partition("\nCommands:")[2]
+    listed = re.findall(r"^  ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)", section, re.MULTILINE)
+    names = frozenset(n for entry in listed for n in entry.split("|"))  # an alias too
+    _commands_cache[claude_bin] = (time.time(), names)
+    return names
+
+
+def refuse_subcommand_prompt(prompt: Optional[str], *, commands: Iterable[str]) -> None:
+    """Refuse a first message that is only a claude subcommand's name (``update``,
+    ``doctor``): claude may run that command instead of taking it as a message.
+
+    >>> refuse_subcommand_prompt("update", commands={"update", "doctor"})
+    Traceback (most recent call last):
+    ...
+    ValueError: the prompt 'update' is the name of a claude command, which claude may run instead: say more ('please update ...')
+    >>> refuse_subcommand_prompt("update the README", commands={"update"})
+    """
+    word = (prompt or "").strip()
+    if word and word in set(commands):
+        raise ValueError(
+            f"the prompt {word!r} is the name of a claude command, which claude may run "
+            f"instead: say more ('please {word} ...')"
+        )
 
 
 def _claude_argv(
@@ -487,6 +533,8 @@ def prepare_spawn(
         from xa.trust import preseed_trust
 
         preseed_trust(cwd, claude_home=Path(claude_home))
+    if prompt:
+        refuse_subcommand_prompt(prompt, commands=cli_subcommands(claude_bin))
     supported = supported_cli_flags(claude_bin)
     argv, skipped = _claude_argv(
         claude_bin,

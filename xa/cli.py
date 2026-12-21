@@ -443,7 +443,7 @@ def fork_cmd(
     ``xa spawn``.
 
     :param session: The source session: full UUID, unique prefix, or its exact name.
-    :param split: Inline ``"name=item, item; name2=item"``, or a file of ``## name`` headings with ``- item`` lines (and an optional ``cwd:`` line).
+    :param split: Inline ``"name=item, item; name2=item"`` (an item holding ``;`` or ``,`` in double quotes), or a file of ``## name`` headings with ``- item`` lines (and an optional ``cwd:`` line, relative to the file).
     :param dry_run: Print the briefs and the spawn commands; start nothing.
     :param cwd: Working directory for groups that name none (default: the source's).
     :param prefix: Session names are ``<prefix>-<group>`` (default: the source's name).
@@ -470,6 +470,7 @@ def fork_cmd(
     try:
         source = _session_by_id_or_name(session)
         groups = fk.parse_split(split)
+        transcript = source.transcript_path
         plans = fk.plan_fork(
             groups,
             source_name=source.name or source.id[:8],
@@ -479,6 +480,9 @@ def fork_cmd(
             cwd=cwd,
             prefix=prefix,
             taken={t.name for t in tm.list_sessions()},
+            transcript_path=str(transcript) if transcript else None,
+            # <home>/projects/<project>/<id>.jsonl: the account the source is found under
+            source_home=str(Path(transcript).parents[2]) if transcript else None,
         )
     except (LookupError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -487,6 +491,7 @@ def fork_cmd(
     if dry_run:
         for p in plans:
             argv = ["xa", "spawn", p.cwd, "--name", p.session_name]
+            argv += ["--timeout", f"{timeout:g}"]
             for flag, value in (
                 ("--model", model),
                 ("--effort", effort),
@@ -504,10 +509,20 @@ def fork_cmd(
             print(" ".join(shlex.quote(a) for a in argv))
             print()
         return
+    started: list[str] = []
+
+    def show(p, result) -> None:  # as each starts: a later failure must not hide it
+        started.append(p.session_name)
+        url = getattr(result, "url", None)
+        print(f"{p.session_name:<24} {p.cwd}  {url or '(no URL yet)'}", flush=True)
+        if getattr(result, "warning", None):
+            print(f"  warning: {result.warning}", flush=True)
+
     try:
-        started = fk.fork(
+        fk.fork(
             plans,
             spawn=ccli.spawn_session,
+            on_start=show,
             claude_home=_home_path(home),
             url_timeout_sec=timeout,
             auto_remote_control=not no_remote_control,
@@ -518,25 +533,32 @@ def fork_cmd(
         )
     except (FileNotFoundError, RuntimeError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
+        rest = [p.session_name for p in plans if p.session_name not in started]
+        if started:
+            print(f"started (still running): {', '.join(started)}", file=sys.stderr)
+        print(f"not started: {', '.join(rest)}", file=sys.stderr)
         sys.exit(1)
-    for p, result in started:
-        url = getattr(result, "url", None)
-        print(f"{p.session_name:<24} {p.cwd}  {url or '(no URL yet)'}")
-        if getattr(result, "warning", None):
-            print(f"  warning: {result.warning}")
 
 
 def _session_by_id_or_name(ref: str):
-    """The session *ref* names: a full id, a unique id prefix, or an exact session name."""
-    s = sess.get_session(ref)
-    if s is not None:
-        return s
-    named = [r for r in sess.list_sessions(limit=None) if r.name == ref]
+    """The session *ref* names: a full id, else an exact session name, else a unique id
+    prefix (a name made of hex letters, such as ``cafe``, is a name first)."""
+    rows = sess.list_sessions(limit=None)
+    exact = [r for r in rows if r.id == ref]
+    if exact:
+        return exact[0]
+    named = [r for r in rows if r.name == ref]
     if len({r.id for r in named}) > 1:
         raise LookupError(f"several sessions are named {ref!r}: give its id")
-    if not named:
+    if named:
+        return named[0]
+    prefixed = {r.id: r for r in rows if r.id.startswith(ref)}
+    if len(prefixed) > 1:
+        shown = ", ".join(i[:12] for i in list(prefixed)[:5])
+        raise LookupError(f"session id prefix {ref!r} matches several: {shown}")
+    if not prefixed:
         raise LookupError(f"no session matching {ref!r}")
-    return named[0]
+    return next(iter(prefixed.values()))
 
 
 def resume_cmd(
