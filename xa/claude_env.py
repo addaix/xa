@@ -60,7 +60,13 @@ DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 #: of the ``claude`` binary (``strings $(command -v claude) | grep -oE
 #: 'CLAUDE[A-Z0-9_]*'``), not typed out; last against 2.1.354, which added the starter's
 #: hand-off (``CLAUDE_CODE_STARTER_*``), what a session gives its children (its notes
-#: folder, a coredump filter) and more identity tokens. Re-derive it when Claude Code grows a new
+#: folder, a coredump filter), more identity tokens, and what a session hands the one that
+#: replaces it (a bridge reattach, a resume, a relaunch: ``*_REATTACH_*``, ``*_RESUME_FROM_*``,
+#: ``*_RELAUNCH_*``). Left out on purpose: ``CLAUDE_CODE_TASK_LIST_ID`` (a person shares one
+#: task list across sessions with it; ``CLAUDE_INTERNAL_SESSION_TASK_LIST_ID`` is the marker),
+#: ``CLAUDE_SESSION_SURFACE`` (a placeholder in prompt text, not a variable), the resume tuning
+#: (``CLAUDE_CODE_RESUME_*_THRESHOLD*``, ``*_TOLERATES_*``) and the reattach switches
+#: (``*_REATTACH_NO_BACKFILL``, ``*_REATTACH_OUTBOUND_ONLY``), which read as settings. Re-derive it when Claude Code grows a new
 #: family; ``test_session_vars_covers_every_marker_this_live_session_carries`` is the
 #: tripwire. Account variables are deliberately absent: see :data:`ACCOUNT_VARS`.
 SESSION_VARS = (
@@ -91,7 +97,12 @@ SESSION_VARS = (
     "CLAUDE_BG_STARTUP_WEDGE_MS",
     "CLAUDE_BG_TCC_DISCLAIMED",
     "CLAUDE_BG_WORKSPACE_TRUSTED",
+    "CLAUDE_BRIDGE_REATTACH_OWNER_ACCT",
+    "CLAUDE_BRIDGE_REATTACH_OWNER_ORG",
+    "CLAUDE_BRIDGE_REATTACH_SEQ",
+    "CLAUDE_BRIDGE_REATTACH_SESSION",
     "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_CCR_WORKER_SOCKET",
     "CLAUDE_CODE_CHILD_NOTES_DIR",
     "CLAUDE_CODE_CHILD_SESSION",
     "CLAUDE_CODE_CLOUD_SESSION_ID",
@@ -102,9 +113,25 @@ SESSION_VARS = (
     "CLAUDE_CODE_MESSAGING_SOCKET",
     "CLAUDE_CODE_MESSAGING_TOKEN",
     "CLAUDE_CODE_PERSONS_COREDUMP_FILTER",
+    "CLAUDE_CODE_RELAUNCH_BYPASS_SWITCH",
+    "CLAUDE_CODE_RELAUNCH_FOLDERS_LEFT_OUT",
+    "CLAUDE_CODE_RELAUNCH_HOME_TRUST",
+    "CLAUDE_CODE_RELAUNCH_PROACTIVITY_BASELINE",
+    "CLAUDE_CODE_RELAUNCH_PROACTIVITY_DECIDED",
+    "CLAUDE_CODE_RELAUNCH_PROACTIVITY_EVER_ON",
+    "CLAUDE_CODE_RELAUNCH_PROACTIVITY_LEVEL",
+    "CLAUDE_CODE_RELAUNCH_RESUME_HINT_FLAGS",
+    "CLAUDE_CODE_RELAUNCH_SANDBOX_HOLD",
+    "CLAUDE_CODE_RELAUNCH_SEAT_LAUNCH",
+    "CLAUDE_CODE_RELAUNCH_TERMINAL_SIZE",
     "CLAUDE_CODE_REMOTE_SESSION_ID",
     "CLAUDE_CODE_REMOTE_SESSION_ORIGIN",
     "CLAUDE_CODE_REMOTE_SESSION_UUID",
+    "CLAUDE_CODE_RESUME_FROM_SESSION",
+    "CLAUDE_CODE_RESUME_REASON",
+    "CLAUDE_CODE_RESUME_SOURCE_ALIVE",
+    "CLAUDE_CODE_RESUME_TRANSCRIPT_PATH",
+    "CLAUDE_CODE_RUNNER_MODEL_SOCKET",
     "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
     "CLAUDE_CODE_SESSION_ATTENDED",
     "CLAUDE_CODE_SESSION_BEGAN_AS_COPY",
@@ -124,13 +151,16 @@ SESSION_VARS = (
     "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
     "CLAUDE_CODE_STARTER_RETRY_SAVINGS",
     "CLAUDE_CODE_STARTER_SAVES_NOTHING",
+    "CLAUDE_CODE_TMUX_SESSION",
     "CLAUDE_CODE_TRIGGER_ID",
     "CLAUDE_CODE_WORKER_EPOCH",
     "CLAUDE_EFFORT",
+    "CLAUDE_INTERNAL_SESSION_TASK_LIST_ID",
     "CLAUDE_JOB_DIR",
     "CLAUDE_PID",
     "CLAUDE_PROJECT_DIR",
     "CLAUDE_PROJECT_UUID",
+    "CLAUDE_RELAUNCH_SESSION_ADD_DIRS",
     "CLAUDE_RUNNER_SESSION_ID",
     "CLAUDE_RUNNER_SESSION_UUID",
     "CLAUDE_SESSION_ID",
@@ -146,7 +176,8 @@ SESSION_VARS = (
 #: the parent's effort (the setting a person exports is ``CLAUDE_CODE_EFFORT_LEVEL``). A session exports these to its tools'
 #: shells, and a tmux server or a terminal started from one hands them on. Left off, to keep
 #: the line short, is the background dispatcher's own bookkeeping (timings, tiers, origins),
-#: which changes nothing about who the session is.
+#: the starter's hand-off, the coredump filter and a relaunch's carried state, none of which
+#: changes who the session is.
 PASTE_MARKERS = (
     "CLAUDECODE",
     "CLAUDE_BG_AUTH_SNAPSHOT_PATH",
@@ -157,7 +188,9 @@ PASTE_MARKERS = (
     "CLAUDE_BG_SESSION_CREDENTIAL",
     "CLAUDE_BG_SESSION_PERMISSION_RULES",
     "CLAUDE_BG_SOCKET_TOKENS_PATH",
+    "CLAUDE_BRIDGE_REATTACH_SESSION",
     "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_CCR_WORKER_SOCKET",
     "CLAUDE_CODE_CHILD_NOTES_DIR",
     "CLAUDE_CODE_CHILD_SESSION",
     "CLAUDE_CODE_CLOUD_SESSION_ID",
@@ -168,6 +201,9 @@ PASTE_MARKERS = (
     "CLAUDE_CODE_MESSAGING_SOCKET",
     "CLAUDE_CODE_MESSAGING_TOKEN",
     "CLAUDE_CODE_REMOTE_SESSION_ID",
+    "CLAUDE_CODE_RESUME_FROM_SESSION",
+    "CLAUDE_CODE_RESUME_TRANSCRIPT_PATH",
+    "CLAUDE_CODE_RUNNER_MODEL_SOCKET",
     "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
     "CLAUDE_CODE_SESSION_ATTENDED",
     "CLAUDE_CODE_SESSION_ID",
@@ -176,6 +212,7 @@ PASTE_MARKERS = (
     "CLAUDE_CODE_SESSION_NAME",
     "CLAUDE_CODE_SSE_PORT",
     "CLAUDE_EFFORT",
+    "CLAUDE_INTERNAL_SESSION_TASK_LIST_ID",
     "CLAUDE_PID",
     "CLAUDE_PROJECT_DIR",
     "CLAUDE_SESSION_ID",
