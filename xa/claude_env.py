@@ -48,13 +48,19 @@ _PROFILE_VAR = "CLAUDE_PROFILE"
 #: override the account the home selects (an API key that bills elsewhere).
 DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 
-#: Credentials that pick an account over the home's own login. Like ``CLAUDE_PROFILE``
-#: they travel only with the account they belong to: a line that runs another home's
-#: account unsets them, so a token exported for one account cannot run a session of
-#: another (#50). They are never written on a line (``ps`` and tmux would show them):
-#: kept, they are left to the shell. ``ANTHROPIC_BASE_URL`` is not one: it names where
-#: requests go, not whose they are.
-CREDENTIAL_VARS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN")
+#: What picks an account over the home's own login: tokens, and ``ANTHROPIC_PROFILE``
+#: (while it is set, Claude Code leaves its saved sign-in aside). Like ``CLAUDE_PROFILE``
+#: they travel only with the account they belong to: a line made from an environment
+#: whose home is another than the line's unsets them, so a token exported for one account
+#: cannot run a session of another (#50). They are never written on a line (``ps`` and
+#: tmux would show them): kept, they are left to the shell. ``ANTHROPIC_BASE_URL`` is not
+#: one: it names where requests go, not whose they are.
+CREDENTIAL_VARS = (
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_PROFILE",
+)
 
 #: The ``CLAUDE*`` variables that identify *one running session* -- who it is, what
 #: started it, how to talk to it -- named so that :func:`env_prefix` can unset them
@@ -380,8 +386,7 @@ def child_env(
     """``environ`` (default ``os.environ``) as a new session should inherit it.
 
     The spawning session's identity markers (:data:`SESSION_VARS`) go; the account
-    and every ``CLAUDE*`` *setting* (``CLAUDE_CODE_OAUTH_TOKEN``,
-    ``CLAUDE_CODE_USE_BEDROCK``, ...) stay. With
+    and every ``CLAUDE*`` *setting* (``CLAUDE_CODE_USE_BEDROCK``, ...) stay. With
     ``home`` the child runs under that home instead: ``CLAUDE_CONFIG_DIR`` set to it,
     or *unset* when it is the default home. The ``CLAUDE_PROFILE`` label and the
     :data:`CREDENTIAL_VARS` travel only with the account they belong to: they go when
@@ -491,23 +496,25 @@ def env_prefix(
     drop: Sequence[str] = DROPPED_VARS,
     markers: Sequence[str] = SESSION_VARS,
     telemetry: Optional[OtlpTraces] = None,
+    credentials: Sequence[str] = (),
 ) -> list[str]:
     """The ``env -u ... K=V ...`` tokens that make a fresh shell run a command under ``env``.
 
     Each name this controls -- ``markers``, the ``CLAUDE*`` names of ``environ``
     that ``env`` lacks, :data:`ACCOUNT_VARS`, ``drop`` and :data:`DROPPED_VARS` -- is
     stated either way round: set when ``env`` has it, unset when it does not, because
-    the shell's environment is not this process's. :data:`CREDENTIAL_VARS` are unset
-    when ``env`` lacks them and otherwise left to the shell. Everything else (other
-    settings, and so any token) is left to the shell rather than written on a command
-    line, where ``ps`` and tmux would show it.
+    the shell's environment is not this process's. ``credentials`` (default none) are
+    unset when ``env`` lacks them; no name of :data:`CREDENTIAL_VARS` is ever written.
+    Everything else (other settings, and so any token) is left to the shell rather than
+    written on a command line, where ``ps`` and tmux would show it.
 
     >>> env_prefix({'CLAUDE_CONFIG_DIR': '/h/b'}, environ={}, markers=('CLAUDECODE',))
-    ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_PROFILE', '-u', 'CLAUDE_CODE_OAUTH_TOKEN', '-u', 'ANTHROPIC_AUTH_TOKEN', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
+    ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
     >>> env_prefix({}, environ={}, markers=('CLAUDECODE',), drop=())
-    ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'CLAUDE_CODE_OAUTH_TOKEN', '-u', 'ANTHROPIC_AUTH_TOKEN', '-u', 'ANTHROPIC_API_KEY']
-    >>> env_prefix({'ANTHROPIC_AUTH_TOKEN': 'sk-t'}, environ={}, markers=(), drop=())[-2:]
-    ['-u', 'ANTHROPIC_API_KEY']
+    ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+    >>> env_prefix({'ANTHROPIC_AUTH_TOKEN': 's'}, environ={}, markers=(), drop=(),
+    ...            credentials=('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE'))
+    ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_PROFILE', '-u', 'ANTHROPIC_API_KEY']
 
     ``telemetry`` (default ``None``: nothing changes) adds :class:`OtlpTraces`'s variables,
     without its headers:
@@ -522,7 +529,7 @@ def env_prefix(
     env = {**env, **telemetry_vars}
     seen = [k for k in environ if k.startswith("CLAUDE") and k not in env]
     controlled: list[str] = []
-    for k in (*markers, *seen, *ACCOUNT_VARS, *CREDENTIAL_VARS, *drop, *DROPPED_VARS):
+    for k in (*markers, *seen, *ACCOUNT_VARS, *credentials, *drop, *DROPPED_VARS):
         if k not in controlled:
             controlled.append(k)
     unset = [k for k in controlled if k not in env]
@@ -551,15 +558,32 @@ def account_env_tokens(
     of theirs. Made from no environment, it cannot tell the person's account label from
     another's, so it unsets ``CLAUDE_PROFILE`` too.
 
+    :data:`CREDENTIAL_VARS` are unset when ``environ``'s home is another than ``home``:
+    the line switches accounts, and a token of the one it leaves must not decide (#50).
+    Made from no environment (``environ={}``), the line cannot tell whose a token in the
+    person's shell is, so it leaves that to them: a token they exported for this very
+    account keeps working.
+
+    >>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
+    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in account_env_tokens('/h/b', environ=mine)
+    True
+    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in account_env_tokens('/h/a', environ=mine)
+    False
+
     >>> toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})
     >>> toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])
     ('CLAUDE_CONFIG_DIR=/h/b', True)
     >>> account_env_tokens('/h/b', environ={}, markers=())
-    ['env', '-u', 'CLAUDE_PROFILE', '-u', 'CLAUDE_CODE_OAUTH_TOKEN', '-u', 'ANTHROPIC_AUTH_TOKEN', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
+    ['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
     """
+    known = os.environ if environ is None else environ
+    switch = bool(known) and _resolved(home) != _resolved(
+        known.get(HOME_ENV_VAR) or DFLT_HOME
+    )
     return env_prefix(
         child_env(environ, home=home),
         environ=environ,
         markers=markers,
         telemetry=telemetry,
+        credentials=CREDENTIAL_VARS if switch else (),
     )

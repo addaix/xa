@@ -447,7 +447,7 @@ def test_resume_shell_command_has_a_short_form_for_a_person_to_paste(
         "CLAUDE_BG_SESSION_PERMISSION_RULES",
     }  # fmt: skip
     assert lent <= set(unset)
-    account = {"CLAUDE_PROFILE", "ANTHROPIC_API_KEY", *claude_env.CREDENTIAL_VARS}
+    account = {"CLAUDE_PROFILE", "ANTHROPIC_API_KEY"}
     assert set(unset) <= {*claude_env.SESSION_VARS, *account}
     # short: exactly the paste markers and the account variables, each once (#52)
     assert sorted(unset) == sorted({*claude_env.PASTE_MARKERS, *account})

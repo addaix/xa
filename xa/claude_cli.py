@@ -466,7 +466,7 @@ def launch_command(
 
     >>> launch_command('/w', ['claude'], claude_home=Path('/h/.claude'), environ={},
     ...                markers=(), exec_=False)
-    'cd /w && env -u CLAUDE_PROFILE -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h/.claude claude'
+    'cd /w && env -u CLAUDE_PROFILE -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR=/h/.claude claude'
 
     ``telemetry`` (a :class:`xa.telemetry.TelemetryProfile`, default ``None``) adds its
     trace-export variables and, when it has headers, a pane-side ``export`` that reads
