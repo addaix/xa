@@ -103,3 +103,37 @@ def test_telemetry_endpoint_must_be_a_url_without_credentials(bad):
 
     with pytest.raises(ValueError):
         OtlpTraces(bad)
+
+
+def test_another_accounts_token_does_not_override_the_home_a_line_names() -> None:
+    """#50: a shell holding account A's token runs a line for home B under B, not A."""
+    a = {
+        "CLAUDE_CONFIG_DIR": "/h/a",
+        "CLAUDE_CODE_OAUTH_TOKEN": "tok-a",
+        "ANTHROPIC_AUTH_TOKEN": "tok-a2",
+    }
+    tokens = cenv.account_env_tokens("/h/b", environ=a)
+    assert set(cenv.CREDENTIAL_VARS) <= set(_unset(tokens))
+    assert not any("tok-a" in t for t in tokens)
+
+
+def test_a_token_for_the_same_account_is_left_to_the_shell() -> None:
+    """#50: the token a person exported for this very account keeps working, unwritten."""
+    a = {"CLAUDE_CONFIG_DIR": "/h/a", "CLAUDE_CODE_OAUTH_TOKEN": "tok-a"}
+    tokens = cenv.account_env_tokens("/h/a", environ=a)
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in _unset(tokens)
+    assert not any("tok-a" in t for t in tokens)
+
+
+def test_a_pasted_line_leaves_a_token_to_the_person() -> None:
+    """#50 review: made from no environment, the line cannot tell whose a token is."""
+    tokens = cenv.account_env_tokens("/h/b", environ={}, markers=cenv.PASTE_MARKERS)
+    assert not set(cenv.CREDENTIAL_VARS) & set(_unset(tokens))
+
+
+def test_another_accounts_ant_profile_does_not_follow_a_switch() -> None:
+    """#50 review: while ANTHROPIC_PROFILE is set, claude leaves the saved sign-in aside."""
+    a = {"CLAUDE_CONFIG_DIR": "/h/a", "ANTHROPIC_PROFILE": "acct-a"}
+    tokens = cenv.account_env_tokens("/h/b", environ=a)
+    assert "ANTHROPIC_PROFILE" in _unset(tokens)
+    assert "ANTHROPIC_PROFILE" not in _unset(cenv.account_env_tokens("/h/a", environ=a))
