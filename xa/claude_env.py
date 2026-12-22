@@ -79,8 +79,13 @@ CREDENTIAL_VARS = (
 #: ``*_RELAUNCH_*``). Left out on purpose: ``CLAUDE_CODE_TASK_LIST_ID`` (a person shares one
 #: task list across sessions with it; ``CLAUDE_INTERNAL_SESSION_TASK_LIST_ID`` is the marker),
 #: ``CLAUDE_SESSION_SURFACE`` (a placeholder in prompt text, not a variable), the resume tuning
-#: (``CLAUDE_CODE_RESUME_*_THRESHOLD*``, ``*_TOLERATES_*``) and the reattach switches
-#: (``*_REATTACH_NO_BACKFILL``, ``*_REATTACH_OUTBOUND_ONLY``), which read as settings. Re-derive it when Claude Code grows a new
+#: (``CLAUDE_CODE_RESUME_THRESHOLD_MINUTES``, ``*_RESUME_TOKEN_THRESHOLD``, ``*_TOLERATES_*``,
+#: ``*_CACHE_WARM``, ``*_FILES_KEPT``, ``*_HINT_COMMAND``, ``*_SESSIONSTART_HOOKS_WAIT_MS``,
+#: ``*_SHOWS_CUT_OFF_CALLS``, ``*_INTERRUPTED_TURN_MAX_AGE_MS``) and the reattach switches
+#: (``*_REATTACH_NO_BACKFILL``, ``*_REATTACH_OUTBOUND_ONLY``), which read as settings.
+#: ``CLAUDE_CODE_RESUME_INTERRUPTED_TURN`` and ``CLAUDE_CODE_RESUME_PROMPT`` may be hand-off
+#: state too, unconfirmed: add them once a live resume shows them in a session's environment
+#: (#65). Re-derive this list when Claude Code grows a new
 #: family; ``test_session_vars_covers_every_marker_this_live_session_carries`` is the
 #: tripwire. Account variables are deliberately absent: see :data:`ACCOUNT_VARS`.
 SESSION_VARS = (
@@ -165,6 +170,7 @@ SESSION_VARS = (
     "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
     "CLAUDE_CODE_STARTER_RETRY_SAVINGS",
     "CLAUDE_CODE_STARTER_SAVES_NOTHING",
+    "CLAUDE_CODE_TMUX_PREFIX_CONFLICTS",
     "CLAUDE_CODE_TMUX_SESSION",
     "CLAUDE_CODE_TRIGGER_ID",
     "CLAUDE_CODE_WORKER_EPOCH",
@@ -182,16 +188,18 @@ SESSION_VARS = (
     "CLAUDE_SESSION_INGRESS_TOKEN_FILE",
 )
 
-#: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS`
-#: a shell of theirs can inherit from a session and that would make the resumed one run as
+#: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS` a
+#: shell of theirs can inherit from a session and that would make the resumed one run as
 #: another (its identity, sockets and tokens, its parent, the one that launched it, and its
 #: notes folder, its attendance, a background job's credentials and permission rules), and
-#: ``CLAUDE_EFFORT``, which Claude Code only exports to its hooks and tools: a stale echo of
-#: the parent's effort (the setting a person exports is ``CLAUDE_CODE_EFFORT_LEVEL``). A session exports these to its tools'
-#: shells, and a tmux server or a terminal started from one hands them on. Left off, to keep
-#: the line short, is the background dispatcher's own bookkeeping (timings, tiers, origins),
-#: the starter's hand-off, the coredump filter and a relaunch's carried state, none of which
-#: changes who the session is.
+#: ``CLAUDE_EFFORT``, which Claude Code only exports to its hooks and tools: a stale echo
+#: of the parent's effort (the setting a person exports is ``CLAUDE_CODE_EFFORT_LEVEL``). A
+#: session exports these to its tools' shells, and a tmux server or a terminal started from
+#: one hands them on. Left off, to keep the line short, is the background dispatcher's own
+#: bookkeeping (timings, tiers, origins), the starter's hand-off, the coredump filter, a
+#: relaunch's carried state, the resume and reattach bookkeeping (``RESUME_REASON``,
+#: ``RESUME_SOURCE_ALIVE``, the reattach ``OWNER_*`` and ``SEQ``) and the ``--tmux``
+#: launcher's markers, none of which changes who the session is.
 PASTE_MARKERS = (
     "CLAUDECODE",
     "CLAUDE_BG_AUTH_SNAPSHOT_PATH",
