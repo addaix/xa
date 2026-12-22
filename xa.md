@@ -1,4 +1,4 @@
-> built 2026-12-22 00:16 UTC from a17a7af (main) · xa 0.1.35. Details: build_info.json
+> built 2026-12-22 00:26 UTC from 8ebdcb9 (main) · xa 0.1.37. Details: build_info.json
 
 # index.html.md
 
@@ -1618,6 +1618,7 @@ derivation notes it keeps; crowsnest is to import it from here.
 |-------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS)     | The variables that select which account a session runs under.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS)     | they would override the account the home selects (an API key that bills elsewhere).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS)  | tokens, and `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved sign-in aside).                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS)     | The `CLAUDE*` variables that identify *one running session* -- who it is, what started it, how to talk to it -- named so that [`env_prefix()`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix) can unset them whether or not *this* process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards).                                                                                                                                                           |
 | [`PASTE_MARKERS`](_autosummary/xa.claude_env.html.md#xa.claude_env.PASTE_MARKERS)    | every name of [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS) a shell of theirs can inherit from a session and that would make the resumed one run as another (its identity, sockets and tokens, its parent, the one that launched it, and its notes folder, its attendance, a background job's credentials and permission rules), and `CLAUDE_EFFORT`, which Claude Code only exports to its hooks and tools: a stale echo of the parent's effort (the setting a person exports is `CLAUDE_CODE_EFFORT_LEVEL`). |
 | [`SANDBOX_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.SANDBOX_VAR)      | Under this variable (`"1"`) Claude Code accepts the bypass flag from root.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1650,6 +1651,19 @@ re-derives one from the other, so the two travel together or not at all.
 ### xa.claude_env.BYPASS_MODE *= 'bypassPermissions'*
 
 Claude Code’s name for “skip every permission check”, and its aliases.
+
+### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE')*
+
+tokens, and `ANTHROPIC_PROFILE`
+(while it is set, Claude Code leaves its saved sign-in aside). Like `CLAUDE_PROFILE`
+they travel only with the account they belong to: a line made from an environment
+whose home is another than the line’s unsets them, so a token exported for one account
+cannot run a session of another (#50). They are never written on a line (`ps` and
+tmux would show them): kept, they are left to the shell. `ANTHROPIC_BASE_URL` is not
+one: it names where requests go, not whose they are.
+
+* **Type:**
+  What picks an account over the home’s own login
 
 ### xa.claude_env.DROPPED_VARS *= ('ANTHROPIC_API_KEY',)*
 
@@ -1755,6 +1769,20 @@ The `env` prefix that runs a command under `home`’s account, markers stripped.
 of theirs. Made from no environment, it cannot tell the person’s account label from
 another’s, so it unsets `CLAUDE_PROFILE` too.
 
+[`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) are unset when `environ`’s home is another than `home`:
+the line switches accounts, and a token of the one it leaves must not decide (#50).
+Made from no environment (`environ={}`), the line cannot tell whose a token in the
+person’s shell is, so it leaves that to them: a token they exported for this very
+account keeps working.
+
+```pycon
+>>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
+>>> 'CLAUDE_CODE_OAUTH_TOKEN' in account_env_tokens('/h/b', environ=mine)
+True
+>>> 'CLAUDE_CODE_OAUTH_TOKEN' in account_env_tokens('/h/a', environ=mine)
+False
+```
+
 ```pycon
 >>> toks = account_env_tokens('/h/b', environ={'CLAUDECODE': '1'})
 >>> toks[-1], ('-u', 'CLAUDECODE') in zip(toks, toks[1:])
@@ -1802,38 +1830,47 @@ raises `ValueError` listing the known ones.
 `environ` (default `os.environ`) as a new session should inherit it.
 
 The spawning session’s identity markers ([`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS)) go; the account
-and every `CLAUDE*` *setting* (`CLAUDE_CODE_OAUTH_TOKEN`,
-`CLAUDE_CODE_USE_BEDROCK`, …) stay. With
+and every `CLAUDE*` *setting* (`CLAUDE_CODE_USE_BEDROCK`, …) stay. With
 `home` the child runs under that home instead: `CLAUDE_CONFIG_DIR` set to it,
-or *unset* when it is the default home. The `CLAUDE_PROFILE` label travels only
-with the account it labels. `drop` goes too (pass `()` to keep it).
+or *unset* when it is the default home. The `CLAUDE_PROFILE` label and the
+[`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) travel only with the account they belong to: they go when
+`home` is another than `environ`’s. `drop` goes too (pass `()` to keep it).
 
 ```pycon
 >>> child_env({'CLAUDECODE': '1', 'CLAUDE_CONFIG_DIR': '/h/b', 'PATH': '/bin'})
 {'CLAUDE_CONFIG_DIR': '/h/b', 'PATH': '/bin'}
 >>> child_env({'ANTHROPIC_API_KEY': 'sk-x', 'PATH': '/bin'})
 {'PATH': '/bin'}
+>>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
+>>> 'CLAUDE_CODE_OAUTH_TOKEN' in child_env(mine, home='/h/a')
+True
+>>> 'CLAUDE_CODE_OAUTH_TOKEN' in child_env(mine, home='/h/b')
+False
 ```
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### xa.claude_env.env_prefix(env, `*`, environ=None, drop=('ANTHROPIC_API_KEY',), markers=('CLAUDECODE', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_AUTO_MEMORY_OFF', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_CARRIED_PROMPTS_SHA256', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER', 'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE', 'CLAUDE_BG_DISPATCH_ENTRYPOINT', 'CLAUDE_BG_GATEWAY_WITHHELD', 'CLAUDE_BG_ISOLATION', 'CLAUDE_BG_LAUNCH_MODEL_REQUEST', 'CLAUDE_BG_LEAD_JOB_DIR', 'CLAUDE_BG_MEMORY_TOGGLED_OFF', 'CLAUDE_BG_POST_CLEAR_RESPAWN', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RELOAD_NETWORK_RULES', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_CREDENTIAL', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_BG_SOURCE', 'CLAUDE_BG_STARTUP_WEDGE_MS', 'CLAUDE_BG_TCC_DISCLAIMED', 'CLAUDE_BG_WORKSPACE_TRUSTED', 'CLAUDE_BRIDGE_REATTACH_OWNER_ACCT', 'CLAUDE_BRIDGE_REATTACH_OWNER_ORG', 'CLAUDE_BRIDGE_REATTACH_SEQ', 'CLAUDE_BRIDGE_REATTACH_SESSION', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CCR_WORKER_SOCKET', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_PERSONS_COREDUMP_FILTER', 'CLAUDE_CODE_RELAUNCH_BYPASS_SWITCH', 'CLAUDE_CODE_RELAUNCH_FOLDERS_LEFT_OUT', 'CLAUDE_CODE_RELAUNCH_HOME_TRUST', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_BASELINE', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_DECIDED', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_EVER_ON', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_LEVEL', 'CLAUDE_CODE_RELAUNCH_RESUME_HINT_FLAGS', 'CLAUDE_CODE_RELAUNCH_SANDBOX_HOLD', 'CLAUDE_CODE_RELAUNCH_SEAT_LAUNCH', 'CLAUDE_CODE_RELAUNCH_TERMINAL_SIZE', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_REMOTE_SESSION_ORIGIN', 'CLAUDE_CODE_REMOTE_SESSION_UUID', 'CLAUDE_CODE_RESUME_FROM_SESSION', 'CLAUDE_CODE_RESUME_REASON', 'CLAUDE_CODE_RESUME_SOURCE_ALIVE', 'CLAUDE_CODE_RESUME_TRANSCRIPT_PATH', 'CLAUDE_CODE_RUNNER_MODEL_SOCKET', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_BEGAN_AS_COPY', 'CLAUDE_CODE_SESSION_CREATED_AT_MS', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_IDENTITY_TOKEN', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_LOG', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SESSION_NAMED_BY_PERSON', 'CLAUDE_CODE_SESSION_ORIGIN', 'CLAUDE_CODE_SESSION_OWNER', 'CLAUDE_CODE_SPAWN_TIMESTAMP_MS', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_STARTER_HOLDS_CHAT_TEXT', 'CLAUDE_CODE_STARTER_MAY_HOLD_CONNECTOR_FILE', 'CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS', 'CLAUDE_CODE_STARTER_RETRY_SAVINGS', 'CLAUDE_CODE_STARTER_SAVES_NOTHING', 'CLAUDE_CODE_TMUX_SESSION', 'CLAUDE_CODE_TRIGGER_ID', 'CLAUDE_CODE_WORKER_EPOCH', 'CLAUDE_EFFORT', 'CLAUDE_INTERNAL_SESSION_TASK_LIST_ID', 'CLAUDE_JOB_DIR', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PROJECT_UUID', 'CLAUDE_RELAUNCH_SESSION_ADD_DIRS', 'CLAUDE_RUNNER_SESSION_ID', 'CLAUDE_RUNNER_SESSION_UUID', 'CLAUDE_SESSION_ID', 'CLAUDE_SESSION_IDENTITY_TOKEN_FILE', 'CLAUDE_SESSION_INGRESS_TOKEN_FILE'), telemetry=None)
+### xa.claude_env.env_prefix(env, `*`, environ=None, drop=('ANTHROPIC_API_KEY',), markers=('CLAUDECODE', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_AUTO_MEMORY_OFF', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_CARRIED_PROMPTS_SHA256', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER', 'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE', 'CLAUDE_BG_DISPATCH_ENTRYPOINT', 'CLAUDE_BG_GATEWAY_WITHHELD', 'CLAUDE_BG_ISOLATION', 'CLAUDE_BG_LAUNCH_MODEL_REQUEST', 'CLAUDE_BG_LEAD_JOB_DIR', 'CLAUDE_BG_MEMORY_TOGGLED_OFF', 'CLAUDE_BG_POST_CLEAR_RESPAWN', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RELOAD_NETWORK_RULES', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_CREDENTIAL', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_BG_SOURCE', 'CLAUDE_BG_STARTUP_WEDGE_MS', 'CLAUDE_BG_TCC_DISCLAIMED', 'CLAUDE_BG_WORKSPACE_TRUSTED', 'CLAUDE_BRIDGE_REATTACH_OWNER_ACCT', 'CLAUDE_BRIDGE_REATTACH_OWNER_ORG', 'CLAUDE_BRIDGE_REATTACH_SEQ', 'CLAUDE_BRIDGE_REATTACH_SESSION', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CCR_WORKER_SOCKET', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_PERSONS_COREDUMP_FILTER', 'CLAUDE_CODE_RELAUNCH_BYPASS_SWITCH', 'CLAUDE_CODE_RELAUNCH_FOLDERS_LEFT_OUT', 'CLAUDE_CODE_RELAUNCH_HOME_TRUST', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_BASELINE', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_DECIDED', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_EVER_ON', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_LEVEL', 'CLAUDE_CODE_RELAUNCH_RESUME_HINT_FLAGS', 'CLAUDE_CODE_RELAUNCH_SANDBOX_HOLD', 'CLAUDE_CODE_RELAUNCH_SEAT_LAUNCH', 'CLAUDE_CODE_RELAUNCH_TERMINAL_SIZE', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_REMOTE_SESSION_ORIGIN', 'CLAUDE_CODE_REMOTE_SESSION_UUID', 'CLAUDE_CODE_RESUME_FROM_SESSION', 'CLAUDE_CODE_RESUME_REASON', 'CLAUDE_CODE_RESUME_SOURCE_ALIVE', 'CLAUDE_CODE_RESUME_TRANSCRIPT_PATH', 'CLAUDE_CODE_RUNNER_MODEL_SOCKET', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_BEGAN_AS_COPY', 'CLAUDE_CODE_SESSION_CREATED_AT_MS', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_IDENTITY_TOKEN', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_LOG', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SESSION_NAMED_BY_PERSON', 'CLAUDE_CODE_SESSION_ORIGIN', 'CLAUDE_CODE_SESSION_OWNER', 'CLAUDE_CODE_SPAWN_TIMESTAMP_MS', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_STARTER_HOLDS_CHAT_TEXT', 'CLAUDE_CODE_STARTER_MAY_HOLD_CONNECTOR_FILE', 'CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS', 'CLAUDE_CODE_STARTER_RETRY_SAVINGS', 'CLAUDE_CODE_STARTER_SAVES_NOTHING', 'CLAUDE_CODE_TMUX_SESSION', 'CLAUDE_CODE_TRIGGER_ID', 'CLAUDE_CODE_WORKER_EPOCH', 'CLAUDE_EFFORT', 'CLAUDE_INTERNAL_SESSION_TASK_LIST_ID', 'CLAUDE_JOB_DIR', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PROJECT_UUID', 'CLAUDE_RELAUNCH_SESSION_ADD_DIRS', 'CLAUDE_RUNNER_SESSION_ID', 'CLAUDE_RUNNER_SESSION_UUID', 'CLAUDE_SESSION_ID', 'CLAUDE_SESSION_IDENTITY_TOKEN_FILE', 'CLAUDE_SESSION_INGRESS_TOKEN_FILE'), telemetry=None, credentials=())
 
 The `env -u ... K=V ...` tokens that make a fresh shell run a command under `env`.
 
 Each name this controls – `markers`, the `CLAUDE*` names of `environ`
 that `env` lacks, [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS), `drop` and [`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS) – is
 stated either way round: set when `env` has it, unset when it does not, because
-the shell’s environment is not this process’s. Everything else (other settings,
-and so any token) is left to the shell rather than written on a command line,
-where `ps` and tmux would show it.
+the shell’s environment is not this process’s. `credentials` (default none) are
+unset when `env` lacks them; no name of [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) is ever written.
+Everything else (other settings, and so any token) is left to the shell rather than
+written on a command line, where `ps` and tmux would show it.
 
 ```pycon
 >>> env_prefix({'CLAUDE_CONFIG_DIR': '/h/b'}, environ={}, markers=('CLAUDECODE',))
 ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
 >>> env_prefix({}, environ={}, markers=('CLAUDECODE',), drop=())
 ['env', '-u', 'CLAUDECODE', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+>>> env_prefix({'ANTHROPIC_AUTH_TOKEN': 's'}, environ={}, markers=(), drop=(),
+...            credentials=('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE'))
+['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_PROFILE', '-u', 'ANTHROPIC_API_KEY']
 ```
 
 `telemetry` (default `None`: nothing changes) adds [`OtlpTraces`](_autosummary/xa.claude_env.html.md#xa.claude_env.OtlpTraces)’s variables,
@@ -5113,16 +5150,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:16 UTC** from commit a17a7af on branch main, for **xa 0.1.35** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:26 UTC** from commit 8ebdcb9 on branch main, for **xa 0.1.37** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.37) is ahead of the latest release on PyPI (0.1.36): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a17a7af4d4d59cb518a42bab9ef98675ed6ed8fb |
+| Commit              | 8ebdcb9d5024cacb876425cd917fbeb86fed8174 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5133,9 +5172,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 50933117510                                                                   |
+| Run          | 50934590292                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | a17a7af4d4d59cb518a42bab9ef98675ed6ed8fb (in the history of the built commit) |
+| Event commit | 6fa6787c16e76698c2b28b9111ee70e7d660d5ca (in the history of the built commit) |
 
 ## Tools
 
@@ -5160,13 +5199,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.35, the same as the documented version.
+Latest release: 0.1.36, older than the documented version (0.1.37).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout a17a7af4d4d59cb518a42bab9ef98675ed6ed8fb
+git checkout 8ebdcb9d5024cacb876425cd917fbeb86fed8174
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

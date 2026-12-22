@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T00:16:53Z",
+  "built_at": "2026-12-22T00:26:04Z",
   "package": {
     "name": "xa",
-    "version": "0.1.35",
+    "version": "0.1.37",
     "display_name": "xa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "a17a7af4d4d59cb518a42bab9ef98675ed6ed8fb",
-    "short_commit": "a17a7af",
+    "commit": "8ebdcb9d5024cacb876425cd917fbeb86fed8174",
+    "short_commit": "8ebdcb9",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/a17a7af4d4d59cb518a42bab9ef98675ed6ed8fb",
+    "commit_url": "https://github.com/addaix/xa/commit/8ebdcb9d5024cacb876425cd917fbeb86fed8174",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "a17a7af4d4d59cb518a42bab9ef98675ed6ed8fb",
+    "sha": "6fa6787c16e76698c2b28b9111ee70e7d660d5ca",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50933117510",
-    "run_url": "https://github.com/addaix/xa/actions/runs/50933117510",
+    "run_id": "50934590292",
+    "run_url": "https://github.com/addaix/xa/actions/runs/50934590292",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 23,
-    "objects_documented": 318
+    "objects_documented": 319
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.35",
-    "relation": "same",
+    "latest": "0.1.36",
+    "relation": "ahead",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout a17a7af4d4d59cb518a42bab9ef98675ed6ed8fb\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 8ebdcb9d5024cacb876425cd917fbeb86fed8174\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.37) is ahead of the latest release on PyPI (0.1.36): these docs describe unreleased code."
+    ]
   }
 }
