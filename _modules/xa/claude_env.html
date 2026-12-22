@@ -345,8 +345,13 @@
 <span class="c1">#: ``*_RELAUNCH_*``). Left out on purpose: ``CLAUDE_CODE_TASK_LIST_ID`` (a person shares one</span>
 <span class="c1">#: task list across sessions with it; ``CLAUDE_INTERNAL_SESSION_TASK_LIST_ID`` is the marker),</span>
 <span class="c1">#: ``CLAUDE_SESSION_SURFACE`` (a placeholder in prompt text, not a variable), the resume tuning</span>
-<span class="c1">#: (``CLAUDE_CODE_RESUME_*_THRESHOLD*``, ``*_TOLERATES_*``) and the reattach switches</span>
-<span class="c1">#: (``*_REATTACH_NO_BACKFILL``, ``*_REATTACH_OUTBOUND_ONLY``), which read as settings. Re-derive it when Claude Code grows a new</span>
+<span class="c1">#: (``CLAUDE_CODE_RESUME_THRESHOLD_MINUTES``, ``*_RESUME_TOKEN_THRESHOLD``, ``*_TOLERATES_*``,</span>
+<span class="c1">#: ``*_CACHE_WARM``, ``*_FILES_KEPT``, ``*_HINT_COMMAND``, ``*_SESSIONSTART_HOOKS_WAIT_MS``,</span>
+<span class="c1">#: ``*_SHOWS_CUT_OFF_CALLS``, ``*_INTERRUPTED_TURN_MAX_AGE_MS``) and the reattach switches</span>
+<span class="c1">#: (``*_REATTACH_NO_BACKFILL``, ``*_REATTACH_OUTBOUND_ONLY``), which read as settings.</span>
+<span class="c1">#: ``CLAUDE_CODE_RESUME_INTERRUPTED_TURN`` and ``CLAUDE_CODE_RESUME_PROMPT`` may be hand-off</span>
+<span class="c1">#: state too, unconfirmed: add them once a live resume shows them in a session's environment</span>
+<span class="c1">#: (#65). Re-derive this list when Claude Code grows a new</span>
 <span class="c1">#: family; ``test_session_vars_covers_every_marker_this_live_session_carries`` is the</span>
 <span class="c1">#: tripwire. Account variables are deliberately absent: see :data:`ACCOUNT_VARS`.</span>
 <span class="n">SESSION_VARS</span> <span class="o">=</span> <span class="p">(</span>
@@ -431,6 +436,7 @@
     <span class="s2">"CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_STARTER_RETRY_SAVINGS"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_STARTER_SAVES_NOTHING"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_TMUX_PREFIX_CONFLICTS"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_TMUX_SESSION"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_TRIGGER_ID"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_WORKER_EPOCH"</span><span class="p">,</span>
@@ -448,16 +454,18 @@
     <span class="s2">"CLAUDE_SESSION_INGRESS_TOKEN_FILE"</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="c1">#: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS`</span>
-<span class="c1">#: a shell of theirs can inherit from a session and that would make the resumed one run as</span>
+<span class="c1">#: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS` a</span>
+<span class="c1">#: shell of theirs can inherit from a session and that would make the resumed one run as</span>
 <span class="c1">#: another (its identity, sockets and tokens, its parent, the one that launched it, and its</span>
 <span class="c1">#: notes folder, its attendance, a background job's credentials and permission rules), and</span>
-<span class="c1">#: ``CLAUDE_EFFORT``, which Claude Code only exports to its hooks and tools: a stale echo of</span>
-<span class="c1">#: the parent's effort (the setting a person exports is ``CLAUDE_CODE_EFFORT_LEVEL``). A session exports these to its tools'</span>
-<span class="c1">#: shells, and a tmux server or a terminal started from one hands them on. Left off, to keep</span>
-<span class="c1">#: the line short, is the background dispatcher's own bookkeeping (timings, tiers, origins),</span>
-<span class="c1">#: the starter's hand-off, the coredump filter and a relaunch's carried state, none of which</span>
-<span class="c1">#: changes who the session is.</span>
+<span class="c1">#: ``CLAUDE_EFFORT``, which Claude Code only exports to its hooks and tools: a stale echo</span>
+<span class="c1">#: of the parent's effort (the setting a person exports is ``CLAUDE_CODE_EFFORT_LEVEL``). A</span>
+<span class="c1">#: session exports these to its tools' shells, and a tmux server or a terminal started from</span>
+<span class="c1">#: one hands them on. Left off, to keep the line short, is the background dispatcher's own</span>
+<span class="c1">#: bookkeeping (timings, tiers, origins), the starter's hand-off, the coredump filter, a</span>
+<span class="c1">#: relaunch's carried state, the resume and reattach bookkeeping (``RESUME_REASON``,</span>
+<span class="c1">#: ``RESUME_SOURCE_ALIVE``, the reattach ``OWNER_*`` and ``SEQ``) and the ``--tmux``</span>
+<span class="c1">#: launcher's markers, none of which changes who the session is.</span>
 <span class="n">PASTE_MARKERS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"CLAUDECODE"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_BG_AUTH_SNAPSHOT_PATH"</span><span class="p">,</span>

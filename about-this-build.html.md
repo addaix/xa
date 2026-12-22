@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-22 00:26 UTC** from commit 8ebdcb9 on branch main, for **xa 0.1.37** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:44 UTC** from commit b5f81cf on branch main, for **xa 0.1.37** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.37) is ahead of the latest release on PyPI (0.1.36): these docs describe unreleased code.
+- The documented version (0.1.37) is behind the latest release on PyPI (0.1.38): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8ebdcb9d5024cacb876425cd917fbeb86fed8174 |
+| Commit              | b5f81cffa7405c08e21c4c1372f15105a6f94943 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 50934590292                                                                   |
+| Run          | 50937723187                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6fa6787c16e76698c2b28b9111ee70e7d660d5ca (in the history of the built commit) |
+| Event commit | b5f81cffa7405c08e21c4c1372f15105a6f94943 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.36, older than the documented version (0.1.37).
+Latest release: 0.1.38, newer than the documented version (0.1.37).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 8ebdcb9d5024cacb876425cd917fbeb86fed8174
+git checkout b5f81cffa7405c08e21c4c1372f15105a6f94943
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
