@@ -451,7 +451,7 @@ def test_resume_shell_command_has_a_short_form_for_a_person_to_paste(
     assert set(unset) <= {*claude_env.SESSION_VARS, *account}
     # short: exactly the paste markers and the account variables, each once (#52)
     assert sorted(unset) == sorted({*claude_env.PASTE_MARKERS, *account})
-    assert len(claude_env.PASTE_MARKERS) * 2 < len(claude_env.SESSION_VARS)
+    assert len(unset) == len(set(unset)) < len(claude_env.SESSION_VARS)
     assert f"CLAUDE_CONFIG_DIR={tmp_path}" in tokens
     assert (
         "SOME_SETTING" not in line and "CLAUDE_BG_BACKEND" not in line
