@@ -58,47 +58,72 @@ DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 #: Derived by matching the identity families (session and background-job plumbing,
 #: messaging and bridge sockets, job and project directories) against the name table
 #: of the ``claude`` binary (``strings $(command -v claude) | grep -oE
-#: 'CLAUDE[A-Z0-9_]*'``), not typed out. Re-derive it when Claude Code grows a new
+#: 'CLAUDE[A-Z0-9_]*'``), not typed out; last against 2.1.354, which added the starter's
+#: hand-off (``CLAUDE_CODE_STARTER_*``), what a session gives its children (its notes
+#: folder, a coredump filter) and more identity tokens. Re-derive it when Claude Code grows a new
 #: family; ``test_session_vars_covers_every_marker_this_live_session_carries`` is the
 #: tripwire. Account variables are deliberately absent: see :data:`ACCOUNT_VARS`.
 SESSION_VARS = (
     "CLAUDECODE",
     "CLAUDE_AGENT_SDK_VERSION",
     "CLAUDE_BG_AUTH_SNAPSHOT_PATH",
+    "CLAUDE_BG_AUTO_MEMORY_OFF",
     "CLAUDE_BG_BACKEND",
+    "CLAUDE_BG_CARRIED_PROMPTS_SHA256",
     "CLAUDE_BG_CLAIM_AUTH",
     "CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER",
     "CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE",
+    "CLAUDE_BG_DISPATCH_ENTRYPOINT",
+    "CLAUDE_BG_GATEWAY_WITHHELD",
     "CLAUDE_BG_ISOLATION",
+    "CLAUDE_BG_LAUNCH_MODEL_REQUEST",
+    "CLAUDE_BG_LEAD_JOB_DIR",
     "CLAUDE_BG_MEMORY_TOGGLED_OFF",
     "CLAUDE_BG_POST_CLEAR_RESPAWN",
     "CLAUDE_BG_PTY_AUTH",
+    "CLAUDE_BG_RELOAD_NETWORK_RULES",
     "CLAUDE_BG_RENDEZVOUS_SOCK",
     "CLAUDE_BG_RV_AUTH",
+    "CLAUDE_BG_SESSION_CREDENTIAL",
     "CLAUDE_BG_SESSION_PERMISSION_RULES",
     "CLAUDE_BG_SOCKET_TOKENS_PATH",
     "CLAUDE_BG_SOURCE",
     "CLAUDE_BG_STARTUP_WEDGE_MS",
     "CLAUDE_BG_TCC_DISCLAIMED",
+    "CLAUDE_BG_WORKSPACE_TRUSTED",
     "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
     "CLAUDE_CODE_CHILD_SESSION",
     "CLAUDE_CODE_CLOUD_SESSION_ID",
     "CLAUDE_CODE_ENTRYPOINT",
     "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_HOST_SESSION_ID",
+    "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS",
     "CLAUDE_CODE_MESSAGING_SOCKET",
     "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_PERSONS_COREDUMP_FILTER",
     "CLAUDE_CODE_REMOTE_SESSION_ID",
     "CLAUDE_CODE_REMOTE_SESSION_ORIGIN",
     "CLAUDE_CODE_REMOTE_SESSION_UUID",
     "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
     "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_SESSION_BEGAN_AS_COPY",
+    "CLAUDE_CODE_SESSION_CREATED_AT_MS",
     "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_IDENTITY_TOKEN",
     "CLAUDE_CODE_SESSION_KIND",
     "CLAUDE_CODE_SESSION_LOG",
     "CLAUDE_CODE_SESSION_NAME",
+    "CLAUDE_CODE_SESSION_NAMED_BY_PERSON",
     "CLAUDE_CODE_SESSION_ORIGIN",
+    "CLAUDE_CODE_SESSION_OWNER",
     "CLAUDE_CODE_SPAWN_TIMESTAMP_MS",
     "CLAUDE_CODE_SSE_PORT",
+    "CLAUDE_CODE_STARTER_HOLDS_CHAT_TEXT",
+    "CLAUDE_CODE_STARTER_MAY_HOLD_CONNECTOR_FILE",
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+    "CLAUDE_CODE_STARTER_RETRY_SAVINGS",
+    "CLAUDE_CODE_STARTER_SAVES_NOTHING",
     "CLAUDE_CODE_TRIGGER_ID",
     "CLAUDE_CODE_WORKER_EPOCH",
     "CLAUDE_EFFORT",
@@ -106,13 +131,19 @@ SESSION_VARS = (
     "CLAUDE_PID",
     "CLAUDE_PROJECT_DIR",
     "CLAUDE_PROJECT_UUID",
+    "CLAUDE_RUNNER_SESSION_ID",
+    "CLAUDE_RUNNER_SESSION_UUID",
     "CLAUDE_SESSION_ID",
+    "CLAUDE_SESSION_IDENTITY_TOKEN_FILE",
+    "CLAUDE_SESSION_INGRESS_TOKEN_FILE",
 )
 
 #: The markers a line a *person* pastes still unsets: every name of :data:`SESSION_VARS`
 #: a shell of theirs can inherit from a session and that would make the resumed one run as
-#: another (its identity, sockets and tokens, its parent and attendance, its effort, a
-#: background job's credentials and permission rules). A session exports these to its tools'
+#: another (its identity, sockets and tokens, its parent, the one that launched it, and its
+#: notes folder, its attendance, a background job's credentials and permission rules), and
+#: ``CLAUDE_EFFORT``, which Claude Code only exports to its hooks and tools: a stale echo of
+#: the parent's effort (the setting a person exports is ``CLAUDE_CODE_EFFORT_LEVEL``). A session exports these to its tools'
 #: shells, and a tmux server or a terminal started from one hands them on. Left off, to keep
 #: the line short, is the background dispatcher's own bookkeeping (timings, tiers, origins),
 #: which changes nothing about who the session is.
@@ -123,19 +154,24 @@ PASTE_MARKERS = (
     "CLAUDE_BG_PTY_AUTH",
     "CLAUDE_BG_RENDEZVOUS_SOCK",
     "CLAUDE_BG_RV_AUTH",
+    "CLAUDE_BG_SESSION_CREDENTIAL",
     "CLAUDE_BG_SESSION_PERMISSION_RULES",
     "CLAUDE_BG_SOCKET_TOKENS_PATH",
     "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
     "CLAUDE_CODE_CHILD_SESSION",
     "CLAUDE_CODE_CLOUD_SESSION_ID",
     "CLAUDE_CODE_ENTRYPOINT",
     "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_HOST_SESSION_ID",
+    "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS",
     "CLAUDE_CODE_MESSAGING_SOCKET",
     "CLAUDE_CODE_MESSAGING_TOKEN",
     "CLAUDE_CODE_REMOTE_SESSION_ID",
     "CLAUDE_CODE_SESSION_ACCESS_TOKEN",
     "CLAUDE_CODE_SESSION_ATTENDED",
     "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_IDENTITY_TOKEN",
     "CLAUDE_CODE_SESSION_KIND",
     "CLAUDE_CODE_SESSION_NAME",
     "CLAUDE_CODE_SSE_PORT",
@@ -143,6 +179,8 @@ PASTE_MARKERS = (
     "CLAUDE_PID",
     "CLAUDE_PROJECT_DIR",
     "CLAUDE_SESSION_ID",
+    "CLAUDE_SESSION_IDENTITY_TOKEN_FILE",
+    "CLAUDE_SESSION_INGRESS_TOKEN_FILE",
 )
 
 #: Under this variable (``"1"``) Claude Code accepts the bypass flag from root.
