@@ -342,6 +342,16 @@ def _iterm_panes(profile: "Optional[str]"):
     return iterm_panes(profile)
 
 
+def _archive_stores() -> dict:
+    """Where a session this command starts in tmux is recorded, for ``xa archive``."""
+    from xa import store as st
+
+    return {
+        "archive_store": st.default_events_store(),
+        "pane_store": st.default_pane_store(),
+    }
+
+
 def spawn_cmd(
     cwd: str,
     name: "Optional[str]" = None,
@@ -390,6 +400,9 @@ def spawn_cmd(
             print("error: could not generate a unique session name", file=sys.stderr)
             sys.exit(1)
 
+    in_iterm = iterm or iterm_profile
+    # the archive asks tmux which sessions still live, so it cannot follow a tab
+    recorded = {} if in_iterm else _archive_stores()
     try:
         result = ccli.spawn_session(
             name,
@@ -402,8 +415,9 @@ def spawn_cmd(
             permission_mode=mode,
             telemetry=profile,
             trust_folder=trust,
-            panes=_iterm_panes(iterm_profile) if iterm or iterm_profile else None,
+            panes=_iterm_panes(iterm_profile) if in_iterm else None,
             prompt=prompt,
+            **recorded,
         )
     except (FileNotFoundError, RuntimeError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -530,6 +544,7 @@ def fork_cmd(
             effort=effort,
             permission_mode=mode,
             trust_folder=trust,
+            **_archive_stores(),
         )
     except (FileNotFoundError, RuntimeError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -672,7 +687,13 @@ def resume_cmd(
             opts["telemetry"] = profile
         try:
             result = sess.resume(
-                s, cwd=cwd, name=name, hosts=hosts, url_timeout_sec=timeout, **opts
+                s,
+                cwd=cwd,
+                name=name,
+                hosts=hosts,
+                url_timeout_sec=timeout,
+                **_archive_stores(),
+                **opts,
             )
         except (ValueError, FileNotFoundError, RuntimeError) as e:
             print(f"error: {e}", file=sys.stderr)
@@ -783,6 +804,7 @@ def _resume_since_shutdown(
         tmux_bin=tmux_bin,
         url_timeout_sec=timeout,
         permission_mode=permission_mode,
+        **_archive_stores(),
     )
     rows = []
     for r in done:
@@ -868,7 +890,7 @@ def archive_list_cmd(limit: int = 30, json_out: bool = False) -> None:
     panes = st.default_pane_store()
     # Freshen the archive before reading so dead sessions show up.
     try:
-        arch.reconcile(events, panes, tm.list_sessions())
+        arch.reconcile(events, panes, tm.known_sessions)
     except Exception:
         pass
     recs = arch.records(events, panes)

@@ -334,6 +334,8 @@ def resume(
     cwd: Optional[str] = None,
     name: Optional[str] = None,
     hosts: Optional[Mapping[str, object]] = None,
+    archive_store=None,
+    pane_store=None,
     **opts,
 ) -> ccli.SpawnResult:
     """Resume a transcript / archived session on its originating host, as it was launched.
@@ -347,7 +349,10 @@ def resume(
     says so.
 
     Only for a local host: a remote one gets exactly what the caller set, and
-    its own xa reads its own transcript the same way.
+    its own xa reads its own transcript the same way. So it is with ``archive_store`` and
+    ``pane_store``, where a resume on this machine is recorded (see
+    :func:`xa.claude_cli.spawn_session`): only for a pane in tmux, the only one
+    :func:`xa.archive.reconcile` can ask about.
     """
     if not session.claude_session_id:
         raise ValueError("session has no claude_session_id — cannot resume")
@@ -371,6 +376,10 @@ def resume(
         opts = {**derived, **given}
         if note and "permission_mode" not in given:
             notes.append(note)
+    pane_host = opts.get("panes") or getattr(h, "panes", None)
+    in_tmux = getattr(pane_host, "name", DFLT_PROVIDER) == DFLT_PROVIDER
+    if archive_store is not None and getattr(h, "kind", None) == "local" and in_tmux:
+        opts = {**opts, "archive_store": archive_store, "pane_store": pane_store}
     target_cwd = cwd or (facts.cwd if facts else None) or session.cwd
     if not target_cwd:
         raise ValueError("cannot infer cwd — pass cwd=...")

@@ -286,6 +286,8 @@ def resume_all(
     auto_remote_control: bool = True,
     permission_mode: Optional[str] = None,
     euid: Optional[int] = None,
+    archive_store=None,
+    pane_store=None,
 ) -> list[Resumed]:
     """Resume every candidate in its own tmux session, each as it was launched.
 
@@ -295,7 +297,8 @@ def resume_all(
     it is showing (``needs_trust`` for a folder the account has not trusted,
     ``needs_login``, ...) in ``result.attention``, rather than a hang.
     ``permission_mode`` overrides every candidate's recorded mode (``''``:
-    claude's default).
+    claude's default). ``archive_store`` / ``pane_store`` record each one, as
+    :func:`xa.claude_cli.spawn_session` does.
     """
     from xa import claude_cli as ccli
     from xa import tmux as tm
@@ -327,6 +330,8 @@ def resume_all(
                 tmux_bin=tmux_bin,
                 url_timeout_sec=url_timeout_sec,
                 auto_remote_control=auto_remote_control,
+                archive_store=archive_store,
+                pane_store=pane_store,
                 **opts,
             )
         except (FileNotFoundError, RuntimeError) as e:

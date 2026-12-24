@@ -12,6 +12,7 @@ anything.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import secrets
 import shlex
@@ -560,13 +561,17 @@ def prepare_spawn(
     address = panes.create(name, command=shell_cmd)
     pane_log = pane_log_path or ctx_pane_log
     if pane_log is not None:
-        pane_log.parent.mkdir(parents=True, exist_ok=True)
         try:
+            pane_log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             panes.stream_to_file(address.ref, pane_log)
-        except pn.PaneUnsupported:
-            pane_log = None  # a provider that cannot stream: no pane log
+        except (pn.PaneUnsupported, OSError, RuntimeError):
+            # the provider cannot stream, the folder cannot be made, or the pane is
+            # gone or did not answer: the session was started all the same
+            pane_log = None
     if ctx is not None:
-        ctx.emit_created(name=name, cwd=cwd, pane_log=pane_log, tmux_bin=tmux_bin)
+        # the session runs by now: a log that cannot be written must not lose it
+        with contextlib.suppress(OSError):
+            ctx.emit_created(name=name, cwd=cwd, pane_log=pane_log, tmux_bin=tmux_bin)
 
     warnings = []
     hard_skips = [
@@ -666,12 +671,13 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
         attention=attention,
     )
     if pending.archive_ctx is not None and url:
-        pending.archive_ctx.emit_url_acquired(
-            name=pending.name,
-            url=url,
-            claude_session_id=result.claude_session_id,
-            claude_pid=claude_pid,
-        )
+        with contextlib.suppress(OSError):
+            pending.archive_ctx.emit_url_acquired(
+                name=pending.name,
+                url=url,
+                claude_session_id=result.claude_session_id,
+                claude_pid=claude_pid,
+            )
     return result
 
 
@@ -692,19 +698,19 @@ class _ArchiveCtx:
     ) -> None:
         from xa import archive as arch  # local import to avoid cycle
 
-        tmux_ts: Optional[int] = None
-        for t in tm.list_sessions(binary=tmux_bin):
-            if t.name == name:
-                tmux_ts = t.created
-                break
+        listed = {t.name: t for t in tm.list_sessions(binary=tmux_bin)}
+        # an older tmux writes "_" for the "." and ":" of a name
+        pane = listed.get(name) or listed.get(re.sub("[.:]", "_", name))
         arch.append_created(
             self.events_store,
             id=self.archive_id,
             name=name,
             cwd=cwd,
             claude_bin=DEFAULT_CLAUDE_BIN,
-            tmux_created_ts=tmux_ts,
+            tmux_created_ts=pane.created if pane else None,
             pane_log=str(pane_log) if pane_log else None,
+            tmux_server_pid=pane.server_pid if pane else None,
+            tmux_session_id=pane.session_id if pane else None,
         )
 
     def emit_url_acquired(

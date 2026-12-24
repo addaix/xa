@@ -15,6 +15,7 @@ Key gotchas encoded below:
 
 from __future__ import annotations
 
+import re
 import shlex
 import subprocess
 from dataclasses import dataclass
@@ -33,6 +34,10 @@ class TmuxSession:
     created: int  # unix seconds
     activity: int  # unix seconds of last activity
     attached: bool
+    #: Which session it is, whatever its name: tmux's own id (``$3``), never given twice by
+    #: one server, and that server's pid. ``0`` and ``""`` when not known.
+    server_pid: int = 0
+    session_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -104,18 +109,37 @@ def _run(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProce
 # --------------------------------------------------------------------------- #
 
 
+#: What tmux says when no server runs, and so no session: it never started, it ended,
+#: or its socket was left behind.
+_NO_SERVER = re.compile(
+    r"no server running on|error connecting to .*"
+    r"\((?:No such file or directory|Connection refused)\)"
+)
+
+
 def list_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxSession]:
-    """Return all live tmux sessions; empty list if server isn't running."""
-    fmt = "#{session_name}|#{session_created}|#{session_activity}|#{session_attached}"
+    """Return all live tmux sessions; empty list if the server isn't running or did not
+    answer (:func:`known_sessions` tells the two apart)."""
+    return known_sessions(binary=binary) or []
+
+
+def known_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[list[TmuxSession]]:
+    """All live tmux sessions, or ``None`` when tmux could not be asked (it timed out,
+    it is not installed, it refused): then nothing is known of any session, which is not
+    the same as there being none."""
+    fmt = (
+        "#{pid}|#{session_id}|"
+        "#{session_created}|#{session_activity}|#{session_attached}|#{session_name}"
+    )
     out = _run([binary, "list-sessions", "-F", fmt])
     if out.returncode != 0:
-        return []
+        return [] if _NO_SERVER.search(out.stderr or "") else None
     rows: list[TmuxSession] = []
     for line in out.stdout.splitlines():
-        parts = line.split("|")
-        if len(parts) < 4:
+        parts = line.split("|", 5)  # the name last: one xa did not give may hold a "|"
+        if len(parts) < 6:
             continue
-        name, created, activity, attached = parts
+        server_pid, session_id, created, activity, attached, name = parts
         try:
             rows.append(
                 TmuxSession(
@@ -123,6 +147,8 @@ def list_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxSession]:
                     created=int(created),
                     activity=int(activity),
                     attached=attached == "1",
+                    server_pid=int(server_pid or 0),
+                    session_id=session_id,
                 )
             )
         except ValueError:
@@ -201,6 +227,7 @@ def pipe_pane_to_file(name: str, *, path: Path, binary: str = DEFAULT_TMUX_BIN) 
     Uses ``-o`` so a duplicate call toggles the pipe off, matching edualc's
     behavior. tmux stops piping automatically when the pane dies.
     """
+    path.touch(mode=0o600)  # a new one is its owner's: it holds what the session shows
     shell = f"cat >> {shlex.quote(str(path))}"
     out = _run([binary, "pipe-pane", "-t", session_target(name), "-o", shell])
     if out.returncode != 0:

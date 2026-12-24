@@ -324,7 +324,7 @@ xa pick
 | `xa resume <id>…` | `claude --resume` in a new tmux pane, in the original cwd, model and permission mode |
 | `xa resume --since-shutdown [--apply]` | List the sessions alive at the last shutdown; `--apply` resumes them all |
 | `xa kill <id>` | End a live session |
-| `xa archive list` | Postmortem of every session `xa` spawned |
+| `xa archive list` | Postmortem of every session `xa` started in tmux (`spawn`, `fork`, `resume`, the web page) |
 | `xa archive log <id>` | Raw pane log |
 | `xa archive forensics <id>` | Death reason + last tool use |
 | `xa sync [--host H]` | Refresh SSH-host caches |
