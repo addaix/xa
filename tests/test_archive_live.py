@@ -488,3 +488,130 @@ def test_the_archive_list_writes_nothing_off_when_tmux_does_not_answer(
     monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
     cli.archive_list_cmd(json_out=True)
     assert "gone" not in {e["event"] for e in events}
+
+
+# --- a tmux of another name, and a server without sessions ------------------------------
+
+
+@pytest.mark.parametrize(
+    "binary, program, gone",
+    [
+        ("/opt/mux/bin/mux-3.7", "mux-3.7", False),
+        ("mux-3.7", "mux-3.7: server", False),
+        ("/opt/my-own-terminal-mux", "my-own-terminal", False),  # cut by the kernel
+        ("/opt/mux/bin/mux-3.7", "vim", True),
+        ("/opt/mux/bin/mux-3.7", "", True),
+        ("tmux", "vim", True),
+        (None, "mux-3.7", True),  # an event of an older xa does not say
+    ],
+)
+def test_a_server_runs_under_the_name_its_program_has(
+    stores, monkeypatch, binary, program, gone
+):
+    """The session is of a server that was not the one asked, so its process tells."""
+    events, panes = stores
+    arch.append_created(
+        events, id="a", name="n", cwd="/w", claude_bin="claude", tmux_created_ts=1000,
+        tmux_server_pid=77, tmux_session_id="$3", tmux_bin=binary,
+    )  # fmt: skip
+    monkeypatch.setattr(arch, "_server_runs", lambda pid: "tmux" in program)
+    monkeypatch.setattr(cfs, "process_name", lambda pid: program)
+    assert bool(arch.reconcile(events, panes, [_of(88, "$1", "other")])) == gone
+
+
+@pytest.mark.parametrize("answered, gone", [(77, True), (88, False), (None, False)])
+def test_a_server_without_sessions_ends_those_it_had(
+    known, monkeypatch, answered, gone
+):
+    monkeypatch.setattr(arch, "_server_runs", lambda pid: True)
+    emitted = arch.reconcile(*known, lambda: [], server_pid=lambda: answered)
+    assert bool(emitted) == gone
+
+
+def test_a_server_with_sessions_is_not_asked_again(known, monkeypatch):
+    monkeypatch.setattr(arch, "_server_runs", lambda pid: True)
+    live = [_of(77, "$3")]
+    assert arch.reconcile(*known, live, server_pid=lambda: pytest.fail("asked")) == []
+
+
+@pytest.mark.skipif(not shutil.which("tmux"), reason="needs tmux")
+def test_a_real_server_of_another_name_kept_without_sessions(
+    stores, tmp_path, monkeypatch
+):
+    with tempfile.TemporaryDirectory(dir="/tmp") as sockets:
+        monkeypatch.setenv("TMUX_TMPDIR", sockets)
+        monkeypatch.delenv("TMUX", raising=False)
+        monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+        monkeypatch.setattr(ccli, "launch_command", lambda *a, **k: "sleep 30")
+        assert tm.server_pid() is None
+        mux = os.path.join(sockets, "mux")
+        os.symlink(shutil.which("tmux"), mux)
+        events, panes = stores
+        ccli.prepare_spawn(
+            "n", cwd=str(tmp_path), archive_store=events, pane_store=panes, tmux_bin=mux
+        )
+        try:
+            (created,) = events
+            server = created["tmux_server_pid"]
+            assert created["tmux_bin"] == mux and tm.server_pid() == server
+            assert not arch._server_runs(server) and arch._runs_as(server, mux)
+            subprocess.run([mux, "set-option", "-s", "exit-empty", "off"], check=True)
+            tm.kill_session("n")
+            assert tm.known_sessions() == []
+            assert len(arch.reconcile(events, panes, tm.known_sessions)) == 1
+        finally:
+            subprocess.run([mux, "kill-server"], check=False)
+
+
+# --- what a listing and a log file keep --------------------------------------------------
+
+
+@pytest.mark.parametrize("route", ["/sessions", "/archive"])
+@pytest.mark.parametrize("answers", [False, True])
+def test_the_service_writes_nothing_off_when_tmux_does_not_answer(
+    archived, tmp_path, monkeypatch, route, answers
+):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+
+    from xa import service as svc
+
+    events, panes = archived
+    monkeypatch.setattr(tm, "known_sessions", lambda **k: [] if answers else None)
+    monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
+    api = svc.build_api(
+        events_store=events, pane_store=panes, claude_home=tmp_path / ".claude"
+    )
+    assert TestClient(api).get(route).status_code == 200
+    assert ("gone" in {e["event"] for e in events}) == answers
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no such modes there")
+def test_what_a_pane_showed_is_its_owners_only(stores, tmp_path, monkeypatch):
+    class Panes:
+        def create(self, name, *, command):
+            return SimpleNamespace(ref=name)
+
+        def stream_to_file(self, ref, path):
+            tm.pipe_pane_to_file(ref, path=path)
+
+    events, panes = stores
+    done = subprocess.CompletedProcess([], 0, "", "")
+    monkeypatch.setattr(tm, "_run", lambda *a, **k: done)
+    monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+    umask = os.umask(0)
+    try:
+        ccli.prepare_spawn(
+            "n", cwd=str(tmp_path), archive_store=events, pane_store=panes, panes=Panes()
+        )
+    finally:
+        os.umask(umask)
+    log = panes.path_for(next(iter(events))["id"])
+    assert log.stat().st_mode & 0o777 == 0o600
+    assert log.parent.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.parametrize("off, gone", [(-3, True), (-2, False), (2, False), (3, True)])
+def test_an_event_without_ids_is_matched_within_two_seconds(archived, off, gone):
+    assert bool(arch.reconcile(*archived, [_live("old", created=1000 + off)])) == gone

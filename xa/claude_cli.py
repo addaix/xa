@@ -711,6 +711,7 @@ class _ArchiveCtx:
             pane_log=str(pane_log) if pane_log else None,
             tmux_server_pid=pane.server_pid if pane else None,
             tmux_session_id=pane.session_id if pane else None,
+            tmux_bin=tmux_bin,
         )
 
     def emit_url_acquired(

@@ -156,6 +156,14 @@ def known_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[list[TmuxSessi
     return rows
 
 
+def server_pid(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[int]:
+    """The pid of the tmux server that answers, or ``None`` when none does. A server kept
+    running without sessions (``exit-empty off``) has no other way to say which it is."""
+    out = _run([binary, "display-message", "-p", "#{pid}"])
+    pid = out.stdout.strip()
+    return int(pid) if out.returncode == 0 and pid.isdecimal() else None
+
+
 def new_session(name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN) -> None:
     """Create a detached tmux session running ``command`` as its pane's program.
 
