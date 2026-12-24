@@ -511,7 +511,9 @@ def reconcile(
         asked = {empty_server_pid()} - {None}
     emitted: list[dict] = []
 
-    suspects = {sid: m for sid, m in alive_by_id.items() if _is_over(m, live, asked=asked)}
+    suspects = {
+        sid: m for sid, m in alive_by_id.items() if _is_over(m, live, asked=asked)
+    }
     if suspects:  # one may have been renamed, or written off, while tmux answered
         now = _index_alive(events)
         suspects = {
