@@ -71,6 +71,27 @@ Directory of files, accessed by key.
 Values are `bytes`. Keys must match `[A-Za-z0-9_.-]+` — this
 rejects path traversal attempts like `../etc/passwd`.
 
+#### keep_end(key, `*`, limit)
+
+Cut a file of more than `limit` bytes down to the last half of that.
+
+In place, since a program may be appending to it (what it writes in the instant
+between the reading and the cut is lost), and never empty on the way: the end is
+written at the start before the rest goes, so a cut that is stopped there leaves it
+twice. The time of the last write stays: for a session that ended, it is when.
+
+```pycon
+>>> import tempfile
+>>> with tempfile.TemporaryDirectory() as td:
+...     files = FileStore(Path(td))
+...     files['a'] = b'one two three'
+...     files.keep_end('a', limit=100), files.keep_end('a', limit=10), files['a']
+(False, True, b'three')
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### path_for(key)
 
 Public path accessor (for callers that need to hand the path to tmux).
@@ -485,6 +506,9 @@ from an older list, and its `None` (tmux did not answer) writes nothing, since a
 `gone` event is never taken back. A session of another tmux server than the one
 asked is gone only once that server is. An empty list does not name its server, so
 `empty_server_pid` asks for one that says it has no session.
+
+The pane logs of the sessions that ran until now are kept to their limit too
+(`limit_pane_logs()`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

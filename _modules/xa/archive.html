@@ -296,6 +296,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
@@ -766,6 +767,22 @@
 
 
 
+<div class="viewcode-block" id="limit_pane_logs">
+<a class="viewcode-back" href="../../_autosummary/xa.archive.html#xa.limit_pane_logs">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">limit_pane_logs</span><span class="p">(</span>
+    <span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span> <span class="n">panes</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">FileStore</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Keep the end of each running session's pane log that has grown past ``limit``</span>
+<span class="sd">    (default :data:`xa.store.PANE_LOG_LIMIT`). The log of a session that has been written</span>
+<span class="sd">    off is not touched again."""</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">st</span><span class="o">.</span><span class="n">PANE_LOG_LIMIT</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">limit</span>
+    <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">_index_alive</span><span class="p">(</span><span class="n">events</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">panes</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">limit</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">panes</span><span class="o">.</span><span class="n">keep_end</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="reconcile">
 <a class="viewcode-back" href="../../_autosummary/xa.archive.html#xa.reconcile">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">reconcile</span><span class="p">(</span>
@@ -790,7 +807,11 @@
 <span class="sd">    ``gone`` event is never taken back. A session of another tmux server than the one</span>
 <span class="sd">    asked is gone only once that server is. An empty list does not name its server, so</span>
 <span class="sd">    ``empty_server_pid`` asks for one that says it has no session.</span>
+
+<span class="sd">    The pane logs of the sessions that ran until now are kept to their limit too</span>
+<span class="sd">    (:func:`limit_pane_logs`).</span>
 <span class="sd">    """</span>
+    <span class="n">limit_pane_logs</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">panes</span><span class="p">)</span>
     <span class="n">alive_by_id</span> <span class="o">=</span> <span class="n">_index_alive</span><span class="p">(</span><span class="n">events</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">live_sessions</span><span class="p">):</span>
         <span class="n">live_sessions</span> <span class="o">=</span> <span class="n">live_sessions</span><span class="p">()</span>
@@ -1039,7 +1060,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=42d57d98"></script>
+</div><script src="../../_static/documentation_options.js?v=03b6484e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -291,6 +291,19 @@
 <span class="n">DEFAULT_STATE_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"XA_STATE_DIR"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".xa"</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_limit_from_env</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default_mb</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The bytes of the MB that ``name`` holds; the default when it is not a number."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">default_mb</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span><span class="p">)</span>
+
+
+<span class="c1">#: The bytes a pane log may hold while its session runs (``XA_PANE_LOG_MAX_MB``; 0: no</span>
+<span class="c1">#: limit). What reads one reads its end.</span>
+<span class="n">PANE_LOG_LIMIT</span> <span class="o">=</span> <span class="n">_limit_from_env</span><span class="p">(</span><span class="s2">"XA_PANE_LOG_MAX_MB"</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+
+
 <span class="n">_KEY_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]+$"</span><span class="p">)</span>
 
 
@@ -393,6 +406,38 @@
         <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">FileNotFoundError</span><span class="p">):</span>
             <span class="k">return</span> <span class="mi">0</span>
 
+<div class="viewcode-block" id="FileStore.keep_end">
+<a class="viewcode-back" href="../../_autosummary/xa.store.html#xa.FileStore.keep_end">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Cut a file of more than ``limit`` bytes down to the last half of that.</span>
+
+<span class="sd">        In place, since a program may be appending to it (what it writes in the instant</span>
+<span class="sd">        between the reading and the cut is lost), and never empty on the way: the end is</span>
+<span class="sd">        written at the start before the rest goes, so a cut that is stopped there leaves it</span>
+<span class="sd">        twice. The time of the last write stays: for a session that ended, it is when.</span>
+
+<span class="sd">        &gt;&gt;&gt; import tempfile</span>
+<span class="sd">        &gt;&gt;&gt; with tempfile.TemporaryDirectory() as td:</span>
+<span class="sd">        ...     files = FileStore(Path(td))</span>
+<span class="sd">        ...     files['a'] = b'one two three'</span>
+<span class="sd">        ...     files.keep_end('a', limit=100), files.keep_end('a', limit=10), files['a']</span>
+<span class="sd">        (False, True, b'three')</span>
+<span class="sd">        """</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_path_for</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r+b"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">before</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fstat</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span>
+            <span class="k">if</span> <span class="n">limit</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">before</span><span class="o">.</span><span class="n">st_size</span> <span class="o">&lt;=</span> <span class="n">limit</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">limit</span> <span class="o">//</span> <span class="mi">2</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">SEEK_END</span><span class="p">)</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">limit</span> <span class="o">//</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">end</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">limit</span> <span class="o">//</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># another process has just cut it</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">end</span><span class="p">)</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">truncate</span><span class="p">()</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">utime</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">ns</span><span class="o">=</span><span class="p">(</span><span class="n">before</span><span class="o">.</span><span class="n">st_atime_ns</span><span class="p">,</span> <span class="n">before</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="p">))</span>
+        <span class="k">return</span> <span class="kc">True</span></div>
+
+
     <span class="k">def</span><span class="w"> </span><span class="nf">mtime</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_path_for</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span>
@@ -474,7 +519,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=42d57d98"></script>
+</div><script src="../../_static/documentation_options.js?v=03b6484e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

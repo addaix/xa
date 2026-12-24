@@ -31,19 +31,20 @@ Death-reason taxonomy (most specific wins):
 
 ### Functions
 
-| [`append_created`](#xa.archive.append_created)(events, \*, id, name, cwd, ...)     | Record a session that started.                                          |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                         |
-| [`append_hidden`](#xa.archive.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                     |
-| [`append_label`](#xa.archive.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.               |
-| [`append_renamed`](#xa.archive.append_renamed)(events, \*, id, old_name, name)     | Record that a live session's tmux name is now `name`.                   |
-| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                         |
-| [`classify_death`](#xa.archive.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.             |
-| [`ids_of_live`](#xa.archive.ids_of_live)(events, session)                       | Archive ids of the live tmux `session` (none when xa did not start it). |
-| [`overlays`](#xa.archive.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.          |
-| [`reconcile`](#xa.archive.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.  |
-| [`records`](#xa.archive.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).          |
-| [`synthesize_diagnosis`](#xa.archive.synthesize_diagnosis)(\*, state[, reason, ...])     | One-paragraph plain-English hint about what likely happened.            |
+| [`append_created`](#xa.archive.append_created)(events, \*, id, name, cwd, ...)     | Record a session that started.                                                                                                                                                          |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                                                                                                                         |
+| [`append_hidden`](#xa.archive.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                                                                                                                     |
+| [`append_label`](#xa.archive.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                                                                                                                               |
+| [`append_renamed`](#xa.archive.append_renamed)(events, \*, id, old_name, name)     | Record that a live session's tmux name is now `name`.                                                                                                                                   |
+| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                                                                                                                                         |
+| [`classify_death`](#xa.archive.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.                                                                                                                             |
+| [`ids_of_live`](#xa.archive.ids_of_live)(events, session)                       | Archive ids of the live tmux `session` (none when xa did not start it).                                                                                                                 |
+| [`limit_pane_logs`](#xa.archive.limit_pane_logs)(events, panes, \*[, limit])        | Keep the end of each running session's pane log that has grown past `limit` (default [`xa.store.PANE_LOG_LIMIT`](xa.store.html.md#xa.store.PANE_LOG_LIMIT)). |
+| [`overlays`](#xa.archive.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.                                                                                                                          |
+| [`reconcile`](#xa.archive.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.                                                                                                                  |
+| [`records`](#xa.archive.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).                                                                                                                          |
+| [`synthesize_diagnosis`](#xa.archive.synthesize_diagnosis)(\*, state[, reason, ...])     | One-paragraph plain-English hint about what likely happened.                                                                                                                            |
 
 ### Classes
 
@@ -116,6 +117,15 @@ Archive ids of the live tmux `session` (none when xa did not start it).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### xa.archive.limit_pane_logs(events, panes, `*`, limit=None)
+
+Keep the end of each running session’s pane log that has grown past `limit`
+(default [`xa.store.PANE_LOG_LIMIT`](xa.store.html.md#xa.store.PANE_LOG_LIMIT)). The log of a session that has been written
+off is not touched again.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### xa.archive.overlays(events)
 
 Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.
@@ -141,6 +151,9 @@ from an older list, and its `None` (tmux did not answer) writes nothing, since a
 `gone` event is never taken back. A session of another tmux server than the one
 asked is gone only once that server is. An empty list does not name its server, so
 `empty_server_pid` asks for one that says it has no session.
+
+The pane logs of the sessions that ran until now are kept to their limit too
+([`limit_pane_logs()`](#xa.archive.limit_pane_logs)).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

@@ -14,6 +14,11 @@ types:
 Later phases may swap these for `dol` equivalents without changing
 the archive API.
 
+### Module Attributes
+
+| [`PANE_LOG_LIMIT`](#xa.store.PANE_LOG_LIMIT)   | no limit).   |
+|-------------------------------------------------------------------|--------------|
+
 ### Functions
 
 | [`default_events_store`](#xa.store.default_events_store)([state_dir])       | The event log at `<state_dir>/events.jsonl`.                                                                                 |
@@ -37,6 +42,27 @@ Directory of files, accessed by key.
 Values are `bytes`. Keys must match `[A-Za-z0-9_.-]+` — this
 rejects path traversal attempts like `../etc/passwd`.
 
+#### keep_end(key, `*`, limit)
+
+Cut a file of more than `limit` bytes down to the last half of that.
+
+In place, since a program may be appending to it (what it writes in the instant
+between the reading and the cut is lost), and never empty on the way: the end is
+written at the start before the rest goes, so a cut that is stopped there leaves it
+twice. The time of the last write stays: for a session that ended, it is when.
+
+```pycon
+>>> import tempfile
+>>> with tempfile.TemporaryDirectory() as td:
+...     files = FileStore(Path(td))
+...     files['a'] = b'one two three'
+...     files.keep_end('a', limit=100), files.keep_end('a', limit=10), files['a']
+(False, True, b'three')
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### path_for(key)
 
 Public path accessor (for callers that need to hand the path to tmux).
@@ -59,6 +85,14 @@ Append-only JSONL file with an `Iterable` reader.
 ...     list(s) == [{'a': 1}, {'b': 2}]
 True
 ```
+
+### xa.store.PANE_LOG_LIMIT *= 8388608*
+
+no
+limit). What reads one reads its end.
+
+* **Type:**
+  The bytes a pane log may hold while its session runs (`XA_PANE_LOG_MAX_MB`; 0
 
 ### xa.store.default_events_store(state_dir=PosixPath('/home/runner/.xa'))
 

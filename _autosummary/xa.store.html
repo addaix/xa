@@ -286,6 +286,16 @@ must match a strict allowlist regex so callers can’t escape <code class="docut
 </ul>
 <p>Later phases may swap these for <code class="docutils literal notranslate"><span class="pre">dol</span></code> equivalents without changing
 the archive API.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.store.PANE_LOG_LIMIT" title="xa.store.PANE_LOG_LIMIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PANE_LOG_LIMIT</span></code></a></p></td>
+<td><p>no limit).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -328,6 +338,29 @@ rejects path traversal attempts like <code class="docutils literal notranslate">
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="xa.store.FileStore.keep_end">
+<span class="sig-name descname"><span class="pre">keep_end</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/store.html#FileStore.keep_end"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.store.FileStore.keep_end" title="Link to this definition">¶</a></dt>
+<dd><p>Cut a file of more than <code class="docutils literal notranslate"><span class="pre">limit</span></code> bytes down to the last half of that.</p>
+<p>In place, since a program may be appending to it (what it writes in the instant
+between the reading and the cut is lost), and never empty on the way: the end is
+written at the start before the rest goes, so a cut that is stopped there leaves it
+twice. The time of the last write stays: for a session that ended, it is when.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">td</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">files</span> <span class="o">=</span> <span class="n">FileStore</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">td</span><span class="p">))</span>
+<span class="gp">... </span>    <span class="n">files</span><span class="p">[</span><span class="s1">'a'</span><span class="p">]</span> <span class="o">=</span> <span class="sa">b</span><span class="s1">'one two three'</span>
+<span class="gp">... </span>    <span class="n">files</span><span class="o">.</span><span class="n">keep_end</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span> <span class="n">files</span><span class="o">.</span><span class="n">keep_end</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span> <span class="n">files</span><span class="p">[</span><span class="s1">'a'</span><span class="p">]</span>
+<span class="go">(False, True, b'three')</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="xa.store.FileStore.path_for">
 <span class="sig-name descname"><span class="pre">path_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/store.html#FileStore.path_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.store.FileStore.path_for" title="Link to this definition">¶</a></dt>
 <dd><p>Public path accessor (for callers that need to hand the path to tmux).</p>
@@ -355,6 +388,18 @@ rejects path traversal attempts like <code class="docutils literal notranslate">
 </pre></div>
 </div>
 <dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="xa.store.PANE_LOG_LIMIT">
+<span class="sig-prename descclassname"><span class="pre">xa.store.</span></span><span class="sig-name descname"><span class="pre">PANE_LOG_LIMIT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8388608</span></span><a class="headerlink" href="#xa.store.PANE_LOG_LIMIT" title="Link to this definition">¶</a></dt>
+<dd><p>no
+limit). What reads one reads its end.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The bytes a pane log may hold while its session runs (<code class="docutils literal notranslate"><span class="pre">XA_PANE_LOG_MAX_MB</span></code>; 0</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -463,10 +508,12 @@ different process.</p>
             <ul>
 <li><a class="reference internal" href="#">xa.store</a><ul>
 <li><a class="reference internal" href="#xa.store.FileStore"><code class="docutils literal notranslate"><span class="pre">FileStore</span></code></a><ul>
+<li><a class="reference internal" href="#xa.store.FileStore.keep_end"><code class="docutils literal notranslate"><span class="pre">FileStore.keep_end()</span></code></a></li>
 <li><a class="reference internal" href="#xa.store.FileStore.path_for"><code class="docutils literal notranslate"><span class="pre">FileStore.path_for()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#xa.store.JsonLinesStore"><code class="docutils literal notranslate"><span class="pre">JsonLinesStore</span></code></a></li>
+<li><a class="reference internal" href="#xa.store.PANE_LOG_LIMIT"><code class="docutils literal notranslate"><span class="pre">PANE_LOG_LIMIT</span></code></a></li>
 <li><a class="reference internal" href="#xa.store.default_events_store"><code class="docutils literal notranslate"><span class="pre">default_events_store()</span></code></a></li>
 <li><a class="reference internal" href="#xa.store.default_pane_store"><code class="docutils literal notranslate"><span class="pre">default_pane_store()</span></code></a></li>
 <li><a class="reference internal" href="#xa.store.default_revive_check_store"><code class="docutils literal notranslate"><span class="pre">default_revive_check_store()</span></code></a></li>
@@ -482,7 +529,7 @@ different process.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=42d57d98"></script>
+</div><script src="../_static/documentation_options.js?v=03b6484e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

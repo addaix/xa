@@ -617,7 +617,7 @@ xa<span class="w"> </span><span class="nb">history</span><span class="w"> </span
 <td><p>Postmortem of every session <code class="docutils literal notranslate"><span class="pre">xa</span></code> started in tmux (<code class="docutils literal notranslate"><span class="pre">spawn</span></code>, <code class="docutils literal notranslate"><span class="pre">fork</span></code>, <code class="docutils literal notranslate"><span class="pre">resume</span></code>, the web page)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">archive</span> <span class="pre">log</span> <span class="pre">&lt;id&gt;</span></code></p></td>
-<td><p>Raw pane log</p></td>
+<td><p>Raw pane log (the end of it, once it passed 8 MB while the session ran: <code class="docutils literal notranslate"><span class="pre">XA_PANE_LOG_MAX_MB</span></code>, 0 for no limit)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">archive</span> <span class="pre">forensics</span> <span class="pre">&lt;id&gt;</span></code></p></td>
 <td><p>Death reason + last tool use</p></td>
@@ -900,7 +900,7 @@ testing conventions, known pitfalls).</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 16:40 UTC from <a href="https://github.com/addaix/xa/commit/70d73bb20b7a01d265d4f876ac03accb1456825b">70d73bb</a> (main) · xa 0.1.43 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 16:49 UTC from <a href="https://github.com/addaix/xa/commit/306459b8dfdd304a727718e5206220779f335cc2">306459b</a> (main) · xa 0.1.45 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -985,7 +985,7 @@ testing conventions, known pitfalls).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=42d57d98"></script>
+</div><script src="_static/documentation_options.js?v=03b6484e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

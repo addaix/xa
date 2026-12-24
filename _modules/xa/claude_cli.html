@@ -876,6 +876,13 @@
         <span class="c1"># the session runs by now: a log that cannot be written must not lose it</span>
         <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
             <span class="n">ctx</span><span class="o">.</span><span class="n">emit_created</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">pane_log</span><span class="o">=</span><span class="n">pane_log</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pane_store</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># a listing does this too, where there is one</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">xa.archive</span><span class="w"> </span><span class="kn">import</span> <span class="n">limit_pane_logs</span>  <span class="c1"># local import to avoid cycle</span>
+
+            <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span>
+                <span class="ne">Exception</span>
+            <span class="p">):</span>  <span class="c1"># the session runs: nothing here may fail it</span>
+                <span class="n">limit_pane_logs</span><span class="p">(</span><span class="n">archive_store</span><span class="p">,</span> <span class="n">pane_store</span><span class="p">)</span>
 
     <span class="n">warnings</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">hard_skips</span> <span class="o">=</span> <span class="p">[</span>
@@ -1215,7 +1222,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=42d57d98"></script>
+</div><script src="../../_static/documentation_options.js?v=03b6484e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-24 16:40 UTC from 70d73bb (main) · xa 0.1.43. Details: build_info.json
+> built 2026-12-24 16:49 UTC from 306459b (main) · xa 0.1.45. Details: build_info.json
 
 # index.html.md
 
@@ -325,7 +325,7 @@ xa pick
 | `xa resume --since-shutdown [--apply]`                         | List the sessions alive at the last shutdown; `--apply` resumes them all                                                                                                    |
 | `xa kill <id>`                                                 | End a live session                                                                                                                                                          |
 | `xa archive list`                                              | Postmortem of every session `xa` started in tmux (`spawn`, `fork`, `resume`, the web page)                                                                                  |
-| `xa archive log <id>`                                          | Raw pane log                                                                                                                                                                |
+| `xa archive log <id>`                                          | Raw pane log (the end of it, once it passed 8 MB while the session ran: `XA_PANE_LOG_MAX_MB`, 0 for no limit)                                                               |
 | `xa archive forensics <id>`                                    | Death reason + last tool use                                                                                                                                                |
 | `xa sync [--host H]`                                           | Refresh SSH-host caches                                                                                                                                                     |
 | `xa serve …`                                                   | Run the HTTP service (secure-by-default)                                                                                                                                    |
@@ -594,6 +594,27 @@ Directory of files, accessed by key.
 
 Values are `bytes`. Keys must match `[A-Za-z0-9_.-]+` — this
 rejects path traversal attempts like `../etc/passwd`.
+
+#### keep_end(key, `*`, limit)
+
+Cut a file of more than `limit` bytes down to the last half of that.
+
+In place, since a program may be appending to it (what it writes in the instant
+between the reading and the cut is lost), and never empty on the way: the end is
+written at the start before the rest goes, so a cut that is stopped there leaves it
+twice. The time of the last write stays: for a session that ended, it is when.
+
+```pycon
+>>> import tempfile
+>>> with tempfile.TemporaryDirectory() as td:
+...     files = FileStore(Path(td))
+...     files['a'] = b'one two three'
+...     files.keep_end('a', limit=100), files.keep_end('a', limit=10), files['a']
+(False, True, b'three')
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### path_for(key)
 
@@ -1010,6 +1031,9 @@ from an older list, and its `None` (tmux did not answer) writes nothing, since a
 asked is gone only once that server is. An empty list does not name its server, so
 `empty_server_pid` asks for one that says it has no session.
 
+The pane logs of the sessions that ran until now are kept to their limit too
+(`limit_pane_logs()`).
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
@@ -1191,19 +1215,20 @@ Death-reason taxonomy (most specific wins):
 
 ### Functions
 
-| [`append_created`](_autosummary/xa.archive.html.md#xa.archive.append_created)(events, \*, id, name, cwd, ...)     | Record a session that started.                                          |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                         |
-| [`append_hidden`](_autosummary/xa.archive.html.md#xa.archive.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                     |
-| [`append_label`](_autosummary/xa.archive.html.md#xa.archive.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.               |
-| [`append_renamed`](_autosummary/xa.archive.html.md#xa.archive.append_renamed)(events, \*, id, old_name, name)     | Record that a live session's tmux name is now `name`.                   |
-| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                         |
-| [`classify_death`](_autosummary/xa.archive.html.md#xa.archive.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.             |
-| [`ids_of_live`](_autosummary/xa.archive.html.md#xa.archive.ids_of_live)(events, session)                       | Archive ids of the live tmux `session` (none when xa did not start it). |
-| [`overlays`](_autosummary/xa.archive.html.md#xa.archive.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.          |
-| [`reconcile`](_autosummary/xa.archive.html.md#xa.archive.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.  |
-| [`records`](_autosummary/xa.archive.html.md#xa.archive.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).          |
-| [`synthesize_diagnosis`](_autosummary/xa.archive.html.md#xa.archive.synthesize_diagnosis)(\*, state[, reason, ...])     | One-paragraph plain-English hint about what likely happened.            |
+| [`append_created`](_autosummary/xa.archive.html.md#xa.archive.append_created)(events, \*, id, name, cwd, ...)     | Record a session that started.                                                                                                                                                          |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                                                                                                                         |
+| [`append_hidden`](_autosummary/xa.archive.html.md#xa.archive.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                                                                                                                     |
+| [`append_label`](_autosummary/xa.archive.html.md#xa.archive.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                                                                                                                               |
+| [`append_renamed`](_autosummary/xa.archive.html.md#xa.archive.append_renamed)(events, \*, id, old_name, name)     | Record that a live session's tmux name is now `name`.                                                                                                                                   |
+| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                                                                                                                                         |
+| [`classify_death`](_autosummary/xa.archive.html.md#xa.archive.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.                                                                                                                             |
+| [`ids_of_live`](_autosummary/xa.archive.html.md#xa.archive.ids_of_live)(events, session)                       | Archive ids of the live tmux `session` (none when xa did not start it).                                                                                                                 |
+| [`limit_pane_logs`](_autosummary/xa.archive.html.md#xa.archive.limit_pane_logs)(events, panes, \*[, limit])        | Keep the end of each running session's pane log that has grown past `limit` (default [`xa.store.PANE_LOG_LIMIT`](_autosummary/xa.store.html.md#xa.store.PANE_LOG_LIMIT)). |
+| [`overlays`](_autosummary/xa.archive.html.md#xa.archive.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.                                                                                                                          |
+| [`reconcile`](_autosummary/xa.archive.html.md#xa.archive.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.                                                                                                                  |
+| [`records`](_autosummary/xa.archive.html.md#xa.archive.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).                                                                                                                          |
+| [`synthesize_diagnosis`](_autosummary/xa.archive.html.md#xa.archive.synthesize_diagnosis)(\*, state[, reason, ...])     | One-paragraph plain-English hint about what likely happened.                                                                                                                            |
 
 ### Classes
 
@@ -1276,6 +1301,15 @@ Archive ids of the live tmux `session` (none when xa did not start it).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### xa.archive.limit_pane_logs(events, panes, `*`, limit=None)
+
+Keep the end of each running session’s pane log that has grown past `limit`
+(default [`xa.store.PANE_LOG_LIMIT`](_autosummary/xa.store.html.md#xa.store.PANE_LOG_LIMIT)). The log of a session that has been written
+off is not touched again.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### xa.archive.overlays(events)
 
 Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.
@@ -1301,6 +1335,9 @@ from an older list, and its `None` (tmux did not answer) writes nothing, since a
 `gone` event is never taken back. A session of another tmux server than the one
 asked is gone only once that server is. An empty list does not name its server, so
 `empty_server_pid` asks for one that says it has no session.
+
+The pane logs of the sessions that ran until now are kept to their limit too
+([`limit_pane_logs()`](_autosummary/xa.archive.html.md#xa.archive.limit_pane_logs)).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -4693,6 +4730,11 @@ types:
 Later phases may swap these for `dol` equivalents without changing
 the archive API.
 
+### Module Attributes
+
+| [`PANE_LOG_LIMIT`](_autosummary/xa.store.html.md#xa.store.PANE_LOG_LIMIT)   | no limit).   |
+|-------------------------------------------------------------------|--------------|
+
 ### Functions
 
 | [`default_events_store`](_autosummary/xa.store.html.md#xa.store.default_events_store)([state_dir])       | The event log at `<state_dir>/events.jsonl`.                                                                                 |
@@ -4716,6 +4758,27 @@ Directory of files, accessed by key.
 Values are `bytes`. Keys must match `[A-Za-z0-9_.-]+` — this
 rejects path traversal attempts like `../etc/passwd`.
 
+#### keep_end(key, `*`, limit)
+
+Cut a file of more than `limit` bytes down to the last half of that.
+
+In place, since a program may be appending to it (what it writes in the instant
+between the reading and the cut is lost), and never empty on the way: the end is
+written at the start before the rest goes, so a cut that is stopped there leaves it
+twice. The time of the last write stays: for a session that ended, it is when.
+
+```pycon
+>>> import tempfile
+>>> with tempfile.TemporaryDirectory() as td:
+...     files = FileStore(Path(td))
+...     files['a'] = b'one two three'
+...     files.keep_end('a', limit=100), files.keep_end('a', limit=10), files['a']
+(False, True, b'three')
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### path_for(key)
 
 Public path accessor (for callers that need to hand the path to tmux).
@@ -4738,6 +4801,14 @@ Append-only JSONL file with an `Iterable` reader.
 ...     list(s) == [{'a': 1}, {'b': 2}]
 True
 ```
+
+### xa.store.PANE_LOG_LIMIT *= 8388608*
+
+no
+limit). What reads one reads its end.
+
+* **Type:**
+  The bytes a pane log may hold while its session runs (`XA_PANE_LOG_MAX_MB`; 0
 
 ### xa.store.default_events_store(state_dir=PosixPath('/home/runner/.xa'))
 
@@ -5292,18 +5363,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 16:40 UTC** from commit 70d73bb on branch main, for **xa 0.1.43** (from pyproject.toml).
+This documentation was built on **2026-12-24 16:49 UTC** from commit 306459b on branch main, for **xa 0.1.45** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.45) is ahead of the latest release on PyPI (0.1.44): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 70d73bb20b7a01d265d4f876ac03accb1456825b |
+| Commit              | 306459b8dfdd304a727718e5206220779f335cc2 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.1.45                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/xa             |
 
@@ -5312,9 +5385,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51625456100                                                                   |
+| Run          | 51627727552                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 70d73bb20b7a01d265d4f876ac03accb1456825b (in the history of the built commit) |
+| Event commit | efe2fed4434cbe18ef5ef83d091ec701f1f88983 (in the history of the built commit) |
 
 ## Tools
 
@@ -5339,13 +5412,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.43, the same as the documented version.
+Latest release: 0.1.44, older than the documented version (0.1.45).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 70d73bb20b7a01d265d4f876ac03accb1456825b
+git checkout 306459b8dfdd304a727718e5206220779f335cc2
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

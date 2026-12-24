@@ -4,6 +4,12 @@ xa.store
 .. automodule:: xa.store
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PANE_LOG_LIMIT
+   
    .. rubric:: Functions
 
    .. autosummary::

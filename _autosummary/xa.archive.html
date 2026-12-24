@@ -329,16 +329,19 @@ marker.</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.archive.ids_of_live" title="xa.archive.ids_of_live"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ids_of_live</span></code></a>(events, session)</p></td>
 <td><p>Archive ids of the live tmux <code class="docutils literal notranslate"><span class="pre">session</span></code> (none when xa did not start it).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.archive.overlays" title="xa.archive.overlays"><code class="xref py py-obj docutils literal notranslate"><span class="pre">overlays</span></code></a>(events)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.archive.limit_pane_logs" title="xa.archive.limit_pane_logs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limit_pane_logs</span></code></a>(events, panes, *[, limit])</p></td>
+<td><p>Keep the end of each running session's pane log that has grown past <code class="docutils literal notranslate"><span class="pre">limit</span></code> (default <a class="reference internal" href="xa.store.html#xa.store.PANE_LOG_LIMIT" title="xa.store.PANE_LOG_LIMIT"><code class="xref py py-data docutils literal notranslate"><span class="pre">xa.store.PANE_LOG_LIMIT</span></code></a>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.archive.overlays" title="xa.archive.overlays"><code class="xref py py-obj docutils literal notranslate"><span class="pre">overlays</span></code></a>(events)</p></td>
 <td><p>Fold <code class="docutils literal notranslate"><span class="pre">labeled</span></code> / <code class="docutils literal notranslate"><span class="pre">hidden</span></code> events into <code class="docutils literal notranslate"><span class="pre">{id:</span> <span class="pre">{label,</span> <span class="pre">hidden}}</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.archive.reconcile" title="xa.archive.reconcile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconcile</span></code></a>(events, panes, live_sessions, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.archive.reconcile" title="xa.archive.reconcile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconcile</span></code></a>(events, panes, live_sessions, *[, ...])</p></td>
 <td><p>Emit <code class="docutils literal notranslate"><span class="pre">gone</span></code> events for archived sessions missing from <code class="docutils literal notranslate"><span class="pre">live_sessions</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.archive.records" title="xa.archive.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a>(events, panes)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.archive.records" title="xa.archive.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a>(events, panes)</p></td>
 <td><p>Return per-session summaries, newest-first (by creation time).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.archive.synthesize_diagnosis" title="xa.archive.synthesize_diagnosis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synthesize_diagnosis</span></code></a>(*, state[, reason, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.archive.synthesize_diagnosis" title="xa.archive.synthesize_diagnosis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synthesize_diagnosis</span></code></a>(*, state[, reason, ...])</p></td>
 <td><p>One-paragraph plain-English hint about what likely happened.</p></td>
 </tr>
 </tbody>
@@ -452,6 +455,19 @@ portable).</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="xa.archive.limit_pane_logs">
+<span class="sig-prename descclassname"><span class="pre">xa.archive.</span></span><span class="sig-name descname"><span class="pre">limit_pane_logs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">events</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">panes</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/archive.html#limit_pane_logs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.archive.limit_pane_logs" title="Link to this definition">¶</a></dt>
+<dd><p>Keep the end of each running session’s pane log that has grown past <code class="docutils literal notranslate"><span class="pre">limit</span></code>
+(default <a class="reference internal" href="xa.store.html#xa.store.PANE_LOG_LIMIT" title="xa.store.PANE_LOG_LIMIT"><code class="xref py py-data docutils literal notranslate"><span class="pre">xa.store.PANE_LOG_LIMIT</span></code></a>). The log of a session that has been written
+off is not touched again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="xa.archive.overlays">
 <span class="sig-prename descclassname"><span class="pre">xa.archive.</span></span><span class="sig-name descname"><span class="pre">overlays</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">events</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/archive.html#overlays"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.archive.overlays" title="Link to this definition">¶</a></dt>
 <dd><p>Fold <code class="docutils literal notranslate"><span class="pre">labeled</span></code> / <code class="docutils literal notranslate"><span class="pre">hidden</span></code> events into <code class="docutils literal notranslate"><span class="pre">{id:</span> <span class="pre">{label,</span> <span class="pre">hidden}}</span></code>.</p>
@@ -478,6 +494,8 @@ from an older list, and its <code class="docutils literal notranslate"><span cla
 <code class="docutils literal notranslate"><span class="pre">gone</span></code> event is never taken back. A session of another tmux server than the one
 asked is gone only once that server is. An empty list does not name its server, so
 <code class="docutils literal notranslate"><span class="pre">empty_server_pid</span></code> asks for one that says it has no session.</p>
+<p>The pane logs of the sessions that ran until now are kept to their limit too
+(<a class="reference internal" href="#xa.archive.limit_pane_logs" title="xa.archive.limit_pane_logs"><code class="xref py py-func docutils literal notranslate"><span class="pre">limit_pane_logs()</span></code></a>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
@@ -573,6 +591,7 @@ the verdict — the structured fields next to it already do that.</p>
 <li><a class="reference internal" href="#xa.archive.append_renamed"><code class="docutils literal notranslate"><span class="pre">append_renamed()</span></code></a></li>
 <li><a class="reference internal" href="#xa.archive.classify_death"><code class="docutils literal notranslate"><span class="pre">classify_death()</span></code></a></li>
 <li><a class="reference internal" href="#xa.archive.ids_of_live"><code class="docutils literal notranslate"><span class="pre">ids_of_live()</span></code></a></li>
+<li><a class="reference internal" href="#xa.archive.limit_pane_logs"><code class="docutils literal notranslate"><span class="pre">limit_pane_logs()</span></code></a></li>
 <li><a class="reference internal" href="#xa.archive.overlays"><code class="docutils literal notranslate"><span class="pre">overlays()</span></code></a></li>
 <li><a class="reference internal" href="#xa.archive.reconcile"><code class="docutils literal notranslate"><span class="pre">reconcile()</span></code></a></li>
 <li><a class="reference internal" href="#xa.archive.records"><code class="docutils literal notranslate"><span class="pre">records()</span></code></a></li>
@@ -588,7 +607,7 @@ the verdict — the structured fields next to it already do that.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=42d57d98"></script>
+</div><script src="../_static/documentation_options.js?v=03b6484e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

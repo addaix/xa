@@ -16,6 +16,7 @@ xa.archive
       append_url_acquired
       classify_death
       ids_of_live
+      limit_pane_logs
       overlays
       reconcile
       records
