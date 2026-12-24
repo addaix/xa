@@ -12,8 +12,10 @@ xa.archive
       append_gone
       append_hidden
       append_label
+      append_renamed
       append_url_acquired
       classify_death
+      ids_of_live
       overlays
       reconcile
       records

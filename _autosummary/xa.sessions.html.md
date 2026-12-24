@@ -14,7 +14,7 @@ composes them into a host-agnostic API.
 | [`kill_session`](#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                                    |
 | [`launch_opts`](#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
 | [`list_sessions`](#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).                            |
-| [`resume`](#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched.              |
+| [`resume`](#xa.sessions.resume)(session, \*[, cwd, name, hosts, ...])        | Resume a transcript / archived session on its originating host, as it was launched.              |
 | [`resume_shell_command`](#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
 | [`with_pane_fields`](#xa.sessions.with_pane_fields)(session)                           | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
 
@@ -104,7 +104,7 @@ Filters:
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Session`](#xa.sessions.Session)]
 
-### xa.sessions.resume(session, `*`, cwd=None, name=None, hosts=None, \*\*opts)
+### xa.sessions.resume(session, `*`, cwd=None, name=None, hosts=None, archive_store=None, pane_store=None, \*\*opts)
 
 Resume a transcript / archived session on its originating host, as it was launched.
 
@@ -117,7 +117,10 @@ fact had to be dropped (bypass refused to root), the result’s `warning`
 says so.
 
 Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way.
+its own xa reads its own transcript the same way. So it is with `archive_store` and
+`pane_store`, where a resume on this machine is recorded (see
+[`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session)): only for a pane in tmux, the only one
+[`xa.archive.reconcile()`](xa.archive.html.md#xa.archive.reconcile) can ask about.
 
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)

@@ -297,7 +297,7 @@ composes them into a host-agnostic API.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.sessions.list_sessions" title="xa.sessions.list_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_sessions</span></code></a>(*[, hosts, project, ...])</p></td>
 <td><p>Return sessions sorted by recency (live first, then newest-modified).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.sessions.resume" title="xa.sessions.resume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume</span></code></a>(session, *[, cwd, name, hosts])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.sessions.resume" title="xa.sessions.resume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume</span></code></a>(session, *[, cwd, name, hosts, ...])</p></td>
 <td><p>Resume a transcript / archived session on its originating host, as it was launched.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.sessions.resume_shell_command" title="xa.sessions.resume_shell_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_shell_command</span></code></a>(facts, *[, ...])</p></td>
@@ -421,7 +421,7 @@ that default <code class="xref py py-class docutils literal notranslate"><span c
 
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.sessions.resume">
-<span class="sig-prename descclassname"><span class="pre">xa.sessions.</span></span><span class="sig-name descname"><span class="pre">resume</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hosts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">opts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#resume"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.sessions.resume" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">xa.sessions.</span></span><span class="sig-name descname"><span class="pre">resume</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hosts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive_store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pane_store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">opts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#resume"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.sessions.resume" title="Link to this definition">¶</a></dt>
 <dd><p>Resume a transcript / archived session on its originating host, as it was launched.</p>
 <p>Whatever the caller leaves unset comes from the transcript
 (<a class="reference internal" href="#xa.sessions.launch_opts" title="xa.sessions.launch_opts"><code class="xref py py-func docutils literal notranslate"><span class="pre">launch_opts()</span></code></a>): the cwd it was started in, its model when that differs
@@ -431,7 +431,10 @@ started with <code class="docutils literal notranslate"><span class="pre">--dang
 fact had to be dropped (bypass refused to root), the result’s <code class="docutils literal notranslate"><span class="pre">warning</span></code>
 says so.</p>
 <p>Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way.</p>
+its own xa reads its own transcript the same way. So it is with <code class="docutils literal notranslate"><span class="pre">archive_store</span></code> and
+<code class="docutils literal notranslate"><span class="pre">pane_store</span></code>, where a resume on this machine is recorded (see
+<a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.spawn_session" title="xa.claude_cli.spawn_session"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.claude_cli.spawn_session()</span></code></a>): only for a pane in tmux, the only one
+<a class="reference internal" href="xa.archive.html#xa.archive.reconcile" title="xa.archive.reconcile"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.archive.reconcile()</span></code></a> can ask about.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.SpawnResult" title="xa.claude_cli.SpawnResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SpawnResult</span></code></a></span></p>
@@ -564,7 +567,7 @@ from tmux facts (ssh) may not fill the new ones. Idempotent; a session that alre
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=4af9b32f"></script>
+</div><script src="../_static/documentation_options.js?v=6264e773"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

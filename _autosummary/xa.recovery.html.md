@@ -118,7 +118,7 @@ at or before `before` (local time).
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### xa.recovery.resume_all(candidates, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin=None, tmux_bin=None, url_timeout_sec=120.0, auto_remote_control=True, permission_mode=None, euid=None)
+### xa.recovery.resume_all(candidates, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin=None, tmux_bin=None, url_timeout_sec=120.0, auto_remote_control=True, permission_mode=None, euid=None, archive_store=None, pane_store=None)
 
 Resume every candidate in its own tmux session, each as it was launched.
 
@@ -128,7 +128,8 @@ up without a Remote Control URL gets the [`xa.revive`](xa.revive.html.md#module-
 it is showing (`needs_trust` for a folder the account has not trusted,
 `needs_login`, …) in `result.attention`, rather than a hang.
 `permission_mode` overrides every candidate’s recorded mode (`''`:
-claude’s default).
+claude’s default). `archive_store` / `pane_store` record each one, as
+[`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session) does.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Resumed`](#xa.recovery.Resumed)]

@@ -18,6 +18,7 @@ xa.tmux
       descendants
       kill_pane
       kill_session
+      known_sessions
       list_panes
       list_sessions
       new_session

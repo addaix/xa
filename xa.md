@@ -1,4 +1,4 @@
-> built 2026-12-24 06:36 UTC from efde6a0 (main) · xa 0.1.39. Details: build_info.json
+> built 2026-12-24 07:36 UTC from b81a470 (main) · xa 0.1.40. Details: build_info.json
 
 # index.html.md
 
@@ -324,7 +324,7 @@ xa pick
 | `xa resume <id>…`                                              | `claude --resume` in a new tmux pane, in the original cwd, model and permission mode                                                                                        |
 | `xa resume --since-shutdown [--apply]`                         | List the sessions alive at the last shutdown; `--apply` resumes them all                                                                                                    |
 | `xa kill <id>`                                                 | End a live session                                                                                                                                                          |
-| `xa archive list`                                              | Postmortem of every session `xa` spawned                                                                                                                                    |
+| `xa archive list`                                              | Postmortem of every session `xa` started in tmux (`spawn`, `fork`, `resume`, the web page)                                                                                  |
 | `xa archive log <id>`                                          | Raw pane log                                                                                                                                                                |
 | `xa archive forensics <id>`                                    | Death reason + last tool use                                                                                                                                                |
 | `xa sync [--host H]`                                           | Refresh SSH-host caches                                                                                                                                                     |
@@ -547,10 +547,10 @@ xa — tools for managing remote Claude Code sessions.
 | [`iter_local_sessions`](_autosummary/xa.html.md#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                                    |
 | [`kill_session`](_autosummary/xa.html.md#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                                  |
 | [`list_sessions`](_autosummary/xa.html.md#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                                          |
-| [`resume`](_autosummary/xa.html.md#xa.resume)(session, \*[, cwd, name, hosts])            | Resume a transcript / archived session on its originating host, as it was launched.                            |
+| [`resume`](_autosummary/xa.html.md#xa.resume)(session, \*[, cwd, name, hosts, ...])       | Resume a transcript / archived session on its originating host, as it was launched.                            |
 | [`default_events_store`](_autosummary/xa.html.md#xa.default_events_store)([state_dir])                  | The event log at `<state_dir>/events.jsonl`.                                                                   |
 | [`default_pane_store`](_autosummary/xa.html.md#xa.default_pane_store)([state_dir])                    | Per-session pane logs at `<state_dir>/panes/<id>.log`.                                                         |
-| `append_created`(events, \*, id, name, cwd, ...)                                                    |                                                                                                                |
+| [`append_created`](_autosummary/xa.html.md#xa.append_created)(events, \*, id, name, cwd, ...)     | Record a session that started.                                                                                 |
 | `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                                                |
 | [`append_hidden`](_autosummary/xa.html.md#xa.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                                            |
 | [`append_label`](_autosummary/xa.html.md#xa.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                                                      |
@@ -757,6 +757,14 @@ from it alone. Callers should corroborate against pane-log tails.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Summary of a transcript JSONL, cheap enough to compute for listings.
+
+### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None)
+
+Record a session that started. `tmux_server_pid` and `tmux_session_id` say which
+one it is ([`xa.tmux.TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### xa.append_hidden(events, `*`, id, hidden)
 
@@ -994,6 +1002,12 @@ Returns the list of freshly-emitted events (handy for tests). Idempotent:
 calling twice with the same live list produces no new events the
 second time.
 
+`live_sessions` is best given as the function that asks ([`xa.tmux.known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)):
+it is called after the log is read, so a session started in between is not missing
+from an older list, and its `None` (tmux did not answer) writes nothing, since a
+`gone` event is never taken back. A session of another tmux server than the one
+asked is gone only once that server is.
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
@@ -1015,7 +1029,7 @@ Fallback: regex-scrape `capture-pane` output for the full URL.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
 
-### xa.resume(session, `*`, cwd=None, name=None, hosts=None, \*\*opts)
+### xa.resume(session, `*`, cwd=None, name=None, hosts=None, archive_store=None, pane_store=None, \*\*opts)
 
 Resume a transcript / archived session on its originating host, as it was launched.
 
@@ -1028,7 +1042,10 @@ fact had to be dropped (bypass refused to root), the result’s `warning`
 says so.
 
 Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way.
+its own xa reads its own transcript the same way. So it is with `archive_store` and
+`pane_store`, where a resume on this machine is recorded (see
+[`xa.claude_cli.spawn_session()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)): only for a pane in tmux, the only one
+[`xa.archive.reconcile()`](_autosummary/xa.archive.html.md#xa.archive.reconcile) can ask about.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -1172,17 +1189,19 @@ Death-reason taxonomy (most specific wins):
 
 ### Functions
 
-| `append_created`(events, \*, id, name, cwd, ...)                                                    |                                                                        |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
-| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                        |
-| [`append_hidden`](_autosummary/xa.archive.html.md#xa.archive.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                    |
-| [`append_label`](_autosummary/xa.archive.html.md#xa.archive.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.              |
-| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                        |
-| [`classify_death`](_autosummary/xa.archive.html.md#xa.archive.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.            |
-| [`overlays`](_autosummary/xa.archive.html.md#xa.archive.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.         |
-| [`reconcile`](_autosummary/xa.archive.html.md#xa.archive.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`. |
-| [`records`](_autosummary/xa.archive.html.md#xa.archive.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).         |
-| [`synthesize_diagnosis`](_autosummary/xa.archive.html.md#xa.archive.synthesize_diagnosis)(\*, state[, reason, ...])     | One-paragraph plain-English hint about what likely happened.           |
+| [`append_created`](_autosummary/xa.archive.html.md#xa.archive.append_created)(events, \*, id, name, cwd, ...)     | Record a session that started.                                          |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                         |
+| [`append_hidden`](_autosummary/xa.archive.html.md#xa.archive.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                     |
+| [`append_label`](_autosummary/xa.archive.html.md#xa.archive.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.               |
+| [`append_renamed`](_autosummary/xa.archive.html.md#xa.archive.append_renamed)(events, \*, id, old_name, name)     | Record that a live session's tmux name is now `name`.                   |
+| `append_url_acquired`(events, \*, id, name[, ...])                                                  |                                                                         |
+| [`classify_death`](_autosummary/xa.archive.html.md#xa.archive.classify_death)(pane_kind, \*[, replaced, ...])     | Pick the most specific death reason from available signals.             |
+| [`ids_of_live`](_autosummary/xa.archive.html.md#xa.archive.ids_of_live)(events, session)                       | Archive ids of the live tmux `session` (none when xa did not start it). |
+| [`overlays`](_autosummary/xa.archive.html.md#xa.archive.overlays)(events)                                   | Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.          |
+| [`reconcile`](_autosummary/xa.archive.html.md#xa.archive.reconcile)(events, panes, live_sessions, \*[, ...]) | Emit `gone` events for archived sessions missing from `live_sessions`.  |
+| [`records`](_autosummary/xa.archive.html.md#xa.archive.records)(events, panes)                             | Return per-session summaries, newest-first (by creation time).          |
+| [`synthesize_diagnosis`](_autosummary/xa.archive.html.md#xa.archive.synthesize_diagnosis)(\*, state[, reason, ...])     | One-paragraph plain-English hint about what likely happened.            |
 
 ### Classes
 
@@ -1199,6 +1218,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Read-once view of a pane log tail used by death classification.
+
+### xa.archive.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None)
+
+Record a session that started. `tmux_server_pid` and `tmux_session_id` say which
+one it is ([`xa.tmux.TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### xa.archive.append_hidden(events, `*`, id, hidden)
 
@@ -1218,6 +1245,13 @@ up later. Empty-string or `None` label clears any prior label.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### xa.archive.append_renamed(events, `*`, id, old_name, name)
+
+Record that a live session’s tmux name is now `name`.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### xa.archive.classify_death(pane_kind, `*`, replaced=False, forensics=None, oom_markers=())
 
 Pick the most specific death reason from available signals.
@@ -1231,6 +1265,13 @@ portable).
 
 * **Return type:**
   [`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'clean_exit'`, `'abrupt'`, `'interrupted'`, `'tool_crash'`, `'oom_killed'`, `'replaced'`, `'missing'`]
+
+### xa.archive.ids_of_live(events, session)
+
+Archive ids of the live tmux `session` (none when xa did not start it).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### xa.archive.overlays(events)
 
@@ -1250,6 +1291,12 @@ Emit `gone` events for archived sessions missing from `live_sessions`.
 Returns the list of freshly-emitted events (handy for tests). Idempotent:
 calling twice with the same live list produces no new events the
 second time.
+
+`live_sessions` is best given as the function that asks ([`xa.tmux.known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)):
+it is called after the log is read, so a session started in between is not missing
+from an older list, and its `None` (tmux did not answer) writes nothing, since a
+`gone` event is never taken back. A session of another tmux server than the one
+asked is gone only once that server is.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -1987,24 +2034,25 @@ override. `XA_CLAUDE_HOME` is also how tests point xa at a fixture tree.
 
 ### Functions
 
-| [`account_default_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.account_default_model)(\*[, claude_home])       | The `model` the account's `settings.json` sets, or `None`.                   |
-|-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`default_claude_home`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.default_claude_home)([environ])                 | The Claude home xa reads (and launches sessions under) by default.           |
-| [`encode_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.encode_project_slug)(cwd)                       | Encode a cwd into the `~/.claude/projects/` slug form.                       |
-| [`ephemeral_session_alive`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.ephemeral_session_alive)(eph, \*[, proc_root])  | Is the process behind an ephemeral session dict actually alive?              |
-| [`history_iter`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.history_iter)(\*[, claude_home])                | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).   |
-| [`iter_ephemeral_sessions`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_ephemeral_sessions)(\*[, claude_home])     | Yield all live ephemeral session dicts.                                      |
-| [`iter_project_slugs`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_project_slugs)(\*[, claude_home])          | Yield slugs (directory names) under `~/.claude/projects/`.                   |
-| [`iter_transcript_events`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_events)(path)                   | Yield every event from a transcript JSONL.                                   |
-| [`iter_transcript_files`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_files)(\*[, claude_home, ...])  | Yield transcript JSONL paths, optionally restricted to one project.          |
-| [`launch_facts`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.launch_facts)(path)                             | Read one transcript for the cwd, mode, model and name it was launched with.  |
-| [`parse_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.parse_project_slug)(slug)                       | Decode a `~/.claude/projects/` slug back to a cwd.                           |
-| [`read_ephemeral_session`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.read_ephemeral_session)(pid, \*[, claude_home]) | Read the per-process session file for `pid` if present.                      |
-| [`remote_control_at_startup`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.remote_control_at_startup)(\*[, claude_home])   | Is this host set to auto-connect Remote Control for every session?           |
-| [`resume_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.resume_model)(facts, \*[, claude_home])         | The `--model` that brings `facts` back on its own model, or `None` for none. |
-| [`transcript_forensics`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_forensics)(path)                     | Extract postmortem-relevant facts from the tail of a transcript.             |
-| [`transcript_metadata`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_metadata)(path)                      | Summarise a transcript without holding it all in memory.                     |
-| [`transcript_path`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_path)(cwd, session_id, \*[, ...])    | Return the transcript path for `(cwd, session_id)` if it exists.             |
+| [`account_default_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.account_default_model)(\*[, claude_home])       | The `model` the account's `settings.json` sets, or `None`.                    |
+|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`default_claude_home`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.default_claude_home)([environ])                 | The Claude home xa reads (and launches sessions under) by default.            |
+| [`encode_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.encode_project_slug)(cwd)                       | Encode a cwd into the `~/.claude/projects/` slug form.                        |
+| [`ephemeral_session_alive`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.ephemeral_session_alive)(eph, \*[, proc_root])  | Is the process behind an ephemeral session dict actually alive?               |
+| [`history_iter`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.history_iter)(\*[, claude_home])                | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).    |
+| [`iter_ephemeral_sessions`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_ephemeral_sessions)(\*[, claude_home])     | Yield all live ephemeral session dicts.                                       |
+| [`iter_project_slugs`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_project_slugs)(\*[, claude_home])          | Yield slugs (directory names) under `~/.claude/projects/`.                    |
+| [`iter_transcript_events`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_events)(path)                   | Yield every event from a transcript JSONL.                                    |
+| [`iter_transcript_files`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_files)(\*[, claude_home, ...])  | Yield transcript JSONL paths, optionally restricted to one project.           |
+| [`launch_facts`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.launch_facts)(path)                             | Read one transcript for the cwd, mode, model and name it was launched with.   |
+| [`parse_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.parse_project_slug)(slug)                       | Decode a `~/.claude/projects/` slug back to a cwd.                            |
+| [`process_name`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.process_name)(pid)                              | The name of `pid`'s program, without its folder; '' when that cannot be told. |
+| [`read_ephemeral_session`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.read_ephemeral_session)(pid, \*[, claude_home]) | Read the per-process session file for `pid` if present.                       |
+| [`remote_control_at_startup`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.remote_control_at_startup)(\*[, claude_home])   | Is this host set to auto-connect Remote Control for every session?            |
+| [`resume_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.resume_model)(facts, \*[, claude_home])         | The `--model` that brings `facts` back on its own model, or `None` for none.  |
+| [`transcript_forensics`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_forensics)(path)                     | Extract postmortem-relevant facts from the tail of a transcript.              |
+| [`transcript_metadata`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_metadata)(path)                      | Summarise a transcript without holding it all in memory.                      |
+| [`transcript_path`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_path)(cwd, session_id, \*[, ...])    | Return the transcript path for `(cwd, session_id)` if it exists.              |
 
 ### Classes
 
@@ -2195,6 +2243,13 @@ Decode a `~/.claude/projects/` slug back to a cwd.
 NB: This transform is lossy — a cwd with literal `-` in segment names
 round-trips to a different slug. Claude Code itself has the same
 limitation, so we accept it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### xa.claude_fs.process_name(pid)
+
+The name of `pid`’s program, without its folder; ‘’ when that cannot be told.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -3615,7 +3670,7 @@ at or before `before` (local time).
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### xa.recovery.resume_all(candidates, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin=None, tmux_bin=None, url_timeout_sec=120.0, auto_remote_control=True, permission_mode=None, euid=None)
+### xa.recovery.resume_all(candidates, `*`, claude_home=PosixPath('/home/runner/.claude'), claude_bin=None, tmux_bin=None, url_timeout_sec=120.0, auto_remote_control=True, permission_mode=None, euid=None, archive_store=None, pane_store=None)
 
 Resume every candidate in its own tmux session, each as it was launched.
 
@@ -3625,7 +3680,8 @@ up without a Remote Control URL gets the [`xa.revive`](_autosummary/xa.revive.ht
 it is showing (`needs_trust` for a folder the account has not trusted,
 `needs_login`, …) in `result.attention`, rather than a hang.
 `permission_mode` overrides every candidate’s recorded mode (`''`:
-claude’s default).
+claude’s default). `archive_store` / `pane_store` record each one, as
+[`xa.claude_cli.spawn_session()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session) does.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Resumed`](_autosummary/xa.recovery.html.md#xa.recovery.Resumed)]
@@ -4435,7 +4491,7 @@ composes them into a host-agnostic API.
 | [`kill_session`](_autosummary/xa.sessions.html.md#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                                    |
 | [`launch_opts`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
 | [`list_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).                            |
-| [`resume`](_autosummary/xa.sessions.html.md#xa.sessions.resume)(session, \*[, cwd, name, hosts])             | Resume a transcript / archived session on its originating host, as it was launched.              |
+| [`resume`](_autosummary/xa.sessions.html.md#xa.sessions.resume)(session, \*[, cwd, name, hosts, ...])        | Resume a transcript / archived session on its originating host, as it was launched.              |
 | [`resume_shell_command`](_autosummary/xa.sessions.html.md#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
 | [`with_pane_fields`](_autosummary/xa.sessions.html.md#xa.sessions.with_pane_fields)(session)                           | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
 
@@ -4525,7 +4581,7 @@ Filters:
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Session`](_autosummary/xa.sessions.html.md#xa.sessions.Session)]
 
-### xa.sessions.resume(session, `*`, cwd=None, name=None, hosts=None, \*\*opts)
+### xa.sessions.resume(session, `*`, cwd=None, name=None, hosts=None, archive_store=None, pane_store=None, \*\*opts)
 
 Resume a transcript / archived session on its originating host, as it was launched.
 
@@ -4538,7 +4594,10 @@ fact had to be dropped (bypass refused to root), the result’s `warning`
 says so.
 
 Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way.
+its own xa reads its own transcript the same way. So it is with `archive_store` and
+`pane_store`, where a resume on this machine is recorded (see
+[`xa.claude_cli.spawn_session()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.spawn_session)): only for a pane in tmux, the only one
+[`xa.archive.reconcile()`](_autosummary/xa.archive.html.md#xa.archive.reconcile) can ask about.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -4841,24 +4900,25 @@ Key gotchas encoded below:
 
 ### Functions
 
-| [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                          |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                 |
-| [`kill_pane`](_autosummary/xa.tmux.html.md#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone. |
-| `kill_session`(name, \*[, binary])                                                                |                                                                                                                          |
-| [`list_panes`](_autosummary/xa.tmux.html.md#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                                                             |
-| [`list_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if server isn't running.                                                       |
-| [`new_session`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.                                                  |
-| [`pane_count`](_autosummary/xa.tmux.html.md#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                                                          |
-| [`pane_current_path`](_autosummary/xa.tmux.html.md#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                                                               |
-| [`pane_pid`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pid)(name, \*[, binary])                     | Return the pid of the first pane's program, or None if the session is gone.                                              |
-| [`pane_pids`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pids)(name, \*[, binary])                    | PIDs of every pane program in the session (all windows, all panes).                                                      |
-| [`pane_target`](_autosummary/xa.tmux.html.md#xa.tmux.pane_target)(ref)                                 | Target string for pane-scoped commands (capture, send-keys).                                                             |
-| [`pipe_pane_to_file`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file)(name, \*, path[, binary])      | Start streaming the pane's output to `path` (append mode).                                                               |
-| [`proc_comm`](_autosummary/xa.tmux.html.md#xa.tmux.proc_comm)(pid)                                   | Return the `comm` name of a pid (kernel-level process name), '' if unreadable.                                           |
-| [`rename_session`](_autosummary/xa.tmux.html.md#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                                                              |
-| [`send_keys`](_autosummary/xa.tmux.html.md#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                                                                      |
-| [`session_target`](_autosummary/xa.tmux.html.md#xa.tmux.session_target)(name)                             | Return the canonical target string for a session.                                                                        |
+| [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                                                                                                  |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                                                                                         |
+| [`kill_pane`](_autosummary/xa.tmux.html.md#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone.                                                                         |
+| `kill_session`(name, \*[, binary])                                                                |                                                                                                                                                                                                  |
+| [`known_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none. |
+| [`list_panes`](_autosummary/xa.tmux.html.md#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                                                                                                                                     |
+| [`list_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if the server isn't running or did not answer ([`known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions) tells the two apart).                 |
+| [`new_session`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.                                                                                                                          |
+| [`pane_count`](_autosummary/xa.tmux.html.md#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                                                                                                                                  |
+| [`pane_current_path`](_autosummary/xa.tmux.html.md#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                                                                                                                                       |
+| [`pane_pid`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pid)(name, \*[, binary])                     | Return the pid of the first pane's program, or None if the session is gone.                                                                                                                      |
+| [`pane_pids`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pids)(name, \*[, binary])                    | PIDs of every pane program in the session (all windows, all panes).                                                                                                                              |
+| [`pane_target`](_autosummary/xa.tmux.html.md#xa.tmux.pane_target)(ref)                                 | Target string for pane-scoped commands (capture, send-keys).                                                                                                                                     |
+| [`pipe_pane_to_file`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file)(name, \*, path[, binary])      | Start streaming the pane's output to `path` (append mode).                                                                                                                                       |
+| [`proc_comm`](_autosummary/xa.tmux.html.md#xa.tmux.proc_comm)(pid)                                   | Return the `comm` name of a pid (kernel-level process name), '' if unreadable.                                                                                                                   |
+| [`rename_session`](_autosummary/xa.tmux.html.md#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                                                                                                                                      |
+| [`send_keys`](_autosummary/xa.tmux.html.md#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                                                                                                                                              |
+| [`session_target`](_autosummary/xa.tmux.html.md#xa.tmux.session_target)(name)                             | Return the canonical target string for a session.                                                                                                                                                |
 
 ### Classes
 
@@ -4879,11 +4939,19 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Minimal view of one tmux pane, from `list-panes -a`.
 
-### *class* xa.tmux.TmuxSession(name, created, activity, attached)
+### *class* xa.tmux.TmuxSession(name, created, activity, attached, server_pid=0, session_id='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Minimal view of one tmux session, from `list-sessions`.
+
+#### server_pid *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+tmux’s own id (`$3`), never given twice by
+one server, and that server’s pid. `0` and `""` when not known.
+
+* **Type:**
+  Which session it is, whatever its name
 
 ### xa.tmux.capture_pane(name, `*`, lines=200, binary='tmux')
 
@@ -4915,6 +4983,15 @@ other windows of a shared workspace alone.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### xa.tmux.known_sessions(`*`, binary='tmux')
+
+All live tmux sessions, or `None` when tmux could not be asked (it timed out,
+it is not installed, it refused): then nothing is known of any session, which is not
+the same as there being none.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)]]
+
 ### xa.tmux.list_panes(`*`, binary='tmux')
 
 Every pane on the server, or `[]` when no server is running.
@@ -4927,7 +5004,8 @@ ephemeral session file, so the two views join without parsing.
 
 ### xa.tmux.list_sessions(`*`, binary='tmux')
 
-Return all live tmux sessions; empty list if server isn’t running.
+Return all live tmux sessions; empty list if the server isn’t running or did not
+answer ([`known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions) tells the two apart).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)]
@@ -5174,18 +5252,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 06:36 UTC** from commit efde6a0 on branch main, for **xa 0.1.39** (from pyproject.toml).
+This documentation was built on **2026-12-24 07:36 UTC** from commit b81a470 on branch main, for **xa 0.1.40** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.39) is behind the latest release on PyPI (0.1.40): `pip install xa` gives newer code than these docs describe.
+- The documented version (0.1.40) is behind the latest release on PyPI (0.1.41): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | efde6a03f361f045937e4c457e32b05d0187356d |
+| Commit              | b81a470764c2df36a5e69b376a65207b62a7411c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5196,9 +5274,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51527809509                                                                   |
+| Run          | 51537105760                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | efde6a03f361f045937e4c457e32b05d0187356d (in the history of the built commit) |
+| Event commit | b81a470764c2df36a5e69b376a65207b62a7411c (in the history of the built commit) |
 
 ## Tools
 
@@ -5223,13 +5301,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.40, newer than the documented version (0.1.39).
+Latest release: 0.1.41, newer than the documented version (0.1.40).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout efde6a03f361f045937e4c457e32b05d0187356d
+git checkout b81a470764c2df36a5e69b376a65207b62a7411c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -624,6 +624,14 @@
     <span class="k">return</span> <span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
 
 
+<div class="viewcode-block" id="process_name">
+<a class="viewcode-back" href="../../_autosummary/xa.claude_fs.html#xa.process_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">process_name</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The name of ``pid``'s program, without its folder; '' when that cannot be told."""</span>
+    <span class="k">return</span> <span class="n">_process_name</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">_PROC_ROOT</span><span class="p">)</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_process_name</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The name of ``pid``'s program: ``/proc`` where there is one, else ``ps``, whose</span>
 <span class="sd">    ``comm`` is a path on macOS."""</span>
@@ -1142,7 +1150,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=4af9b32f"></script>
+</div><script src="../../_static/documentation_options.js?v=6264e773"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

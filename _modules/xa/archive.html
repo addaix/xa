@@ -296,10 +296,11 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">store</span> <span class="k">as</span> <span class="n">st</span>
@@ -332,6 +333,8 @@
 <span class="c1"># --------------------------------------------------------------------------- #</span>
 
 
+<div class="viewcode-block" id="append_created">
+<a class="viewcode-back" href="../../_autosummary/xa.archive.html#xa.append_created">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">append_created</span><span class="p">(</span>
     <span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
@@ -343,7 +346,11 @@
     <span class="n">pane_log</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">resumed_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">resumed_claude_session_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">tmux_server_pid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">tmux_session_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Record a session that started. ``tmux_server_pid`` and ``tmux_session_id`` say which</span>
+<span class="sd">    one it is (:class:`xa.tmux.TmuxSession`), whatever it is called later."""</span>
     <span class="n">ev</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"ts"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
         <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"created"</span><span class="p">,</span>
@@ -354,13 +361,17 @@
     <span class="p">}</span>
     <span class="k">if</span> <span class="n">tmux_created_ts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">ev</span><span class="p">[</span><span class="s2">"tmux_created_ts"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tmux_created_ts</span>
+    <span class="k">if</span> <span class="n">tmux_server_pid</span> <span class="ow">and</span> <span class="n">tmux_session_id</span><span class="p">:</span>
+        <span class="n">ev</span><span class="p">[</span><span class="s2">"tmux_server_pid"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tmux_server_pid</span>
+        <span class="n">ev</span><span class="p">[</span><span class="s2">"tmux_session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tmux_session_id</span>
     <span class="k">if</span> <span class="n">pane_log</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">ev</span><span class="p">[</span><span class="s2">"pane_log"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pane_log</span>
     <span class="k">if</span> <span class="n">resumed_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">ev</span><span class="p">[</span><span class="s2">"resumed_from"</span><span class="p">]</span> <span class="o">=</span> <span class="n">resumed_from</span>
     <span class="k">if</span> <span class="n">resumed_claude_session_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">ev</span><span class="p">[</span><span class="s2">"resumed_claude_session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">resumed_claude_session_id</span>
-    <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ev</span><span class="p">)</span>
+    <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ev</span><span class="p">)</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">append_url_acquired</span><span class="p">(</span>
@@ -408,6 +419,24 @@
     <span class="k">if</span> <span class="n">forensics</span><span class="p">:</span>
         <span class="n">ev</span><span class="p">[</span><span class="s2">"forensics"</span><span class="p">]</span> <span class="o">=</span> <span class="n">forensics</span>
     <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ev</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="append_renamed">
+<a class="viewcode-back" href="../../_autosummary/xa.archive.html#xa.append_renamed">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">append_renamed</span><span class="p">(</span>
+    <span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">old_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Record that a live session's tmux name is now ``name``."""</span>
+    <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"ts"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
+            <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"renamed"</span><span class="p">,</span>
+            <span class="s2">"id"</span><span class="p">:</span> <span class="nb">id</span><span class="p">,</span>
+            <span class="s2">"old_name"</span><span class="p">:</span> <span class="n">old_name</span><span class="p">,</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="append_label">
@@ -645,8 +674,9 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_index_alive</span><span class="p">(</span>
     <span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Fold event stream into ``{id: {name, cwd, tmux_created_ts, claude_session_id}}``</span>
-<span class="sd">    for sessions that have a ``created`` event but no ``gone`` event yet.</span>
+<span class="w">    </span><span class="sd">"""Fold event stream into ``{id: {name, old_names, cwd, tmux_created_ts,</span>
+<span class="sd">    tmux_server_pid, tmux_session_id, claude_session_id}}`` for sessions that have a ``created`` event but no ``gone``</span>
+<span class="sd">    event yet.</span>
 <span class="sd">    """</span>
     <span class="n">alive</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
@@ -657,15 +687,75 @@
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"created"</span><span class="p">:</span>
             <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
                 <span class="s2">"name"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
+                <span class="s2">"old_names"</span><span class="p">:</span> <span class="p">(),</span>
                 <span class="s2">"cwd"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">),</span>
                 <span class="s2">"tmux_created_ts"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_created_ts"</span><span class="p">),</span>
+                <span class="s2">"tmux_server_pid"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_server_pid"</span><span class="p">),</span>
+                <span class="s2">"tmux_session_id"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_session_id"</span><span class="p">),</span>
             <span class="p">}</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"url_acquired"</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">alive</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"claude_session_id"</span><span class="p">):</span>
                 <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">][</span><span class="s2">"claude_session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"claude_session_id"</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"renamed"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">alive</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
+                <span class="n">was</span> <span class="o">=</span> <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+                <span class="n">was</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">was</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">],</span> <span class="n">was</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span>
+                <span class="n">was</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"gone"</span><span class="p">:</span>
             <span class="n">alive</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">alive</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_same</span><span class="p">(</span><span class="n">meta</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">live</span><span class="p">:</span> <span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is ``live`` the archived session ``meta``?</span>
+
+<span class="sd">    By tmux's own ids when both have them. An event without them (an older xa, or a tmux</span>
+<span class="sd">    that did not answer when the session started) is matched by name and creation time, or</span>
+<span class="sd">    by the name alone when it has no time. A rename is written before it is made, so until</span>
+<span class="sd">    then, or if it failed, the session answers to an old name.</span>
+<span class="sd">    """</span>
+    <span class="n">created</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_created_ts"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"tmux_session_id"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">live</span><span class="o">.</span><span class="n">session_id</span><span class="p">:</span>
+        <span class="c1"># after a reboot another server may have the pid, and it numbers from $0 again</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">meta</span><span class="p">[</span><span class="s2">"tmux_server_pid"</span><span class="p">],</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"tmux_session_id"</span><span class="p">])</span> <span class="o">==</span> <span class="p">(</span>
+            <span class="n">live</span><span class="o">.</span><span class="n">server_pid</span><span class="p">,</span>
+            <span class="n">live</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+        <span class="p">)</span> <span class="ow">and</span> <span class="n">created</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">live</span><span class="o">.</span><span class="n">created</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">live</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">created</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">live</span><span class="o">.</span><span class="n">created</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">created</span><span class="p">))</span> <span class="o">&lt;=</span> <span class="mi">2</span>
+    <span class="k">return</span> <span class="n">live</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">created</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">live</span><span class="o">.</span><span class="n">created</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_server_runs</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the tmux server ``pid`` still runs: another program may have its pid now."""</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"nt"</span><span class="p">:</span>  <span class="c1"># there is no tmux there, and signal 0 is not a question</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">pid</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ProcessLookupError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
+            <span class="k">pass</span>  <span class="c1"># it is there, or that cannot be told</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">process_name</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">pid</span><span class="p">))</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="s2">"tmux"</span> <span class="ow">in</span> <span class="n">name</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_over</span><span class="p">(</span><span class="n">meta</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">live</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the archived session ``meta`` has ended, given the ``live`` ones of the tmux</span>
+<span class="sd">    server that was asked. A session of another server ends with that server: this one</span>
+<span class="sd">    cannot say anything of it."""</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_same</span><span class="p">(</span><span class="n">meta</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">server</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"tmux_server_pid"</span><span class="p">]</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">server_pid</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">server_pid</span><span class="p">}</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">server</span> <span class="ow">or</span> <span class="n">server</span> <span class="ow">in</span> <span class="n">asked</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_server_runs</span><span class="p">(</span><span class="n">server</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ids_of_live">
+<a class="viewcode-back" href="../../_autosummary/xa.archive.html#xa.ids_of_live">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ids_of_live</span><span class="p">(</span><span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Archive ids of the live tmux ``session`` (none when xa did not start it)."""</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">sid</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_index_alive</span><span class="p">(</span><span class="n">events</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">_same</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">session</span><span class="p">)]</span></div>
+
 
 
 <div class="viewcode-block" id="reconcile">
@@ -673,7 +763,9 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">reconcile</span><span class="p">(</span>
     <span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span>
     <span class="n">panes</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">FileStore</span><span class="p">,</span>
-    <span class="n">live_sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">],</span>
+    <span class="n">live_sessions</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span>
+        <span class="n">Iterable</span><span class="p">[</span><span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">],</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">]]]</span>
+    <span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">claude_home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_HOME</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
@@ -682,27 +774,35 @@
 <span class="sd">    Returns the list of freshly-emitted events (handy for tests). Idempotent:</span>
 <span class="sd">    calling twice with the same live list produces no new events the</span>
 <span class="sd">    second time.</span>
+
+<span class="sd">    ``live_sessions`` is best given as the function that asks (:func:`xa.tmux.known_sessions`):</span>
+<span class="sd">    it is called after the log is read, so a session started in between is not missing</span>
+<span class="sd">    from an older list, and its ``None`` (tmux did not answer) writes nothing, since a</span>
+<span class="sd">    ``gone`` event is never taken back. A session of another tmux server than the one</span>
+<span class="sd">    asked is gone only once that server is.</span>
 <span class="sd">    """</span>
     <span class="n">alive_by_id</span> <span class="o">=</span> <span class="n">_index_alive</span><span class="p">(</span><span class="n">events</span><span class="p">)</span>
-    <span class="n">live_by_name</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">created</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live_sessions</span><span class="p">}</span>
+    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">live_sessions</span><span class="p">):</span>
+        <span class="n">live_sessions</span> <span class="o">=</span> <span class="n">live_sessions</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">live_sessions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">live</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">live_sessions</span><span class="p">)</span>
+    <span class="n">live_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span><span class="p">}</span>
     <span class="n">emitted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
 
-    <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">alive_by_id</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">name</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
-        <span class="n">archived_tmux_ts</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_created_ts"</span><span class="p">)</span>
-        <span class="n">live_ts</span> <span class="o">=</span> <span class="n">live_by_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="n">suspects</span> <span class="o">=</span> <span class="p">{</span><span class="n">sid</span><span class="p">:</span> <span class="n">m</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">alive_by_id</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">_is_over</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">live</span><span class="p">)}</span>
+    <span class="k">if</span> <span class="n">suspects</span><span class="p">:</span>  <span class="c1"># one may have been renamed, or written off, while tmux answered</span>
+        <span class="n">now</span> <span class="o">=</span> <span class="n">_index_alive</span><span class="p">(</span><span class="n">events</span><span class="p">)</span>
+        <span class="n">suspects</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">sid</span><span class="p">:</span> <span class="n">now</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">suspects</span> <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">now</span> <span class="ow">and</span> <span class="n">_is_over</span><span class="p">(</span><span class="n">now</span><span class="p">[</span><span class="n">sid</span><span class="p">],</span> <span class="n">live</span><span class="p">)</span>
+        <span class="p">}</span>
 
+    <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">suspects</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
         <span class="c1"># A session is "gone" if (a) no tmux session with that name exists,</span>
         <span class="c1"># or (b) a tmux session with that name exists but was created at a</span>
         <span class="c1"># different timestamp (the original died and got replaced).</span>
-        <span class="n">replaced</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">live_ts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">archived_tmux_ts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">live_ts</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">archived_tmux_ts</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">2</span>
-        <span class="p">)</span>
-        <span class="n">is_gone</span> <span class="o">=</span> <span class="n">live_ts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">replaced</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_gone</span><span class="p">:</span>
-            <span class="k">continue</span>
+        <span class="n">replaced</span> <span class="o">=</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">live_names</span>
 
         <span class="n">insp</span> <span class="o">=</span> <span class="n">_inspect_pane</span><span class="p">(</span><span class="n">panes</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span>
         <span class="n">death_ts</span><span class="p">,</span> <span class="n">pane_kind</span> <span class="o">=</span> <span class="n">insp</span><span class="o">.</span><span class="n">death_ts</span><span class="p">,</span> <span class="n">insp</span><span class="o">.</span><span class="n">kind</span>
@@ -845,6 +945,8 @@
             <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
             <span class="n">rec</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span>
             <span class="n">rec</span><span class="p">[</span><span class="s2">"created"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"renamed"</span><span class="p">:</span>
+            <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"url_acquired"</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">):</span>
                 <span class="n">rec</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span>
@@ -920,7 +1022,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=4af9b32f"></script>
+</div><script src="../../_static/documentation_options.js?v=6264e773"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -333,7 +333,7 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.list_sessions" title="xa.list_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_sessions</span></code></a>(*[, hosts, project, ...])</p></td>
 <td><p>Return sessions sorted by recency (live first, then newest-modified).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.resume" title="xa.resume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume</span></code></a>(session, *[, cwd, name, hosts])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.resume" title="xa.resume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume</span></code></a>(session, *[, cwd, name, hosts, ...])</p></td>
 <td><p>Resume a transcript / archived session on its originating host, as it was launched.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.default_events_store" title="xa.default_events_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_events_store</span></code></a>([state_dir])</p></td>
@@ -342,8 +342,8 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.default_pane_store" title="xa.default_pane_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_pane_store</span></code></a>([state_dir])</p></td>
 <td><p>Per-session pane logs at <code class="docutils literal notranslate"><span class="pre">&lt;state_dir&gt;/panes/&lt;id&gt;.log</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">append_created</span></code>(events, *, id, name, cwd, ...)</p></td>
-<td><p></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.append_created" title="xa.append_created"><code class="xref py py-obj docutils literal notranslate"><span class="pre">append_created</span></code></a>(events, *, id, name, cwd, ...)</p></td>
+<td><p>Record a session that started.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">append_gone</span></code>(events, *, id, name, reason[, ...])</p></td>
 <td><p></p></td>
@@ -680,6 +680,18 @@ from it alone. Callers should corroborate against pane-log tails.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="xa.append_created">
+<span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">append_created</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">events</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_bin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_created_ts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pane_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resumed_from</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resumed_claude_session_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_server_pid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_session_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/archive.html#append_created"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.append_created" title="Link to this definition">¶</a></dt>
+<dd><p>Record a session that started. <code class="docutils literal notranslate"><span class="pre">tmux_server_pid</span></code> and <code class="docutils literal notranslate"><span class="pre">tmux_session_id</span></code> say which
+one it is (<a class="reference internal" href="xa.tmux.html#xa.tmux.TmuxSession" title="xa.tmux.TmuxSession"><code class="xref py py-class docutils literal notranslate"><span class="pre">xa.tmux.TmuxSession</span></code></a>), whatever it is called later.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="xa.append_hidden">
 <span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">append_hidden</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">events</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hidden</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/archive.html#append_hidden"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.append_hidden" title="Link to this definition">¶</a></dt>
 <dd><p>Mark an archived session as hidden (or un-hide it).</p>
@@ -982,6 +994,11 @@ limitation, so we accept it.</p>
 <p>Returns the list of freshly-emitted events (handy for tests). Idempotent:
 calling twice with the same live list produces no new events the
 second time.</p>
+<p><code class="docutils literal notranslate"><span class="pre">live_sessions</span></code> is best given as the function that asks (<a class="reference internal" href="xa.tmux.html#xa.tmux.known_sessions" title="xa.tmux.known_sessions"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.tmux.known_sessions()</span></code></a>):
+it is called after the log is read, so a session started in between is not missing
+from an older list, and its <code class="docutils literal notranslate"><span class="pre">None</span></code> (tmux did not answer) writes nothing, since a
+<code class="docutils literal notranslate"><span class="pre">gone</span></code> event is never taken back. A session of another tmux server than the one
+asked is gone only once that server is.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
@@ -1016,7 +1033,7 @@ Fallback: regex-scrape <code class="docutils literal notranslate"><span class="p
 
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.resume">
-<span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">resume</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hosts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">opts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#resume"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.resume" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">resume</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hosts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive_store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pane_store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">opts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#resume"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.resume" title="Link to this definition">¶</a></dt>
 <dd><p>Resume a transcript / archived session on its originating host, as it was launched.</p>
 <p>Whatever the caller leaves unset comes from the transcript
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">launch_opts()</span></code>): the cwd it was started in, its model when that differs
@@ -1026,7 +1043,10 @@ started with <code class="docutils literal notranslate"><span class="pre">--dang
 fact had to be dropped (bypass refused to root), the result’s <code class="docutils literal notranslate"><span class="pre">warning</span></code>
 says so.</p>
 <p>Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way.</p>
+its own xa reads its own transcript the same way. So it is with <code class="docutils literal notranslate"><span class="pre">archive_store</span></code> and
+<code class="docutils literal notranslate"><span class="pre">pane_store</span></code>, where a resume on this machine is recorded (see
+<a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.spawn_session" title="xa.claude_cli.spawn_session"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.claude_cli.spawn_session()</span></code></a>): only for a pane in tmux, the only one
+<a class="reference internal" href="xa.archive.html#xa.archive.reconcile" title="xa.archive.reconcile"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.archive.reconcile()</span></code></a> can ask about.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.SpawnResult" title="xa.claude_cli.SpawnResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SpawnResult</span></code></a></span></p>
@@ -1277,6 +1297,7 @@ should use <code class="docutils literal notranslate"><span class="pre">iter_tra
 <li><a class="reference internal" href="#xa.SpawnResult"><code class="docutils literal notranslate"><span class="pre">SpawnResult</span></code></a></li>
 <li><a class="reference internal" href="#xa.TranscriptForensics"><code class="docutils literal notranslate"><span class="pre">TranscriptForensics</span></code></a></li>
 <li><a class="reference internal" href="#xa.TranscriptMeta"><code class="docutils literal notranslate"><span class="pre">TranscriptMeta</span></code></a></li>
+<li><a class="reference internal" href="#xa.append_created"><code class="docutils literal notranslate"><span class="pre">append_created()</span></code></a></li>
 <li><a class="reference internal" href="#xa.append_hidden"><code class="docutils literal notranslate"><span class="pre">append_hidden()</span></code></a></li>
 <li><a class="reference internal" href="#xa.append_label"><code class="docutils literal notranslate"><span class="pre">append_label()</span></code></a></li>
 <li><a class="reference internal" href="#xa.classify_death"><code class="docutils literal notranslate"><span class="pre">classify_death()</span></code></a></li>
@@ -1318,7 +1339,7 @@ should use <code class="docutils literal notranslate"><span class="pre">iter_tra
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=4af9b32f"></script>
+</div><script src="../_static/documentation_options.js?v=6264e773"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

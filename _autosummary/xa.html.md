@@ -23,10 +23,10 @@ xa — tools for managing remote Claude Code sessions.
 | [`iter_local_sessions`](#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                                    |
 | [`kill_session`](#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                                  |
 | [`list_sessions`](#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                                          |
-| [`resume`](#xa.resume)(session, \*[, cwd, name, hosts])            | Resume a transcript / archived session on its originating host, as it was launched.                            |
+| [`resume`](#xa.resume)(session, \*[, cwd, name, hosts, ...])       | Resume a transcript / archived session on its originating host, as it was launched.                            |
 | [`default_events_store`](#xa.default_events_store)([state_dir])                  | The event log at `<state_dir>/events.jsonl`.                                                                   |
 | [`default_pane_store`](#xa.default_pane_store)([state_dir])                    | Per-session pane logs at `<state_dir>/panes/<id>.log`.                                                         |
-| `append_created`(events, \*, id, name, cwd, ...)                                                    |                                                                                                                |
+| [`append_created`](#xa.append_created)(events, \*, id, name, cwd, ...)     | Record a session that started.                                                                                 |
 | `append_gone`(events, \*, id, name, reason[, ...])                                                  |                                                                                                                |
 | [`append_hidden`](#xa.append_hidden)(events, \*, id, hidden)              | Mark an archived session as hidden (or un-hide it).                                                            |
 | [`append_label`](#xa.append_label)(events, \*, id, label)                | Set or clear a user-supplied display label for a session.                                                      |
@@ -233,6 +233,14 @@ from it alone. Callers should corroborate against pane-log tails.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Summary of a transcript JSONL, cheap enough to compute for listings.
+
+### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None)
+
+Record a session that started. `tmux_server_pid` and `tmux_session_id` say which
+one it is ([`xa.tmux.TmuxSession`](xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### xa.append_hidden(events, `*`, id, hidden)
 
@@ -470,6 +478,12 @@ Returns the list of freshly-emitted events (handy for tests). Idempotent:
 calling twice with the same live list produces no new events the
 second time.
 
+`live_sessions` is best given as the function that asks ([`xa.tmux.known_sessions()`](xa.tmux.html.md#xa.tmux.known_sessions)):
+it is called after the log is read, so a session started in between is not missing
+from an older list, and its `None` (tmux did not answer) writes nothing, since a
+`gone` event is never taken back. A session of another tmux server than the one
+asked is gone only once that server is.
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
@@ -491,7 +505,7 @@ Fallback: regex-scrape `capture-pane` output for the full URL.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
 
-### xa.resume(session, `*`, cwd=None, name=None, hosts=None, \*\*opts)
+### xa.resume(session, `*`, cwd=None, name=None, hosts=None, archive_store=None, pane_store=None, \*\*opts)
 
 Resume a transcript / archived session on its originating host, as it was launched.
 
@@ -504,7 +518,10 @@ fact had to be dropped (bypass refused to root), the result’s `warning`
 says so.
 
 Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way.
+its own xa reads its own transcript the same way. So it is with `archive_store` and
+`pane_store`, where a resume on this machine is recorded (see
+[`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session)): only for a pane in tmux, the only one
+[`xa.archive.reconcile()`](xa.archive.html.md#xa.archive.reconcile) can ask about.
 
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)

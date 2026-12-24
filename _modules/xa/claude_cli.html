@@ -278,6 +278,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
@@ -864,13 +865,17 @@
     <span class="n">address</span> <span class="o">=</span> <span class="n">panes</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">shell_cmd</span><span class="p">)</span>
     <span class="n">pane_log</span> <span class="o">=</span> <span class="n">pane_log_path</span> <span class="ow">or</span> <span class="n">ctx_pane_log</span>
     <span class="k">if</span> <span class="n">pane_log</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">pane_log</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
+            <span class="n">pane_log</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">panes</span><span class="o">.</span><span class="n">stream_to_file</span><span class="p">(</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span><span class="p">,</span> <span class="n">pane_log</span><span class="p">)</span>
-        <span class="k">except</span> <span class="n">pn</span><span class="o">.</span><span class="n">PaneUnsupported</span><span class="p">:</span>
-            <span class="n">pane_log</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># a provider that cannot stream: no pane log</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">pn</span><span class="o">.</span><span class="n">PaneUnsupported</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
+            <span class="c1"># the provider cannot stream, the folder cannot be made, or the pane is</span>
+            <span class="c1"># gone or did not answer: the session was started all the same</span>
+            <span class="n">pane_log</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">ctx</span><span class="o">.</span><span class="n">emit_created</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">pane_log</span><span class="o">=</span><span class="n">pane_log</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
+        <span class="c1"># the session runs by now: a log that cannot be written must not lose it</span>
+        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+            <span class="n">ctx</span><span class="o">.</span><span class="n">emit_created</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">pane_log</span><span class="o">=</span><span class="n">pane_log</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
 
     <span class="n">warnings</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">hard_skips</span> <span class="o">=</span> <span class="p">[</span>
@@ -973,12 +978,13 @@
         <span class="n">attention</span><span class="o">=</span><span class="n">attention</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">archive_ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">url</span><span class="p">:</span>
-        <span class="n">pending</span><span class="o">.</span><span class="n">archive_ctx</span><span class="o">.</span><span class="n">emit_url_acquired</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-            <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
-            <span class="n">claude_session_id</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span>
-            <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+            <span class="n">pending</span><span class="o">.</span><span class="n">archive_ctx</span><span class="o">.</span><span class="n">emit_url_acquired</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
+                <span class="n">claude_session_id</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span>
+                <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span>
+            <span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
 
 
@@ -1000,19 +1006,19 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">archive</span> <span class="k">as</span> <span class="n">arch</span>  <span class="c1"># local import to avoid cycle</span>
 
-        <span class="n">tmux_ts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
-                <span class="n">tmux_ts</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">created</span>
-                <span class="k">break</span>
+        <span class="n">listed</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)}</span>
+        <span class="c1"># an older tmux writes "_" for the "." and ":" of a name</span>
+        <span class="n">pane</span> <span class="o">=</span> <span class="n">listed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="n">listed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[.:]"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
         <span class="n">arch</span><span class="o">.</span><span class="n">append_created</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">events_store</span><span class="p">,</span>
             <span class="nb">id</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_id</span><span class="p">,</span>
             <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
             <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
             <span class="n">claude_bin</span><span class="o">=</span><span class="n">DEFAULT_CLAUDE_BIN</span><span class="p">,</span>
-            <span class="n">tmux_created_ts</span><span class="o">=</span><span class="n">tmux_ts</span><span class="p">,</span>
+            <span class="n">tmux_created_ts</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">created</span> <span class="k">if</span> <span class="n">pane</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">pane_log</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">pane_log</span><span class="p">)</span> <span class="k">if</span> <span class="n">pane_log</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">tmux_server_pid</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">server_pid</span> <span class="k">if</span> <span class="n">pane</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">tmux_session_id</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">session_id</span> <span class="k">if</span> <span class="n">pane</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">emit_url_acquired</span><span class="p">(</span>
@@ -1207,7 +1213,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=4af9b32f"></script>
+</div><script src="../../_static/documentation_options.js?v=6264e773"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

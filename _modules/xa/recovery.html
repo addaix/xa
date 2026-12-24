@@ -578,6 +578,8 @@
     <span class="n">auto_remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">permission_mode</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">euid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">archive_store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">pane_store</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Resumed</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Resume every candidate in its own tmux session, each as it was launched.</span>
 
@@ -587,7 +589,8 @@
 <span class="sd">    it is showing (``needs_trust`` for a folder the account has not trusted,</span>
 <span class="sd">    ``needs_login``, ...) in ``result.attention``, rather than a hang.</span>
 <span class="sd">    ``permission_mode`` overrides every candidate's recorded mode (``''``:</span>
-<span class="sd">    claude's default).</span>
+<span class="sd">    claude's default). ``archive_store`` / ``pane_store`` record each one, as</span>
+<span class="sd">    :func:`xa.claude_cli.spawn_session` does.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux</span> <span class="k">as</span> <span class="n">tm</span>
@@ -619,6 +622,8 @@
                 <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">,</span>
                 <span class="n">url_timeout_sec</span><span class="o">=</span><span class="n">url_timeout_sec</span><span class="p">,</span>
                 <span class="n">auto_remote_control</span><span class="o">=</span><span class="n">auto_remote_control</span><span class="p">,</span>
+                <span class="n">archive_store</span><span class="o">=</span><span class="n">archive_store</span><span class="p">,</span>
+                <span class="n">pane_store</span><span class="o">=</span><span class="n">pane_store</span><span class="p">,</span>
                 <span class="o">**</span><span class="n">opts</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
@@ -657,7 +662,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=4af9b32f"></script>
+</div><script src="../../_static/documentation_options.js?v=6264e773"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
