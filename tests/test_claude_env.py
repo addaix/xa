@@ -82,9 +82,7 @@ def test_telemetry_adds_its_variables_and_never_the_headers():
     joined = " ".join(toks)
     assert "c2VjcmV0" not in joined and "OTEL_EXPORTER_OTLP_HEADERS" not in joined
     assert "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces" in toks
-    assert (
-        "CLAUDE_CODE_ENABLE_TELEMETRY=1" in toks
-    )  # stated, not unset as an inherited CLAUDE* name
+    assert "CLAUDE_CODE_ENABLE_TELEMETRY=1" in toks  # stated, not unset as an inherited CLAUDE* name
     assert "OTEL_LOG_TOOL_CONTENT=1" in toks
     assert "OTEL_RESOURCE_ATTRIBUTES=fleet.corpus=g%20ai,k=a%2Cb" in toks
     assert "OTEL_TRACES_EXPORT_INTERVAL=2000" in toks
@@ -147,6 +145,7 @@ def test_another_accounts_ant_profile_does_not_follow_a_switch() -> None:
         "CLAUDE_CODE_OAUTH_SCOPES",
         "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
         "ANTHROPIC_FOUNDRY_API_KEY",
+        "ANTHROPIC_IDENTITY_TOKEN",
         "ANTHROPIC_IDENTITY_TOKEN_FILE",
         "ANTHROPIC_FEDERATION_RULE_ID",
     ],
@@ -178,3 +177,9 @@ def test_a_dropped_name_is_unset_unless_it_is_inherited_after_all() -> None:
     assert "ANTHROPIC_API_KEY" in _unset(cenv.env_prefix(env, environ={}))
     assert "ANTHROPIC_API_KEY" not in _unset(cenv.env_prefix(env, environ={}, drop=()))
     assert "ANTHROPIC_API_KEY" in _unset(cenv.env_prefix({}, environ={}, drop=()))
+
+
+@pytest.mark.parametrize("name", [*cenv.CREDENTIAL_VARS, *cenv.DROPPED_VARS])
+def test_a_credential_named_in_drop_is_unset(name) -> None:
+    """#67: ``drop`` means the shell's own copy goes too, whichever list names it."""
+    assert name in _unset(cenv.env_prefix({name: "value-a"}, environ={}, drop=(name,)))
