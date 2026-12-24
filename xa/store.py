@@ -25,6 +25,19 @@ from typing import Iterator, Optional
 DEFAULT_STATE_DIR = Path(os.environ.get("XA_STATE_DIR") or Path.home() / ".xa")
 
 
+def _limit_from_env(name: str, default_mb: float) -> int:
+    """The bytes of the MB that ``name`` holds; the default when it is not a number."""
+    try:
+        return int(float(os.environ[name]) * 1024 * 1024)
+    except (KeyError, ValueError, OverflowError):
+        return int(default_mb * 1024 * 1024)
+
+
+#: The bytes a pane log may hold while its session runs (``XA_PANE_LOG_MAX_MB``; 0: no
+#: limit). What reads one reads its end.
+PANE_LOG_LIMIT = _limit_from_env("XA_PANE_LOG_MAX_MB", 8)
+
+
 _KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
@@ -118,6 +131,31 @@ class FileStore:
             return self._path_for(key).stat().st_size
         except (KeyError, FileNotFoundError):
             return 0
+
+    def keep_end(self, key: str, *, limit: int) -> bool:
+        """Cut a file of more than ``limit`` bytes down to the last half of that.
+
+        In place, since a program may be appending to it (what it writes in the instant
+        between the reading and the cut is lost). The time of the last write stays: for a
+        session that ended, it is when.
+
+        >>> import tempfile
+        >>> with tempfile.TemporaryDirectory() as td:
+        ...     files = FileStore(Path(td))
+        ...     files['a'] = b'one two three'
+        ...     files.keep_end('a', limit=100), files.keep_end('a', limit=10), files['a']
+        (False, True, b'three')
+        """
+        with self._path_for(key).open("a+b") as f:  # every write goes to the end
+            before = os.fstat(f.fileno())
+            if limit <= 0 or before.st_size <= limit:
+                return False
+            f.seek(-(limit // 2), os.SEEK_END)
+            end = f.read()
+            f.truncate(0)
+            f.write(end)
+        os.utime(f.name, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return True
 
     def mtime(self, key: str) -> Optional[float]:
         try:

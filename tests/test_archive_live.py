@@ -646,3 +646,73 @@ def test_what_a_pane_showed_is_its_owners_only(stores, tmp_path, monkeypatch):
 @pytest.mark.parametrize("off, gone", [(-3, True), (-2, False), (2, False), (3, True)])
 def test_an_event_without_ids_is_matched_within_two_seconds(archived, off, gone):
     assert bool(arch.reconcile(*archived, [_live("old", created=1000 + off)])) == gone
+
+
+# --- the size of the pane logs ----------------------------------------------------------
+
+
+def test_the_log_of_a_running_session_keeps_its_end(archived, monkeypatch):
+    events, panes = archived
+    monkeypatch.setattr(st, "PANE_LOG_LIMIT", 100)
+    panes["a"] = b"x" * 80 + b"y" * 50
+    panes["b"] = b"z" * 200  # not a running session's: written off before, or not ours
+    path = panes.path_for("a")
+    path.chmod(0o600)
+    os.utime(path, (1000, 2000))
+    with path.open("ab") as writer:  # as tmux's own: it never closes
+        assert arch.reconcile(events, panes, lambda: None) == []
+        assert panes["a"] == b"y" * 50 and len(panes["b"]) == 200
+        assert panes.mtime("a") == 2000  # when the session last wrote, not when it was cut
+        assert os.name == "nt" or path.stat().st_mode & 0o777 == 0o600
+        writer.write(b"after")
+        writer.flush()
+    assert panes["a"] == b"y" * 50 + b"after"
+
+
+def test_the_end_of_a_session_is_still_told_from_a_log_that_was_cut(
+    archived, monkeypatch
+):
+    events, panes = archived
+    monkeypatch.setattr(st, "PANE_LOG_LIMIT", 100)
+    panes["a"] = b"x" * 200 + arch._CLEAN_EXIT_MARKER.encode()
+    os.utime(panes.path_for("a"), (1000, 2000))
+    (gone,) = arch.reconcile(events, panes, [])
+    assert gone["reason"] == "clean_exit" and gone["death_ts"] == 2000
+    panes["a"] = b"x" * 200  # written off now: left alone
+    arch.reconcile(events, panes, [])
+    assert len(panes["a"]) == 200
+
+
+@pytest.mark.parametrize("limit", [0, 100, 130])
+def test_a_log_within_the_limit_or_without_one_is_left_whole(archived, limit):
+    events, panes = archived
+    arch.limit_pane_logs(events, panes, limit=limit)  # no log at all
+    assert "a" not in panes
+    panes["a"] = b"x" * 130
+    arch.limit_pane_logs(events, panes, limit=limit)
+    assert len(panes["a"]) == (50 if limit == 100 else 130)
+
+
+@pytest.mark.parametrize(
+    "value, limit",
+    [(None, 8 << 20), ("0", 0), ("0.5", 1 << 19), ("lots", 8 << 20), ("inf", 8 << 20)],
+)
+def test_the_limit_is_read_from_the_environment(monkeypatch, value, limit):
+    monkeypatch.delenv("XA_TEST_MB", raising=False)
+    if value is not None:
+        monkeypatch.setenv("XA_TEST_MB", value)
+    assert st._limit_from_env("XA_TEST_MB", 8) == limit
+
+
+def test_starting_a_session_keeps_the_other_logs_to_their_limit(
+    archived, monkeypatch, tmp_path
+):
+    events, panes = archived
+    panes["a"] = b"x" * 200
+    monkeypatch.setattr(st, "PANE_LOG_LIMIT", 100)
+    monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+    monkeypatch.setattr(tm, "new_session", lambda *a, **k: None)
+    monkeypatch.setattr(tm, "pipe_pane_to_file", lambda *a, **k: None)
+    monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
+    ccli.prepare_spawn("n", cwd=str(tmp_path), archive_store=events, pane_store=panes)
+    assert len(panes["a"]) == 50

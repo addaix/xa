@@ -30,6 +30,7 @@ Death-reason taxonomy (most specific wins):
 
 from __future__ import annotations
 
+import contextlib
 import os
 import time
 from dataclasses import dataclass
@@ -476,6 +477,19 @@ def ids_of_live(events: st.JsonLinesStore, session: tm.TmuxSession) -> list[str]
     return [sid for sid, m in _index_alive(events).items() if _same(m, session)]
 
 
+def limit_pane_logs(
+    events: st.JsonLinesStore, panes: st.FileStore, *, limit: Optional[int] = None
+) -> None:
+    """Keep the end of each running session's pane log that has grown past ``limit``
+    (default :data:`xa.store.PANE_LOG_LIMIT`). The log of a session that has been written
+    off is not touched again."""
+    limit = st.PANE_LOG_LIMIT if limit is None else limit
+    for sid in _index_alive(events):
+        if panes.size(sid) > limit > 0:
+            with contextlib.suppress(OSError):
+                panes.keep_end(sid, limit=limit)
+
+
 def reconcile(
     events: st.JsonLinesStore,
     panes: st.FileStore,
@@ -498,7 +512,11 @@ def reconcile(
     ``gone`` event is never taken back. A session of another tmux server than the one
     asked is gone only once that server is. An empty list does not name its server, so
     ``empty_server_pid`` asks for one that says it has no session.
+
+    The pane logs of the sessions that ran until now are kept to their limit too
+    (:func:`limit_pane_logs`).
     """
+    limit_pane_logs(events, panes)
     alive_by_id = _index_alive(events)
     if callable(live_sessions):
         live_sessions = live_sessions()

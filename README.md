@@ -325,7 +325,7 @@ xa pick
 | `xa resume --since-shutdown [--apply]` | List the sessions alive at the last shutdown; `--apply` resumes them all |
 | `xa kill <id>` | End a live session |
 | `xa archive list` | Postmortem of every session `xa` started in tmux (`spawn`, `fork`, `resume`, the web page) |
-| `xa archive log <id>` | Raw pane log |
+| `xa archive log <id>` | Raw pane log (the end of it, once it passed 8 MB while the session ran: `XA_PANE_LOG_MAX_MB`, 0 for no limit) |
 | `xa archive forensics <id>` | Death reason + last tool use |
 | `xa sync [--host H]` | Refresh SSH-host caches |
 | `xa serve …` | Run the HTTP service (secure-by-default) |
