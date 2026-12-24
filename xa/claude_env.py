@@ -397,6 +397,20 @@ def _resolved(home) -> Path:
     return Path(home).expanduser().resolve()
 
 
+def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
+    """The names of :data:`CREDENTIAL_VARS` that ``environ`` (default ``os.environ``) holds
+    for another account than ``home``'s: none when ``environ``'s own home is ``home``.
+
+    >>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
+    >>> foreign_credentials('/h/b', environ=mine), foreign_credentials('/h/a', environ=mine)
+    (['CLAUDE_CODE_OAUTH_TOKEN'], [])
+    """
+    environ = os.environ if environ is None else environ
+    if _resolved(home) == _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME):
+        return []
+    return [k for k in CREDENTIAL_VARS if environ.get(k)]
+
+
 def child_env(
     environ: Optional[dict] = None,
     *,
