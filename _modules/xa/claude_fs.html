@@ -267,7 +267,8 @@
 <span></span><span class="sd">"""Pure filesystem view of ``~/.claude/``.</span>
 
 <span class="sd">This layer reads Claude Code's on-disk state and nothing else: no tmux, no</span>
-<span class="sd">subprocess, no network. It is the substrate every higher layer of ``xa``</span>
+<span class="sd">network, and no subprocess but one ``ps`` where there is no ``/proc`` (macOS), to</span>
+<span class="sd">tell whether a pid is claude. It is the substrate every higher layer of ``xa``</span>
 <span class="sd">reads from.</span>
 
 <span class="sd">What lives under ``~/.claude/`` (as of Claude Code 2.x):</span>
@@ -294,6 +295,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span>
@@ -606,6 +608,41 @@
 <span class="n">_JS_RUNTIME_COMMS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"node"</span><span class="p">,</span> <span class="s2">"nodejs"</span><span class="p">,</span> <span class="s2">"bun"</span><span class="p">})</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One ``ps`` column of ``pid``; '' when ``ps`` cannot say."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">),</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2">="</span><span class="p">],</span>
+            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">,</span>
+            <span class="n">timeout</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_process_name</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The name of ``pid``'s program: ``/proc`` where there is one, else ``ps``, whose</span>
+<span class="sd">    ``comm`` is a path on macOS."""</span>
+    <span class="k">if</span> <span class="n">proc_root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">_proc_comm</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="s2">"comm"</span><span class="p">)</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_process_argv</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The arguments of ``pid`` (``ps`` gives one line, so there they are its words)."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">proc_root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc_root</span> <span class="o">/</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"cmdline"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">a</span><span class="p">]</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_looks_like_claude</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">_PROC_ROOT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Identity check for pre-``procStart`` ephemeral files.</span>
 
@@ -615,16 +652,12 @@
 <span class="sd">    *basename* is exactly ``claude`` (a bare substring would</span>
 <span class="sd">    false-positive on e.g. ``vim ~/notes/claude`` or ``test_claude_fs.py``).</span>
 <span class="sd">    """</span>
-    <span class="n">comm</span> <span class="o">=</span> <span class="n">_proc_comm</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
+    <span class="n">comm</span> <span class="o">=</span> <span class="n">_process_name</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">comm</span> <span class="o">==</span> <span class="s2">"claude"</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>
     <span class="k">if</span> <span class="n">comm</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_JS_RUNTIME_COMMS</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">raw</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc_root</span> <span class="o">/</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"cmdline"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">argv</span> <span class="o">=</span> <span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">a</span><span class="p">)</span>
+    <span class="n">argv</span> <span class="o">=</span> <span class="n">_process_argv</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"claude"</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">)</span>
 
 
@@ -1109,7 +1142,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e3b9c749"></script>
+</div><script src="../../_static/documentation_options.js?v=4af9b32f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

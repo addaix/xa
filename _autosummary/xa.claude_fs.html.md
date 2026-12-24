@@ -3,7 +3,8 @@
 Pure filesystem view of `~/.claude/`.
 
 This layer reads Claude Code’s on-disk state and nothing else: no tmux, no
-subprocess, no network. It is the substrate every higher layer of `xa`
+network, and no subprocess but one `ps` where there is no `/proc` (macOS), to
+tell whether a pid is claude. It is the substrate every higher layer of `xa`
 reads from.
 
 What lives under `~/.claude/` (as of Claude Code 2.x):

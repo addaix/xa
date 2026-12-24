@@ -496,7 +496,8 @@ them from their file when the pane starts: the line holds the expression, not th
 <p>Liveness (<a class="reference internal" href="xa.claude_fs.html#xa.claude_fs.ephemeral_session_alive" title="xa.claude_fs.ephemeral_session_alive"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.claude_fs.ephemeral_session_alive()</span></code></a>) proves a
 process exists; this proves it is actually a claude, so a stale
 ephemeral file whose pid got recycled can never direct a kill at an
-unrelated process. Uses <code class="docutils literal notranslate"><span class="pre">/proc</span></code> where available, <code class="docutils literal notranslate"><span class="pre">ps</span></code> otherwise.</p>
+unrelated process. The same check as <a class="reference internal" href="#xa.claude_cli.find_claude_pid" title="xa.claude_cli.find_claude_pid"><code class="xref py py-func docutils literal notranslate"><span class="pre">find_claude_pid()</span></code></a>’s: <code class="docutils literal notranslate"><span class="pre">/proc</span></code> where
+available, <code class="docutils literal notranslate"><span class="pre">ps</span></code> otherwise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
@@ -745,7 +746,7 @@ dropped is a gap Claude Code genuinely leaves open.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=e3b9c749"></script>
+</div><script src="../_static/documentation_options.js?v=4af9b32f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T06:16:01Z",
+  "built_at": "2026-12-24T06:36:15Z",
   "package": {
     "name": "xa",
-    "version": "0.1.38",
+    "version": "0.1.39",
     "display_name": "xa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "de133d33f70fcf23974ecbc51d705a424a1e76c6",
-    "short_commit": "de133d3",
+    "commit": "efde6a03f361f045937e4c457e32b05d0187356d",
+    "short_commit": "efde6a0",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/de133d33f70fcf23974ecbc51d705a424a1e76c6",
+    "commit_url": "https://github.com/addaix/xa/commit/efde6a03f361f045937e4c457e32b05d0187356d",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "de133d33f70fcf23974ecbc51d705a424a1e76c6",
+    "sha": "efde6a03f361f045937e4c457e32b05d0187356d",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51524683027",
-    "run_url": "https://github.com/addaix/xa/actions/runs/51524683027",
+    "run_id": "51527809509",
+    "run_url": "https://github.com/addaix/xa/actions/runs/51527809509",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.39",
+    "latest": "0.1.40",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout de133d33f70fcf23974ecbc51d705a424a1e76c6\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout efde6a03f361f045937e4c457e32b05d0187356d\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.38) is behind the latest release on PyPI (0.1.39): `pip install xa` gives newer code than these docs describe."
+      "The documented version (0.1.39) is behind the latest release on PyPI (0.1.40): `pip install xa` gives newer code than these docs describe."
     ]
   }
 }

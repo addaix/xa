@@ -1,4 +1,4 @@
-> built 2026-12-24 06:16 UTC from de133d3 (main) · xa 0.1.38. Details: build_info.json
+> built 2026-12-24 06:36 UTC from efde6a0 (main) · xa 0.1.39. Details: build_info.json
 
 # index.html.md
 
@@ -1436,7 +1436,8 @@ Portable positive identity check — used before ever signaling a pid.
 Liveness ([`xa.claude_fs.ephemeral_session_alive()`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.ephemeral_session_alive)) proves a
 process exists; this proves it is actually a claude, so a stale
 ephemeral file whose pid got recycled can never direct a kill at an
-unrelated process. Uses `/proc` where available, `ps` otherwise.
+unrelated process. The same check as [`find_claude_pid()`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.find_claude_pid)’s: `/proc` where
+available, `ps` otherwise.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -1957,7 +1958,8 @@ would refuse it at startup, invisibly, behind tmux.
 Pure filesystem view of `~/.claude/`.
 
 This layer reads Claude Code’s on-disk state and nothing else: no tmux, no
-subprocess, no network. It is the substrate every higher layer of `xa`
+network, and no subprocess but one `ps` where there is no `/proc` (macOS), to
+tell whether a pid is claude. It is the substrate every higher layer of `xa`
 reads from.
 
 What lives under `~/.claude/` (as of Claude Code 2.x):
@@ -5172,18 +5174,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 06:16 UTC** from commit de133d3 on branch main, for **xa 0.1.38** (from pyproject.toml).
+This documentation was built on **2026-12-24 06:36 UTC** from commit efde6a0 on branch main, for **xa 0.1.39** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.38) is behind the latest release on PyPI (0.1.39): `pip install xa` gives newer code than these docs describe.
+- The documented version (0.1.39) is behind the latest release on PyPI (0.1.40): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | de133d33f70fcf23974ecbc51d705a424a1e76c6 |
+| Commit              | efde6a03f361f045937e4c457e32b05d0187356d |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5194,9 +5196,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51524683027                                                                   |
+| Run          | 51527809509                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | de133d33f70fcf23974ecbc51d705a424a1e76c6 (in the history of the built commit) |
+| Event commit | efde6a03f361f045937e4c457e32b05d0187356d (in the history of the built commit) |
 
 ## Tools
 
@@ -5221,13 +5223,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.39, newer than the documented version (0.1.38).
+Latest release: 0.1.40, newer than the documented version (0.1.39).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout de133d33f70fcf23974ecbc51d705a424a1e76c6
+git checkout efde6a03f361f045937e4c457e32b05d0187356d
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

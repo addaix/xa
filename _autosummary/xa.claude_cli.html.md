@@ -158,7 +158,8 @@ Portable positive identity check — used before ever signaling a pid.
 Liveness ([`xa.claude_fs.ephemeral_session_alive()`](xa.claude_fs.html.md#xa.claude_fs.ephemeral_session_alive)) proves a
 process exists; this proves it is actually a claude, so a stale
 ephemeral file whose pid got recycled can never direct a kill at an
-unrelated process. Uses `/proc` where available, `ps` otherwise.
+unrelated process. The same check as [`find_claude_pid()`](#xa.claude_cli.find_claude_pid)’s: `/proc` where
+available, `ps` otherwise.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
