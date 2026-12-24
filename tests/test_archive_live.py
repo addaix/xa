@@ -713,15 +713,17 @@ def test_the_limit_has_the_name_and_the_size_the_readme_gives():
         assert int(out.stdout) == limit
 
 
-def _before(monkeypatch, method, hook):
-    """Call ``hook`` just before a file opened from now on does ``method``."""
+def _around(monkeypatch, method, before, after=lambda: None):
+    """Call these two around ``method`` of a file opened from now on."""
 
     class Hooked(io.BufferedRandom):
         pass
 
     def then(self, *args):
-        hook()
-        return getattr(io.BufferedRandom, method)(self, *args)
+        before()
+        done = getattr(io.BufferedRandom, method)(self, *args)
+        after()
+        return done
 
     setattr(Hooked, method, then)
     monkeypatch.setattr(
@@ -730,14 +732,18 @@ def _before(monkeypatch, method, hook):
 
 
 def test_a_log_is_never_empty_while_it_is_cut(archived, monkeypatch):
-    """Stopped just before the rest goes, by a kill say, it still has its end."""
+    """Stopped on either side of the cut, by a kill say, it still has its end."""
     _, panes = archived
     panes["a"] = b"x" * 80 + b"y" * 50
-    seen = []
-    _before(monkeypatch, "truncate", lambda: seen.append(os.path.getsize(path)))
     path = panes.path_for("a")
+    sizes = []
+
+    def look():
+        sizes.append(os.path.getsize(path))
+
+    _around(monkeypatch, "truncate", look, look)
     assert panes.keep_end("a", limit=100)
-    assert seen == [130] and panes["a"] == b"y" * 50
+    assert sizes == [130, 50] and panes["a"] == b"y" * 50
 
 
 def test_a_log_that_another_process_cuts_first_is_left_as_it_made_it(
@@ -746,7 +752,7 @@ def test_a_log_that_another_process_cuts_first_is_left_as_it_made_it(
     _, panes = archived
     panes["a"] = b"x" * 80 + b"y" * 50
     path = panes.path_for("a")
-    _before(monkeypatch, "read", lambda: os.truncate(path, 50))
+    _around(monkeypatch, "read", lambda: os.truncate(path, 50))
     assert not panes.keep_end("a", limit=100)
     assert path.stat().st_size == 50
 
@@ -767,8 +773,9 @@ def test_a_log_that_cannot_be_cut_stops_nothing(archived, monkeypatch):
         raise PermissionError("no")
 
     monkeypatch.setattr(st.FileStore, "keep_end", refuse)
-    (gone,) = arch.reconcile(events, panes, [])
-    assert gone["id"] == "a"
+    assert arch.reconcile(events, panes, lambda: None) == []
+    monkeypatch.setattr(st.FileStore, "size", refuse)  # nor one whose size nobody tells
+    assert arch.reconcile(events, panes, lambda: None) == []
 
 
 def test_starting_a_session_keeps_the_other_logs_to_their_limit(

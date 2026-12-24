@@ -485,8 +485,8 @@ def limit_pane_logs(
     off is not touched again."""
     limit = st.PANE_LOG_LIMIT if limit is None else limit
     for sid in _index_alive(events):
-        if panes.size(sid) > limit > 0:
-            with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError):
+            if panes.size(sid) > limit > 0:
                 panes.keep_end(sid, limit=limit)
 
 

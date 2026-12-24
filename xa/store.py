@@ -137,8 +137,8 @@ class FileStore:
 
         In place, since a program may be appending to it (what it writes in the instant
         between the reading and the cut is lost), and never empty on the way: the end is
-        written at the start before the rest goes. The time of the last write stays: for a
-        session that ended, it is when.
+        written at the start before the rest goes, so a cut that is stopped there leaves it
+        twice. The time of the last write stays: for a session that ended, it is when.
 
         >>> import tempfile
         >>> with tempfile.TemporaryDirectory() as td:
