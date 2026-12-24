@@ -328,6 +328,7 @@ _RUNTIME_VALUE_OPTIONS = frozenset(
     {"-r", "--require", "--import", "--loader", "--experimental-loader"}
     | {"-C", "--conditions", "--env-file", "--env-file-if-exists", "--title"}
     | {"--inspect-port", "--max-old-space-size", "--preload", "--cwd", "-c", "--config"}
+    | {"--disable-warning", "--experimental-default-type", "--stack-trace-limit"}
 )
 #: Runtime options that run the text after them: such a process has no script.
 _RUNTIME_CODE_OPTIONS = frozenset({"-e", "--eval", "-p", "--print", "-pe"})
@@ -337,6 +338,14 @@ _COMM_LEN = 15
 
 #: Time zones differ by a multiple of this, and by at most :data:`_MAX_ZONES_APART` (seconds).
 _ZONE_STEP, _MAX_ZONES_APART = 15 * 60, 26 * 3600
+
+#: A start as ``ps -o lstart=`` writes it in the C locale. In another language the same words
+#: can name another day ("mar" is Tuesday in French), so only this form is compared.
+_LSTART_RE = re.compile(
+    r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) "
+    r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} "
+    r"\d\d:\d\d:\d\d [12]\d{3}"
+)
 
 
 def _ps_field(pid: int, field: str, *, env: Optional[dict] = None) -> str:
@@ -446,7 +455,8 @@ def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
     - a program named ``claude`` (or ``claude.exe``, the npm package's name for it);
     - the native binary started by its versioned path (``…/claude/versions/2.1.358``),
       under its own name or claude's: a tool claude starts from the same file, as ``rg``,
-      is not claude;
+      is not claude.
+      Where there is no ``/proc`` only the full path tells it, not ``./2.1.358``;
     - a JS runtime whose *script* is claude's. ``claude`` elsewhere among its arguments
       (``node server.js --root /x/claude``) says nothing.
     """
@@ -476,11 +486,12 @@ def _started_at_another_time(pid: int, recorded: Any) -> bool:
     writes (which is what Claude Code records where there is no ``/proc``), and an answer
     from ``ps``. Neither says its time zone, so two that differ by whole zones are the same.
     """
-    recorded = parsedate(recorded) if isinstance(recorded, str) else None
-    started = recorded and parsedate(_ps_field(pid, "lstart", env={"LC_ALL": "C"}))
-    if not started:
+    if not (isinstance(recorded, str) and _LSTART_RE.fullmatch(recorded.strip())):
         return False
-    apart = abs(timegm(started) - timegm(recorded))
+    started = _ps_field(pid, "lstart", env={"LC_ALL": "C"})
+    if not _LSTART_RE.fullmatch(started):
+        return False
+    apart = abs(timegm(parsedate(started)) - timegm(parsedate(recorded)))
     return apart > _MAX_ZONES_APART or apart % _ZONE_STEP != 0
 
 

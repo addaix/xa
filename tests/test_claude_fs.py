@@ -481,7 +481,13 @@ def test_a_script_path_with_a_space_is_read_whole_by_ps(tmp_path, monkeypatch):
         ("Thu Dec 24 09:05:19 2026", False),  # the pid went to another process
         ("Thu Dec 24 18:05:19 2026", False),
         ("Thu Dec  3 09:05:18 2026", False),
-        ("123456", True),  # not a date: nothing to compare, the pid exists
+        ("Wed Dec 23 07:05:18 2026", True),  # 26 hours: the two ends of the world
+        ("Wed Dec 23 06:50:18 2026", False),
+        # nothing to compare: not a date, or one in another language ("mar" is Tuesday)
+        ("123456", True),
+        ("Mar 22 déc 21:32:22 2026", True),
+        ("Thu Dec 24 09:05:18 99999", True),
+        (1766567118, True),
         (None, True),
     ],
 )
