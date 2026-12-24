@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from types import SimpleNamespace
 
@@ -181,9 +182,12 @@ def test_a_real_session_is_followed_through_a_rename_and_its_end(
             assert arch.reconcile(events, panes, tm.known_sessions) == []
         finally:
             tm.kill_session("m")
-        assert [
-            e["name"] for e in arch.reconcile(events, panes, tm.known_sessions)
-        ] == ["n"]
+        # the server ends a moment after its last session; until then nothing is written
+        deadline, gone = time.monotonic() + 10, []
+        while not gone and time.monotonic() < deadline:
+            gone = arch.reconcile(events, panes, tm.known_sessions)
+            time.sleep(0.05)
+        assert [e["name"] for e in gone] == ["n"]
 
 
 # --- a tmux that does not answer, and the log --------------------------------------------
