@@ -156,12 +156,15 @@ def known_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[list[TmuxSessi
     return rows
 
 
-def server_pid(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[int]:
-    """The pid of the tmux server that answers, or ``None`` when none does. A server kept
-    running without sessions (``exit-empty off``) has no other way to say which it is."""
-    out = _run([binary, "display-message", "-p", "#{pid}"])
-    pid = out.stdout.strip()
-    return int(pid) if out.returncode == 0 and pid.isdecimal() else None
+def empty_server_pid(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[int]:
+    """The pid of the tmux server that answers and says it has no session, else ``None``.
+
+    An empty :func:`known_sessions` does not say as much: no server may have answered it,
+    and another one, with sessions, may answer the next question. A server kept running
+    without sessions (``exit-empty off``) is the one case this names."""
+    out = _run([binary, "display-message", "-p", "#{pid} #{server_sessions}"])
+    answer = re.fullmatch(r"(\d+) 0", out.stdout.strip())
+    return int(answer[1]) if out.returncode == 0 and answer else None
 
 
 def new_session(name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN) -> None:

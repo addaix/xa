@@ -80,11 +80,11 @@ def append_created(
     resumed_claude_session_id: Optional[str] = None,
     tmux_server_pid: Optional[int] = None,
     tmux_session_id: Optional[str] = None,
-    tmux_bin: Optional[str] = None,
+    tmux_program: Optional[str] = None,
 ) -> None:
     """Record a session that started. ``tmux_server_pid`` and ``tmux_session_id`` say which
-    one it is (:class:`xa.tmux.TmuxSession`), whatever it is called later; ``tmux_bin`` is
-    the program that runs its server."""
+    one it is (:class:`xa.tmux.TmuxSession`), whatever it is called later;
+    ``tmux_program`` is the name of that server's process."""
     ev: dict = {
         "ts": time.time(),
         "event": "created",
@@ -98,8 +98,8 @@ def append_created(
     if tmux_server_pid and tmux_session_id:
         ev["tmux_server_pid"] = tmux_server_pid
         ev["tmux_session_id"] = tmux_session_id
-        if tmux_bin:
-            ev["tmux_bin"] = str(tmux_bin)
+        if tmux_program:
+            ev["tmux_program"] = tmux_program
     if pane_log is not None:
         ev["pane_log"] = pane_log
     if resumed_from is not None:
@@ -392,7 +392,7 @@ def _index_alive(
     events: st.JsonLinesStore,
 ) -> dict[str, dict]:
     """Fold event stream into ``{id: {name, old_names, cwd, tmux_created_ts,
-    tmux_server_pid, tmux_session_id, tmux_bin, claude_session_id}}`` for sessions that have a ``created`` event but no ``gone``
+    tmux_server_pid, tmux_session_id, tmux_program, claude_session_id}}`` for sessions that have a ``created`` event but no ``gone``
     event yet.
     """
     alive: dict[str, dict] = {}
@@ -409,7 +409,7 @@ def _index_alive(
                 "tmux_created_ts": ev.get("tmux_created_ts"),
                 "tmux_server_pid": ev.get("tmux_server_pid"),
                 "tmux_session_id": ev.get("tmux_session_id"),
-                "tmux_bin": ev.get("tmux_bin"),
+                "tmux_program": ev.get("tmux_program"),
             }
         elif kind == "url_acquired":
             if sid in alive and ev.get("claude_session_id"):
@@ -444,12 +444,9 @@ def _same(meta: dict, live: tm.TmuxSession) -> bool:
     return live.name in meta["old_names"] and created in (None, live.created)
 
 
-#: The kernel keeps this many characters of a program's name.
-_COMM_LEN = 15
-
-
-def _server_runs(pid: int) -> bool:
-    """Whether the tmux server ``pid`` still runs: another program may have its pid now."""
+def _server_runs(pid: int, *, program: str = "tmux") -> bool:
+    """Whether the tmux server ``pid`` still runs: another program may have its pid now.
+    ``program`` is the name it had, when that is not one with "tmux" in it."""
     if os.name != "nt":  # there is no tmux there, and signal 0 is not a question
         try:
             os.kill(int(pid), 0)
@@ -458,14 +455,7 @@ def _server_runs(pid: int) -> bool:
         except (OSError, ValueError, OverflowError):
             pass  # it is there, or that cannot be told
     name = cfs.process_name(int(pid))
-    return not name or "tmux" in name
-
-
-def _runs_as(pid: int, binary: Optional[str]) -> bool:
-    """Whether ``pid`` runs the program ``binary``, whatever that is called. A tmux server
-    on Linux names itself ``<program>: server``, cut like every name there."""
-    program = Path(binary or "").name[:_COMM_LEN]
-    return bool(program) and cfs.process_name(int(pid)).startswith(program)
+    return not name or "tmux" in name or name == program
 
 
 def _is_over(meta: dict, live: list[tm.TmuxSession], *, asked: set[int]) -> bool:
@@ -477,7 +467,8 @@ def _is_over(meta: dict, live: list[tm.TmuxSession], *, asked: set[int]) -> bool
     server = meta["tmux_server_pid"]
     if not server or server in asked:
         return True
-    return not (_server_runs(server) or _runs_as(server, meta["tmux_bin"]))
+    recorded = {"program": meta["tmux_program"]} if meta["tmux_program"] else {}
+    return not _server_runs(server, **recorded)
 
 
 def ids_of_live(events: st.JsonLinesStore, session: tm.TmuxSession) -> list[str]:
@@ -493,7 +484,7 @@ def reconcile(
     ],
     *,
     claude_home: Path = cfs.DEFAULT_CLAUDE_HOME,
-    server_pid: Callable[[], Optional[int]] = tm.server_pid,
+    empty_server_pid: Callable[[], Optional[int]] = tm.empty_server_pid,
 ) -> list[dict]:
     """Emit ``gone`` events for archived sessions missing from ``live_sessions``.
 
@@ -505,8 +496,8 @@ def reconcile(
     it is called after the log is read, so a session started in between is not missing
     from an older list, and its ``None`` (tmux did not answer) writes nothing, since a
     ``gone`` event is never taken back. A session of another tmux server than the one
-    asked is gone only once that server is. A server without sessions is not named by an
-    empty list, so ``server_pid`` asks which one answered.
+    asked is gone only once that server is. An empty list does not name its server, so
+    ``empty_server_pid`` asks for one that says it has no session.
     """
     alive_by_id = _index_alive(events)
     if callable(live_sessions):
@@ -517,7 +508,7 @@ def reconcile(
     live_names = {s.name for s in live}
     asked = {s.server_pid for s in live if s.server_pid}
     if not live and any(m["tmux_server_pid"] for m in alive_by_id.values()):
-        asked = {server_pid()} - {None}
+        asked = {empty_server_pid()} - {None}
     emitted: list[dict] = []
 
     suspects = {sid: m for sid, m in alive_by_id.items() if _is_over(m, live, asked=asked)}

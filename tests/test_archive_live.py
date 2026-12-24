@@ -494,27 +494,26 @@ def test_the_archive_list_writes_nothing_off_when_tmux_does_not_answer(
 
 
 @pytest.mark.parametrize(
-    "binary, program, gone",
+    "recorded, program, gone",
     [
-        ("/opt/mux/bin/mux-3.7", "mux-3.7", False),
-        ("mux-3.7", "mux-3.7: server", False),
-        ("/opt/my-own-terminal-mux", "my-own-terminal", False),  # cut by the kernel
-        ("/opt/mux/bin/mux-3.7", "vim", True),
-        ("/opt/mux/bin/mux-3.7", "", True),
-        ("tmux", "vim", True),
-        (None, "mux-3.7", True),  # an event of an older xa does not say
+        ("mux-3.7: server", "mux-3.7: server", False),
+        ("mux", "tmux: server", False),
+        ("mux", "", False),  # its name cannot be told now
+        ("mux", "mux-helper", True),
+        ("mux", "vim", True),
+        (None, "mux", True),  # an event of an older xa does not say
     ],
 )
-def test_a_server_runs_under_the_name_its_program_has(
-    stores, monkeypatch, binary, program, gone
+@pytest.mark.skipif(os.name == "nt", reason="no tmux there")
+def test_a_server_runs_under_the_name_it_had(
+    stores, monkeypatch, recorded, program, gone
 ):
     """The session is of a server that was not the one asked, so its process tells."""
     events, panes = stores
     arch.append_created(
         events, id="a", name="n", cwd="/w", claude_bin="claude", tmux_created_ts=1000,
-        tmux_server_pid=77, tmux_session_id="$3", tmux_bin=binary,
+        tmux_server_pid=os.getpid(), tmux_session_id="$3", tmux_program=recorded,
     )  # fmt: skip
-    monkeypatch.setattr(arch, "_server_runs", lambda pid: "tmux" in program)
     monkeypatch.setattr(cfs, "process_name", lambda pid: program)
     assert bool(arch.reconcile(events, panes, [_of(88, "$1", "other")])) == gone
 
@@ -524,18 +523,44 @@ def test_a_server_without_sessions_ends_those_it_had(
     known, monkeypatch, answered, gone
 ):
     monkeypatch.setattr(arch, "_server_runs", lambda pid: True)
-    emitted = arch.reconcile(*known, lambda: [], server_pid=lambda: answered)
+    emitted = arch.reconcile(*known, lambda: [], empty_server_pid=lambda: answered)
     assert bool(emitted) == gone
 
 
 def test_a_server_with_sessions_is_not_asked_again(known, monkeypatch):
     monkeypatch.setattr(arch, "_server_runs", lambda pid: True)
-    live = [_of(77, "$3")]
-    assert arch.reconcile(*known, live, server_pid=lambda: pytest.fail("asked")) == []
+    asked = []
+    for live in ([_of(77, "$3")], [_of(88, "$1", "other")]):
+        assert not arch.reconcile(
+            *known, live, empty_server_pid=lambda: asked.append(1)
+        )
+    assert not asked
+
+
+@pytest.mark.parametrize(
+    "code, answer, pid",
+    [
+        (0, "77 0", 77),
+        (0, "77 2", None),
+        (0, "77 10", None),
+        (0, "77 ", None),  # an older tmux that does not know the count
+        (0, "", None),
+        (1, "77 0", None),
+    ],
+)
+def test_only_a_server_that_says_it_is_empty_is_named(monkeypatch, code, answer, pid):
+    asked = []
+
+    def run(args, **kwargs):
+        asked.append(args[0])
+        return subprocess.CompletedProcess(args, code, answer + "\n", "")
+
+    monkeypatch.setattr(tm, "_run", run)
+    assert tm.empty_server_pid(binary="mux") == pid and asked == ["mux"]
 
 
 @pytest.mark.skipif(not shutil.which("tmux"), reason="needs tmux")
-def test_a_real_server_of_another_name_kept_without_sessions(
+def test_a_real_server_of_another_name_with_and_without_its_session(
     stores, tmp_path, monkeypatch
 ):
     with tempfile.TemporaryDirectory(dir="/tmp") as sockets:
@@ -543,21 +568,27 @@ def test_a_real_server_of_another_name_kept_without_sessions(
         monkeypatch.delenv("TMUX", raising=False)
         monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
         monkeypatch.setattr(ccli, "launch_command", lambda *a, **k: "sleep 30")
-        assert tm.server_pid() is None
+        assert tm.empty_server_pid() is None
         mux = os.path.join(sockets, "mux")
         os.symlink(shutil.which("tmux"), mux)
+        subprocess.run([mux, "-f", "/dev/null", "new-session", "-d", "sleep 30"])
         events, panes = stores
-        ccli.prepare_spawn(
-            "n", cwd=str(tmp_path), archive_store=events, pane_store=panes, tmux_bin=mux
-        )
         try:
+            # added by a tmux of the usual name to the server that "mux" started
+            ccli.prepare_spawn(
+                "n", cwd=str(tmp_path), archive_store=events, pane_store=panes
+            )
             (created,) = events
-            server = created["tmux_server_pid"]
-            assert created["tmux_bin"] == mux and tm.server_pid() == server
-            assert not arch._server_runs(server) and arch._runs_as(server, mux)
+            assert created["tmux_program"].startswith("mux")
+            other = [_of(1, "$1", "other")]
+            assert arch.reconcile(events, panes, other) == []
+            # no server answered the list, and this one, with sessions, the next question
+            assert arch.reconcile(events, panes, lambda: []) == []
             subprocess.run([mux, "set-option", "-s", "exit-empty", "off"], check=True)
-            tm.kill_session("n")
+            for session in tm.list_sessions():
+                tm.kill_session(session.name)
             assert tm.known_sessions() == []
+            assert tm.empty_server_pid() == created["tmux_server_pid"]
             assert len(arch.reconcile(events, panes, tm.known_sessions)) == 1
         finally:
             subprocess.run([mux, "kill-server"], check=False)
