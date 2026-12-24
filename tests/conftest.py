@@ -15,6 +15,9 @@ import tempfile
 
 import pytest
 
+# Before ``xa`` is imported, which reads it once: no test reaches the user's archive.
+os.environ["XA_STATE_DIR"] = tempfile.mkdtemp(prefix="xa-state-")
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _private_tmux_server():

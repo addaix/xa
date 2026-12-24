@@ -15,6 +15,7 @@ Key gotchas encoded below:
 
 from __future__ import annotations
 
+import re
 import shlex
 import subprocess
 from dataclasses import dataclass
@@ -104,12 +105,28 @@ def _run(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProce
 # --------------------------------------------------------------------------- #
 
 
+#: What tmux says when no server runs, and so no session: it never started, it ended,
+#: or its socket was left behind.
+_NO_SERVER = re.compile(
+    r"no server running on|error connecting to .*"
+    r"\((?:No such file or directory|Connection refused)\)"
+)
+
+
 def list_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxSession]:
-    """Return all live tmux sessions; empty list if server isn't running."""
+    """Return all live tmux sessions; empty list if the server isn't running or did not
+    answer (:func:`known_sessions` tells the two apart)."""
+    return known_sessions(binary=binary) or []
+
+
+def known_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[list[TmuxSession]]:
+    """All live tmux sessions, or ``None`` when tmux could not be asked (it timed out,
+    it is not installed, it refused): then nothing is known of any session, which is not
+    the same as there being none."""
     fmt = "#{session_name}|#{session_created}|#{session_activity}|#{session_attached}"
     out = _run([binary, "list-sessions", "-F", fmt])
     if out.returncode != 0:
-        return []
+        return [] if _NO_SERVER.search(out.stderr or "") else None
     rows: list[TmuxSession] = []
     for line in out.stdout.splitlines():
         parts = line.split("|")

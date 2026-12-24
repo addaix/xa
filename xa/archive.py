@@ -33,7 +33,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Literal, Optional
+from typing import Callable, Iterable, Literal, Mapping, Optional, Union
 
 from xa import claude_fs as cfs
 from xa import store as st
@@ -142,6 +142,21 @@ def append_gone(
     if forensics:
         ev["forensics"] = forensics
     events.append(ev)
+
+
+def append_renamed(
+    events: st.JsonLinesStore, *, id: str, old_name: str, name: str
+) -> None:
+    """Record that a live session's tmux name is now ``name``."""
+    events.append(
+        {
+            "ts": time.time(),
+            "event": "renamed",
+            "id": id,
+            "old_name": old_name,
+            "name": name,
+        }
+    )
 
 
 def append_label(events: st.JsonLinesStore, *, id: str, label: Optional[str]) -> None:
@@ -364,8 +379,9 @@ def synthesize_diagnosis(
 def _index_alive(
     events: st.JsonLinesStore,
 ) -> dict[str, dict]:
-    """Fold event stream into ``{id: {name, cwd, tmux_created_ts, claude_session_id}}``
-    for sessions that have a ``created`` event but no ``gone`` event yet.
+    """Fold event stream into ``{id: {name, old_names, cwd, tmux_created_ts,
+    claude_session_id}}`` for sessions that have a ``created`` event but no ``gone``
+    event yet.
     """
     alive: dict[str, dict] = {}
     for ev in events:
@@ -376,21 +392,52 @@ def _index_alive(
         if kind == "created":
             alive[sid] = {
                 "name": ev.get("name"),
+                "old_names": (),
                 "cwd": ev.get("cwd"),
                 "tmux_created_ts": ev.get("tmux_created_ts"),
             }
         elif kind == "url_acquired":
             if sid in alive and ev.get("claude_session_id"):
                 alive[sid]["claude_session_id"] = ev["claude_session_id"]
+        elif kind == "renamed":
+            if sid in alive and ev.get("name"):
+                was = alive[sid]
+                was["old_names"] = (*was["old_names"], was["name"])
+                was["name"] = ev["name"]
         elif kind == "gone":
             alive.pop(sid, None)
     return alive
 
 
+def _is_live(meta: dict, created_of: Mapping[str, int]) -> bool:
+    """Is the archived session ``meta`` one of the live tmux sessions ``created_of``
+    (name to creation time)?
+
+    By its name and creation time; by the name alone when the archive has no time. A
+    rename is written before it is made, so until then, or if it failed, the session
+    answers to an old name: there only the time can say that it is the same one.
+    """
+    created = meta.get("tmux_created_ts")
+    live = created_of.get(meta["name"])
+    if created is None:
+        return live is not None
+    found = (live, *map(created_of.get, meta["old_names"]))
+    return any(ts is not None and abs(int(ts) - int(created)) <= 2 for ts in found)
+
+
+def ids_of_live(events: st.JsonLinesStore, session: tm.TmuxSession) -> list[str]:
+    """Archive ids of the live tmux ``session`` (none when xa did not start it)."""
+    created_of = {session.name: session.created}
+    alive = _index_alive(events)
+    return [sid for sid, meta in alive.items() if _is_live(meta, created_of)]
+
+
 def reconcile(
     events: st.JsonLinesStore,
     panes: st.FileStore,
-    live_sessions: Iterable[tm.TmuxSession],
+    live_sessions: Union[
+        Iterable[tm.TmuxSession], Callable[[], Optional[Iterable[tm.TmuxSession]]]
+    ],
     *,
     claude_home: Path = cfs.DEFAULT_CLAUDE_HOME,
 ) -> list[dict]:
@@ -399,27 +446,28 @@ def reconcile(
     Returns the list of freshly-emitted events (handy for tests). Idempotent:
     calling twice with the same live list produces no new events the
     second time.
+
+    ``live_sessions`` is best given as the function that asks (:func:`xa.tmux.known_sessions`):
+    it is called after the log is read, so a session started in between is not missing
+    from an older list, and its ``None`` (tmux did not answer) writes nothing, since a
+    ``gone`` event is never taken back.
     """
     alive_by_id = _index_alive(events)
+    if callable(live_sessions):
+        live_sessions = live_sessions()
+        if live_sessions is None:
+            return []
     live_by_name: dict[str, int] = {s.name: s.created for s in live_sessions}
     emitted: list[dict] = []
 
     for sid, meta in alive_by_id.items():
         name = meta["name"]
-        archived_tmux_ts = meta.get("tmux_created_ts")
-        live_ts = live_by_name.get(name)
-
         # A session is "gone" if (a) no tmux session with that name exists,
         # or (b) a tmux session with that name exists but was created at a
         # different timestamp (the original died and got replaced).
-        replaced = (
-            live_ts is not None
-            and archived_tmux_ts is not None
-            and abs(int(live_ts) - int(archived_tmux_ts)) > 2
-        )
-        is_gone = live_ts is None or replaced
-        if not is_gone:
+        if _is_live(meta, live_by_name):
             continue
+        replaced = name in live_by_name
 
         insp = _inspect_pane(panes, sid)
         death_ts, pane_kind = insp.death_ts, insp.kind
@@ -553,6 +601,8 @@ def records(events: st.JsonLinesStore, panes: st.FileStore) -> list[ArchiveRecor
             rec["name"] = ev.get("name")
             rec["cwd"] = ev.get("cwd")
             rec["created"] = ev.get("ts")
+        elif kind == "renamed":
+            rec["name"] = ev.get("name") or rec["name"]
         elif kind == "url_acquired":
             if ev.get("url"):
                 rec["url"] = ev.get("url")

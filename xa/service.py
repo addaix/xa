@@ -308,7 +308,7 @@ def build_api(
         )
         # Freshen the archive before reporting so dead sessions show up.
         try:
-            arch.reconcile(events, panes, tm.list_sessions(), claude_home=claude_home)
+            arch.reconcile(events, panes, tm.known_sessions, claude_home=claude_home)
         except Exception:
             pass
         overlay_map = arch.overlays(events)
@@ -581,6 +581,8 @@ def build_api(
                 claude_home=claude_home,
                 model=req.model or None,
                 effort=req.effort or None,
+                archive_store=events,
+                pane_store=panes,
                 **perm,
             )
         except (ValueError, FileNotFoundError, RuntimeError) as e:
@@ -698,6 +700,13 @@ def build_api(
         keys_to_label: list[str] = [id]
         if s is not None:
             if s.state == "live" and s.tmux_name and label:
+                # Written first: a reconcile that ran between the two would find the new
+                # name nowhere in the log and write the session off.
+                live = {t.name: t for t in tm.list_sessions()}.get(s.tmux_name)
+                for archive_id in arch.ids_of_live(events, live) if live else ():
+                    arch.append_renamed(
+                        events, id=archive_id, old_name=s.tmux_name, name=label
+                    )
                 try:
                     tm.rename_session(s.tmux_name, label)
                 except RuntimeError as e:
@@ -738,7 +747,7 @@ def build_api(
     @app.get("/archive")
     def archive_list(_: str = Depends(auth), limit: int = 100) -> dict:
         try:
-            arch.reconcile(events, panes, tm.list_sessions(), claude_home=claude_home)
+            arch.reconcile(events, panes, tm.known_sessions, claude_home=claude_home)
         except Exception:
             pass
         recs = arch.records(events, panes)
