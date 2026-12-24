@@ -738,7 +738,7 @@
 <span class="sd">    command is for a fresh shell and carries no secret. It never runs ``claude_bin``:</span>
 <span class="sd">    every flag is written, so run it where that claude is new enough</span>
 <span class="sd">    (:func:`xa.claude_cli.prepare_spawn` is what probes). ``warning`` is what had to</span>
-<span class="sd">    be dropped (bypass refused to root), else ``None``.</span>
+<span class="sd">    be dropped (bypass refused to root) or looked at first, else ``None``.</span>
 
 <span class="sd">    The line suits a pane by default. ``for_person`` makes it one a person pastes in a</span>
 <span class="sd">    shell of theirs: short (only :data:`xa.claude_env.PASTE_MARKERS` unset, nothing copied</span>
@@ -747,7 +747,9 @@
 <span class="sd">    of theirs either: a bypass root may only use under ``IS_SANDBOX`` is dropped, with a</span>
 <span class="sd">    warning saying how to put it back. Whether that shell is root is still judged by this</span>
 <span class="sd">    process's ``euid`` (or ``euid=``): a root shell pasted into from a user's line refuses</span>
-<span class="sd">    the bypass flag at startup, visibly.</span>
+<span class="sd">    the bypass flag at startup, visibly. A token in their shell is left alone, since it may</span>
+<span class="sd">    be theirs for this very account; when *this* process holds one of another account,</span>
+<span class="sd">    theirs may too, and the warning names the variable.</span>
 
 <span class="sd">    &gt;&gt;&gt; from xa.claude_fs import LaunchFacts</span>
 <span class="sd">    &gt;&gt;&gt; f = LaunchFacts('s1', Path('/t.jsonl'), '/w x', '', False, None, None, None, None, 0.0)</span>
@@ -768,6 +770,14 @@
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_FLAG</span><span class="si">}</span><span class="s2"> left off: Claude Code refuses it to root unless "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">SANDBOX_VAR</span><span class="si">}</span><span class="s2">=1; if the shell you paste into has it, add the flag"</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="n">for_person</span> <span class="ow">and</span> <span class="p">(</span><span class="n">held</span> <span class="o">:=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">foreign_credentials</span><span class="p">(</span><span class="n">claude_home</span><span class="p">)):</span>
+        <span class="n">note</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"this process holds credentials of another account than "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">claude_home</span><span class="si">}</span><span class="s2">: if the shell you paste into has them too, claude may resume "</span>
+            <span class="sa">f</span><span class="s2">"under that other account. Run `unset </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">held</span><span class="p">)</span><span class="si">}</span><span class="s2">` there first, unless "</span>
+            <span class="sa">f</span><span class="s2">"that shell's are </span><span class="si">{</span><span class="n">claude_home</span><span class="si">}</span><span class="s2">'s own (it affects that whole shell)"</span>
+        <span class="p">)</span>
+        <span class="n">warning</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">warning</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">warning</span> <span class="k">else</span> <span class="n">note</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">cwd</span> <span class="ow">or</span> <span class="n">facts</span><span class="o">.</span><span class="n">cwd</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">target</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cannot infer cwd — pass cwd=..."</span><span class="p">)</span>
@@ -830,7 +840,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=eb9509fe"></script>
+</div><script src="../../_static/documentation_options.js?v=42d57d98"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

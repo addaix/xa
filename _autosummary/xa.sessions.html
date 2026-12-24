@@ -452,7 +452,7 @@ flags and the model (<a class="reference internal" href="#xa.sessions.launch_opt
 command is for a fresh shell and carries no secret. It never runs <code class="docutils literal notranslate"><span class="pre">claude_bin</span></code>:
 every flag is written, so run it where that claude is new enough
 (<a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.prepare_spawn" title="xa.claude_cli.prepare_spawn"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.claude_cli.prepare_spawn()</span></code></a> is what probes). <code class="docutils literal notranslate"><span class="pre">warning</span></code> is what had to
-be dropped (bypass refused to root), else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+be dropped (bypass refused to root) or looked at first, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 <p>The line suits a pane by default. <code class="docutils literal notranslate"><span class="pre">for_person</span></code> makes it one a person pastes in a
 shell of theirs: short (only <a class="reference internal" href="xa.claude_env.html#xa.claude_env.PASTE_MARKERS" title="xa.claude_env.PASTE_MARKERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">xa.claude_env.PASTE_MARKERS</span></code></a> unset, nothing copied
 from this process’s environment) and without <code class="docutils literal notranslate"><span class="pre">exec</span></code>, so quitting claude leaves their
@@ -460,7 +460,9 @@ shell open, in the session’s folder. Nothing of this process’s environment i
 of theirs either: a bypass root may only use under <code class="docutils literal notranslate"><span class="pre">IS_SANDBOX</span></code> is dropped, with a
 warning saying how to put it back. Whether that shell is root is still judged by this
 process’s <code class="docutils literal notranslate"><span class="pre">euid</span></code> (or <code class="docutils literal notranslate"><span class="pre">euid=</span></code>): a root shell pasted into from a user’s line refuses
-the bypass flag at startup, visibly.</p>
+the bypass flag at startup, visibly. A token in their shell is left alone, since it may
+be theirs for this very account; when <em>this</em> process holds one of another account,
+theirs may too, and the warning names the variable.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xa.claude_fs</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaunchFacts</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">LaunchFacts</span><span class="p">(</span><span class="s1">'s1'</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'/t.jsonl'</span><span class="p">),</span> <span class="s1">'/w x'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cmd</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">resume_shell_command</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s1">'/nonexistent/.claude'</span><span class="p">))</span>
@@ -567,7 +569,7 @@ from tmux facts (ssh) may not fill the new ones. Idempotent; a session that alre
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=eb9509fe"></script>
+</div><script src="../_static/documentation_options.js?v=42d57d98"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

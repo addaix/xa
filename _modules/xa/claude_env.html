@@ -361,9 +361,11 @@
 <span class="c1">#: ``*_CACHE_WARM``, ``*_FILES_KEPT``, ``*_HINT_COMMAND``, ``*_SESSIONSTART_HOOKS_WAIT_MS``,</span>
 <span class="c1">#: ``*_SHOWS_CUT_OFF_CALLS``, ``*_INTERRUPTED_TURN_MAX_AGE_MS``) and the reattach switches</span>
 <span class="c1">#: (``*_REATTACH_NO_BACKFILL``, ``*_REATTACH_OUTBOUND_ONLY``), which read as settings.</span>
-<span class="c1">#: ``CLAUDE_CODE_RESUME_INTERRUPTED_TURN`` and ``CLAUDE_CODE_RESUME_PROMPT`` may be hand-off</span>
-<span class="c1">#: state too, unconfirmed: add them once a live resume shows them in a session's environment</span>
-<span class="c1">#: (#65). Re-derive this list when Claude Code grows a new</span>
+<span class="c1">#: ``CLAUDE_CODE_RESUME_INTERRUPTED_TURN`` and ``CLAUDE_CODE_RESUME_PROMPT`` are left out too:</span>
+<span class="c1">#: a program that starts claude asks for something with them, and no session resumed with</span>
+<span class="c1">#: ``--resume`` had them in its environment (ten looked at, 2.1.351 to 2.1.358, #65). The three</span>
+<span class="c1">#: ``CLAUDE_CODE_TMUX_*`` names are what ``claude --worktree --tmux`` gives the session it</span>
+<span class="c1">#: opens, seen in a live one (2.1.358). Re-derive this list when Claude Code grows a new</span>
 <span class="c1">#: family; ``test_session_vars_covers_every_marker_this_live_session_carries`` is the</span>
 <span class="c1">#: tripwire. Account variables are deliberately absent: see :data:`ACCOUNT_VARS`.</span>
 <span class="n">SESSION_VARS</span> <span class="o">=</span> <span class="p">(</span>
@@ -448,6 +450,7 @@
     <span class="s2">"CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_STARTER_RETRY_SAVINGS"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_STARTER_SAVES_NOTHING"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_TMUX_PREFIX"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_TMUX_PREFIX_CONFLICTS"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_TMUX_SESSION"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_TRIGGER_ID"</span><span class="p">,</span>
@@ -673,6 +676,29 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolved</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""One spelling per home, so a relative path or a symlink still names the same account."""</span>
     <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="foreign_credentials">
+<a class="viewcode-back" href="../../_autosummary/xa.claude_env.html#xa.claude_env.foreign_credentials">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">foreign_credentials</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The names of :data:`CREDENTIAL_VARS` that ``environ`` (default ``os.environ``) holds</span>
+<span class="sd">    for another account than ``home``'s: none when ``environ``'s own home is ``home``.</span>
+<span class="sd">    A home that names no folder is not known to be ``home``, so its credentials count.</span>
+
+<span class="sd">    &gt;&gt;&gt; mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}</span>
+<span class="sd">    &gt;&gt;&gt; foreign_credentials('/h/b', environ=mine), foreign_credentials('/h/a', environ=mine)</span>
+<span class="sd">    (['CLAUDE_CODE_OAUTH_TOKEN'], [])</span>
+<span class="sd">    """</span>
+    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+    <span class="n">held</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">CREDENTIAL_VARS</span> <span class="k">if</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">held</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">same</span> <span class="o">=</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">==</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>  <span class="c1"># a "~name" nobody has, links in a circle</span>
+        <span class="n">same</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">same</span> <span class="k">else</span> <span class="n">held</span></div>
+
 
 
 <div class="viewcode-block" id="child_env">
@@ -937,7 +963,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=eb9509fe"></script>
+</div><script src="../../_static/documentation_options.js?v=42d57d98"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

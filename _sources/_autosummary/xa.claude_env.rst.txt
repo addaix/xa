@@ -28,6 +28,7 @@ xa.claude\_env
       canonical_permission_mode
       child_env
       env_prefix
+      foreign_credentials
       permission_args
       resume_permission
    

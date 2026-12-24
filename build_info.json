@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T16:28:45Z",
+  "built_at": "2026-12-24T16:40:24Z",
   "package": {
     "name": "xa",
-    "version": "0.1.42",
+    "version": "0.1.43",
     "display_name": "xa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "cd754f614c49271c96770061ad3c88b9b598e826",
-    "short_commit": "cd754f6",
+    "commit": "70d73bb20b7a01d265d4f876ac03accb1456825b",
+    "short_commit": "70d73bb",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/cd754f614c49271c96770061ad3c88b9b598e826",
+    "commit_url": "https://github.com/addaix/xa/commit/70d73bb20b7a01d265d4f876ac03accb1456825b",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "cd754f614c49271c96770061ad3c88b9b598e826",
+    "sha": "70d73bb20b7a01d265d4f876ac03accb1456825b",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51624100030",
-    "run_url": "https://github.com/addaix/xa/actions/runs/51624100030",
+    "run_id": "51625456100",
+    "run_url": "https://github.com/addaix/xa/actions/runs/51625456100",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 23,
-    "objects_documented": 328
+    "objects_documented": 329
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.42",
+    "latest": "0.1.43",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout cd754f614c49271c96770061ad3c88b9b598e826\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 70d73bb20b7a01d265d4f876ac03accb1456825b\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

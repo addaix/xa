@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-24 16:28 UTC** from commit cd754f6 on branch main, for **xa 0.1.42** (from pyproject.toml).
+This documentation was built on **2026-12-24 16:40 UTC** from commit 70d73bb on branch main, for **xa 0.1.43** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cd754f614c49271c96770061ad3c88b9b598e826 |
+| Commit              | 70d73bb20b7a01d265d4f876ac03accb1456825b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51624100030                                                                   |
+| Run          | 51625456100                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | cd754f614c49271c96770061ad3c88b9b598e826 (in the history of the built commit) |
+| Event commit | 70d73bb20b7a01d265d4f876ac03accb1456825b (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.42, the same as the documented version.
+Latest release: 0.1.43, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout cd754f614c49271c96770061ad3c88b9b598e826
+git checkout 70d73bb20b7a01d265d4f876ac03accb1456825b
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

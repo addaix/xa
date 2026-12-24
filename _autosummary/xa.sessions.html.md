@@ -135,7 +135,7 @@ flags and the model ([`launch_opts()`](#xa.sessions.launch_opts)), every token s
 command is for a fresh shell and carries no secret. It never runs `claude_bin`:
 every flag is written, so run it where that claude is new enough
 ([`xa.claude_cli.prepare_spawn()`](xa.claude_cli.html.md#xa.claude_cli.prepare_spawn) is what probes). `warning` is what had to
-be dropped (bypass refused to root), else `None`.
+be dropped (bypass refused to root) or looked at first, else `None`.
 
 The line suits a pane by default. `for_person` makes it one a person pastes in a
 shell of theirs: short (only [`xa.claude_env.PASTE_MARKERS`](xa.claude_env.html.md#xa.claude_env.PASTE_MARKERS) unset, nothing copied
@@ -144,7 +144,9 @@ shell open, in the session’s folder. Nothing of this process’s environment i
 of theirs either: a bypass root may only use under `IS_SANDBOX` is dropped, with a
 warning saying how to put it back. Whether that shell is root is still judged by this
 process’s `euid` (or `euid=`): a root shell pasted into from a user’s line refuses
-the bypass flag at startup, visibly.
+the bypass flag at startup, visibly. A token in their shell is left alone, since it may
+be theirs for this very account; when *this* process holds one of another account,
+theirs may too, and the warning names the variable.
 
 ```pycon
 >>> from xa.claude_fs import LaunchFacts
