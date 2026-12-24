@@ -424,7 +424,9 @@
     <span class="n">name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="c1">#: ``idle`` / ``busy`` / ``waiting`` as the session last reported it.</span>
     <span class="c1">#: ``None`` on a claude too old to record one.</span>
-    <span class="n">status</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">status</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: When the recorded process started, as its session file says it (``procStart``).</span>
+    <span class="n">proc_start</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
@@ -758,6 +760,7 @@
             <span class="n">bridge_session_id</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridgeSessionId"</span><span class="p">),</span>
             <span class="n">name</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
             <span class="n">status</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
+            <span class="n">proc_start</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"procStart"</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
@@ -768,9 +771,14 @@
 <span class="w">    </span><span class="sd">"""Default relevance test: the recorded pid is a *claude* that still exists.</span>
 
 <span class="sd">    Identity, not just liveness — a stale ephemeral file whose pid got</span>
-<span class="sd">    recycled must never direct keystrokes at an unrelated process.</span>
+<span class="sd">    recycled must never direct keystrokes at an unrelated process, nor at the</span>
+<span class="sd">    pane of a claude that ended: a recorded start time must be this process's.</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">ref</span><span class="o">.</span><span class="n">claude_pid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ccli</span><span class="o">.</span><span class="n">pid_is_claude</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">claude_pid</span><span class="p">)</span></div>
+    <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">claude_pid</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">ccli</span><span class="o">.</span><span class="n">pid_is_claude</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">claude_pid</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">ref</span><span class="o">.</span><span class="n">proc_start</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">cfs</span><span class="o">.</span><span class="n">ephemeral_session_alive</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"pid"</span><span class="p">:</span> <span class="n">ref</span><span class="o">.</span><span class="n">claude_pid</span><span class="p">,</span> <span class="s2">"procStart"</span><span class="p">:</span> <span class="n">ref</span><span class="o">.</span><span class="n">proc_start</span><span class="p">}</span>
+    <span class="p">)</span></div>
 
 
 
@@ -1401,7 +1409,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=cb249315"></script>
+</div><script src="../../_static/documentation_options.js?v=eb9509fe"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

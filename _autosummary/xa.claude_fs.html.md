@@ -159,10 +159,9 @@ Checks, strongest first:
   ticks) into the file — when present, it must match
   `/proc/<pid>/stat`, which also defeats PID reuse;
 - otherwise the pid must exist and look like a claude process
-  (`comm == "claude"` for the native binary, or `claude` in the
-  cmdline for npm installs running under `node`);
-- on platforms without `/proc` (macOS), fall back to signal-0
-  existence (no PID-reuse protection, best available).
+  (`_looks_like_claude()`);
+- on platforms without `/proc` (macOS), the pid must exist, and not have
+  started at another time than a `procStart` in `ps`’s form says.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

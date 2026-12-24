@@ -296,7 +296,9 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">calendar</span><span class="w"> </span><span class="kn">import</span> <span class="n">timegm</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">parsedate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span>
 
@@ -601,15 +603,53 @@
         <span class="k">return</span> <span class="s2">""</span>
 
 
-<span class="c1"># Kernel comms that legitimately host the claude CLI script (npm/bun</span>
-<span class="c1"># installs run the js entry point under a runtime instead of the native</span>
-<span class="c1"># binary). Anything else with "claude" in argv (an editor opening a file</span>
-<span class="c1"># named claude, a grep…) is NOT a claude process.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_proc_exe</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">_PROC_ROOT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The file ``pid`` runs (with `` (deleted)`` after it once it is); '' when unreadable."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">readlink</span><span class="p">(</span><span class="n">proc_root</span> <span class="o">/</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"exe"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="c1">#: The names Claude Code's own program goes by: the native binary, and the same binary as</span>
+<span class="c1">#: its npm package ships it (on every platform).</span>
+<span class="n">_CLAUDE_PROGRAMS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"claude.exe"</span><span class="p">})</span>
+
+<span class="c1"># Programs that legitimately host the claude CLI script (npm/bun installs of older</span>
+<span class="c1"># versions run the js entry point under a runtime instead of the native binary).</span>
+<span class="c1"># Anything else with "claude" in argv (an editor opening a file named claude, a</span>
+<span class="c1"># grep…) is NOT a claude process.</span>
 <span class="n">_JS_RUNTIME_COMMS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"node"</span><span class="p">,</span> <span class="s2">"nodejs"</span><span class="p">,</span> <span class="s2">"bun"</span><span class="p">})</span>
 
+<span class="c1">#: Runtime options whose value is the next argument, so that it is not read as the script.</span>
+<span class="c1">#: One missing here makes a claude go unrecognised, never another program recognised.</span>
+<span class="n">_RUNTIME_VALUE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"-r"</span><span class="p">,</span> <span class="s2">"--require"</span><span class="p">,</span> <span class="s2">"--import"</span><span class="p">,</span> <span class="s2">"--loader"</span><span class="p">,</span> <span class="s2">"--experimental-loader"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"-C"</span><span class="p">,</span> <span class="s2">"--conditions"</span><span class="p">,</span> <span class="s2">"--env-file"</span><span class="p">,</span> <span class="s2">"--env-file-if-exists"</span><span class="p">,</span> <span class="s2">"--title"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--inspect-port"</span><span class="p">,</span> <span class="s2">"--max-old-space-size"</span><span class="p">,</span> <span class="s2">"--preload"</span><span class="p">,</span> <span class="s2">"--cwd"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="s2">"--config"</span><span class="p">}</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"--disable-warning"</span><span class="p">,</span> <span class="s2">"--experimental-default-type"</span><span class="p">,</span> <span class="s2">"--stack-trace-limit"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: Runtime options that run the text after them: such a process has no script.</span>
+<span class="n">_RUNTIME_CODE_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-e"</span><span class="p">,</span> <span class="s2">"--eval"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--print"</span><span class="p">,</span> <span class="s2">"-pe"</span><span class="p">})</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One ``ps`` column of ``pid``; '' when ``ps`` cannot say."""</span>
+<span class="c1">#: The kernel keeps this many characters of a program's name (``/proc/&lt;pid&gt;/comm``).</span>
+<span class="n">_COMM_LEN</span> <span class="o">=</span> <span class="mi">15</span>
+
+<span class="c1">#: Time zones differ by a multiple of this, and by at most :data:`_MAX_ZONES_APART` (seconds).</span>
+<span class="n">_ZONE_STEP</span><span class="p">,</span> <span class="n">_MAX_ZONES_APART</span> <span class="o">=</span> <span class="mi">15</span> <span class="o">*</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">26</span> <span class="o">*</span> <span class="mi">3600</span>
+
+<span class="c1">#: A start as ``ps -o lstart=`` writes it in the C locale. In another language the same words</span>
+<span class="c1">#: can name another day ("mar" is Tuesday in French), so only this form is compared.</span>
+<span class="n">_LSTART_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) "</span>
+    <span class="sa">r</span><span class="s2">"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} "</span>
+    <span class="sa">r</span><span class="s2">"\d\d:\d\d:\d\d [12]\d</span><span class="si">{3}</span><span class="s2">"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One ``ps`` column of ``pid``; '' when ``ps`` cannot say. ``env`` adds to the</span>
+<span class="sd">    environment ``ps`` runs in."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">out</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
             <span class="p">[</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">),</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2">="</span><span class="p">],</span>
@@ -618,6 +658,7 @@
             <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">,</span>
             <span class="n">timeout</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span>
             <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">env</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="o">**</span><span class="p">(</span><span class="n">env</span> <span class="ow">or</span> <span class="p">{})},</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">""</span>
@@ -632,12 +673,21 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_basename</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_process_name</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The name of ``pid``'s program: ``/proc`` where there is one, else ``ps``, whose</span>
-<span class="sd">    ``comm`` is a path on macOS."""</span>
+<span class="w">    </span><span class="sd">"""The name of ``pid``'s program, without its folder."""</span>
+    <span class="k">return</span> <span class="n">_basename</span><span class="p">(</span><span class="n">_process_program</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_process_program</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``pid``'s program: a bare name from ``/proc`` where there is one, else what ``ps``</span>
+<span class="sd">    says, which on macOS is the path it was started by."""</span>
     <span class="k">if</span> <span class="n">proc_root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
         <span class="k">return</span> <span class="n">_proc_comm</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="s2">"comm"</span><span class="p">)</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="s2">"comm"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_process_argv</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -651,22 +701,100 @@
     <span class="k">return</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">a</span><span class="p">]</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_looks_like_claude</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">_PROC_ROOT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Identity check for pre-``procStart`` ephemeral files.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_versioned_claude</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is this the native binary where its installer puts it, under its version number?</span>
 
-<span class="sd">    The official native binary has ``comm == "claude"``; npm/bun installs</span>
-<span class="sd">    run under a JS runtime with the claude script in argv — accept either.</span>
-<span class="sd">    The argv match requires the comm to be a JS runtime AND a token whose</span>
-<span class="sd">    *basename* is exactly ``claude`` (a bare substring would</span>
-<span class="sd">    false-positive on e.g. ``vim ~/notes/claude`` or ``test_claude_fs.py``).</span>
+<span class="sd">    &gt;&gt;&gt; _is_versioned_claude('/h/.local/share/claude/versions/2.1.358')</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _is_versioned_claude('/h/other/versions/2.1.358')</span>
+<span class="sd">    False</span>
 <span class="sd">    """</span>
-    <span class="n">comm</span> <span class="o">=</span> <span class="n">_process_name</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">comm</span> <span class="o">==</span> <span class="s2">"claude"</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="o">-</span><span class="mi">3</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"versions"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_claude_script</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is this the script a JS runtime runs claude by: the ``claude`` command, or the</span>
+<span class="sd">    ``cli.js`` of its npm package?"""</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"claude"</span> <span class="ow">or</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:]</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"claude-code"</span><span class="p">,</span> <span class="s2">"cli.js"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_runtime_script</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What a JS runtime was given to run: ``argv`` from the script on; ``[]`` when it runs</span>
+<span class="sd">    code from the command line, or nothing.</span>
+
+<span class="sd">    &gt;&gt;&gt; _runtime_script(['node', '--no-warnings', '-r', 'x.js', 'claude', '--name', 'a'])</span>
+<span class="sd">    ['claude', '--name', 'a']</span>
+<span class="sd">    &gt;&gt;&gt; _runtime_script(['node', '-e', 'f()', 'claude'])</span>
+<span class="sd">    []</span>
+<span class="sd">    """</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="k">while</span> <span class="n">args</span> <span class="ow">and</span> <span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"run"</span><span class="p">):</span>  <span class="c1"># bun run &lt;script&gt;</span>
+        <span class="n">option</span><span class="p">,</span> <span class="n">has_value</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">option</span> <span class="ow">in</span> <span class="n">_RUNTIME_CODE_OPTIONS</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">takes_next</span> <span class="o">=</span> <span class="n">option</span> <span class="ow">in</span> <span class="n">_RUNTIME_VALUE_OPTIONS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_value</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">2</span> <span class="k">if</span> <span class="n">takes_next</span> <span class="k">else</span> <span class="mi">1</span> <span class="p">:]</span>
+    <span class="k">return</span> <span class="n">args</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_path</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The path at the start of ``words``, a command line cut at its spaces: the shortest</span>
+<span class="sd">    run of words that is a file, else the first word."""</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">word</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">path</span> <span class="k">else</span> <span class="n">word</span>
+        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">path</span>
+    <span class="k">return</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">words</span> <span class="k">else</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_looks_like_claude</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">proc_root</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">_PROC_ROOT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is ``pid`` a claude process, by the program it runs?</span>
+
+<span class="sd">    One of these, and nothing else:</span>
+
+<span class="sd">    - a program named ``claude`` (or ``claude.exe``, the npm package's name for it);</span>
+<span class="sd">    - the native binary started by its versioned path (``…/claude/versions/2.1.358``),</span>
+<span class="sd">      under its own name or claude's: a tool claude starts from the same file, as ``rg``,</span>
+<span class="sd">      is not claude.</span>
+<span class="sd">      Where there is no ``/proc`` only the full path tells it, not ``./2.1.358``;</span>
+<span class="sd">    - a JS runtime whose *script* is claude's. ``claude`` elsewhere among its arguments</span>
+<span class="sd">      (``node server.js --root /x/claude``) says nothing.</span>
+<span class="sd">    """</span>
+    <span class="n">program</span> <span class="o">=</span> <span class="n">_process_program</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">_basename</span><span class="p">(</span><span class="n">program</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_CLAUDE_PROGRAMS</span> <span class="ow">or</span> <span class="n">_is_versioned_claude</span><span class="p">(</span><span class="n">program</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">True</span>
-    <span class="k">if</span> <span class="n">comm</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_JS_RUNTIME_COMMS</span><span class="p">:</span>
+    <span class="n">has_proc</span> <span class="o">=</span> <span class="n">proc_root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="p">(</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_JS_RUNTIME_COMMS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_proc</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="n">argv</span> <span class="o">=</span> <span class="n">_process_argv</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span>
-    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"claude"</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_JS_RUNTIME_COMMS</span><span class="p">:</span>  <span class="c1"># /proc's name has no folder: ask for the file</span>
+        <span class="n">started_as</span> <span class="o">=</span> <span class="n">_basename</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">argv</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">started_as</span> <span class="ow">in</span> <span class="n">_CLAUDE_PROGRAMS</span> <span class="ow">or</span> <span class="n">started_as</span><span class="p">[:</span><span class="n">_COMM_LEN</span><span class="p">]</span> <span class="o">==</span> <span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">_is_versioned_claude</span><span class="p">(</span><span class="n">_proc_exe</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">proc_root</span><span class="o">=</span><span class="n">proc_root</span><span class="p">)</span> <span class="ow">or</span> <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="p">)</span>
+    <span class="n">script</span> <span class="o">=</span> <span class="n">_runtime_script</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">script</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">_is_claude_script</span><span class="p">(</span><span class="n">script</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">has_proc</span> <span class="k">else</span> <span class="n">_first_path</span><span class="p">(</span><span class="n">script</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_started_at_another_time</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">recorded</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Does ``ps`` show that ``pid`` did not start when its session file says?</span>
+
+<span class="sd">    Only two times it can compare prove that: ``recorded`` in the form ``ps -o lstart=``</span>
+<span class="sd">    writes (which is what Claude Code records where there is no ``/proc``), and an answer</span>
+<span class="sd">    from ``ps``. Neither says its time zone, so two that differ by whole zones are the same.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">recorded</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_LSTART_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">recorded</span><span class="o">.</span><span class="n">strip</span><span class="p">())):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">started</span> <span class="o">=</span> <span class="n">_ps_field</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="s2">"lstart"</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="p">{</span><span class="s2">"LC_ALL"</span><span class="p">:</span> <span class="s2">"C"</span><span class="p">})</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_LSTART_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">started</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">apart</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">timegm</span><span class="p">(</span><span class="n">parsedate</span><span class="p">(</span><span class="n">started</span><span class="p">))</span> <span class="o">-</span> <span class="n">timegm</span><span class="p">(</span><span class="n">parsedate</span><span class="p">(</span><span class="n">recorded</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">apart</span> <span class="o">&gt;</span> <span class="n">_MAX_ZONES_APART</span> <span class="ow">or</span> <span class="n">apart</span> <span class="o">%</span> <span class="n">_ZONE_STEP</span> <span class="o">!=</span> <span class="mi">0</span>
 
 
 <div class="viewcode-block" id="ephemeral_session_alive">
@@ -686,10 +814,9 @@
 <span class="sd">      ticks) into the file — when present, it must match</span>
 <span class="sd">      ``/proc/&lt;pid&gt;/stat``, which also defeats PID reuse;</span>
 <span class="sd">    - otherwise the pid must exist and look like a claude process</span>
-<span class="sd">      (``comm == "claude"`` for the native binary, or ``claude`` in the</span>
-<span class="sd">      cmdline for npm installs running under ``node``);</span>
-<span class="sd">    - on platforms without ``/proc`` (macOS), fall back to signal-0</span>
-<span class="sd">      existence (no PID-reuse protection, best available).</span>
+<span class="sd">      (:func:`_looks_like_claude`);</span>
+<span class="sd">    - on platforms without ``/proc`` (macOS), the pid must exist, and not have</span>
+<span class="sd">      started at another time than a ``procStart`` in ``ps``'s form says.</span>
 <span class="sd">    """</span>
     <span class="n">pid</span> <span class="o">=</span> <span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">pid</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
@@ -707,10 +834,10 @@
     <span class="k">except</span> <span class="ne">ProcessLookupError</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># exists, owned by someone else</span>
+        <span class="k">pass</span>  <span class="c1"># exists, owned by someone else</span>
     <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="kc">True</span></div>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">_started_at_another_time</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"procStart"</span><span class="p">))</span></div>
 
 
 
@@ -1150,7 +1277,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=cb249315"></script>
+</div><script src="../../_static/documentation_options.js?v=eb9509fe"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

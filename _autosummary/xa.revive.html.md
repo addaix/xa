@@ -219,7 +219,7 @@ has typed.
 * **Type:**
   The TUI’s input line
 
-### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None)
+### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None, proc_start=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -227,6 +227,10 @@ Identity of one candidate pane — everything known *without* reading it.
 
 `target` is a tmux target: a full pane ref (`session:@window.%pane`,
 which is what the ephemeral session file records) or a bare session name.
+
+#### proc_start *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
+
+When the recorded process started, as its session file says it (`procStart`).
 
 #### status *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
 
@@ -487,7 +491,8 @@ connected      b:@1.%1
 Default relevance test: the recorded pid is a *claude* that still exists.
 
 Identity, not just liveness — a stale ephemeral file whose pid got
-recycled must never direct keystrokes at an unrelated process.
+recycled must never direct keystrokes at an unrelated process, nor at the
+pane of a claude that ended: a recorded start time must be this process’s.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

@@ -1,4 +1,4 @@
-> built 2026-12-24 16:19 UTC from 28054eb (main) · xa 0.1.41. Details: build_info.json
+> built 2026-12-24 16:28 UTC from cd754f6 (main) · xa 0.1.42. Details: build_info.json
 
 # index.html.md
 
@@ -2165,10 +2165,9 @@ Checks, strongest first:
   ticks) into the file — when present, it must match
   `/proc/<pid>/stat`, which also defeats PID reuse;
 - otherwise the pid must exist and look like a claude process
-  (`comm == "claude"` for the native binary, or `claude` in the
-  cmdline for npm installs running under `node`);
-- on platforms without `/proc` (macOS), fall back to signal-0
-  existence (no PID-reuse protection, best available).
+  (`_looks_like_claude()`);
+- on platforms without `/proc` (macOS), the pid must exist, and not have
+  started at another time than a `procStart` in `ps`’s form says.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -3941,7 +3940,7 @@ has typed.
 * **Type:**
   The TUI’s input line
 
-### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None)
+### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None, proc_start=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3949,6 +3948,10 @@ Identity of one candidate pane — everything known *without* reading it.
 
 `target` is a tmux target: a full pane ref (`session:@window.%pane`,
 which is what the ephemeral session file records) or a bare session name.
+
+#### proc_start *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
+
+When the recorded process started, as its session file says it (`procStart`).
 
 #### status *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
 
@@ -4209,7 +4212,8 @@ connected      b:@1.%1
 Default relevance test: the recorded pid is a *claude* that still exists.
 
 Identity, not just liveness — a stale ephemeral file whose pid got
-recycled must never direct keystrokes at an unrelated process.
+recycled must never direct keystrokes at an unrelated process, nor at the
+pane of a claude that ended: a recorded start time must be this process’s.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -5268,18 +5272,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 16:19 UTC** from commit 28054eb on branch main, for **xa 0.1.41** (from pyproject.toml).
+This documentation was built on **2026-12-24 16:28 UTC** from commit cd754f6 on branch main, for **xa 0.1.42** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.41) is behind the latest release on PyPI (0.1.42): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 28054eb069d3908e4a97b1e3562713764972a9e3 |
+| Commit              | cd754f614c49271c96770061ad3c88b9b598e826 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5290,9 +5292,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51621944912                                                                   |
+| Run          | 51624100030                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 28054eb069d3908e4a97b1e3562713764972a9e3 (in the history of the built commit) |
+| Event commit | cd754f614c49271c96770061ad3c88b9b598e826 (in the history of the built commit) |
 
 ## Tools
 
@@ -5317,13 +5319,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.42, newer than the documented version (0.1.41).
+Latest release: 0.1.42, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 28054eb069d3908e4a97b1e3562713764972a9e3
+git checkout cd754f614c49271c96770061ad3c88b9b598e826
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

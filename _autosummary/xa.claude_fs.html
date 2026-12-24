@@ -509,10 +509,9 @@ postmortem).</p>
 ticks) into the file — when present, it must match
 <code class="docutils literal notranslate"><span class="pre">/proc/&lt;pid&gt;/stat</span></code>, which also defeats PID reuse;</p></li>
 <li><p>otherwise the pid must exist and look like a claude process
-(<code class="docutils literal notranslate"><span class="pre">comm</span> <span class="pre">==</span> <span class="pre">&quot;claude&quot;</span></code> for the native binary, or <code class="docutils literal notranslate"><span class="pre">claude</span></code> in the
-cmdline for npm installs running under <code class="docutils literal notranslate"><span class="pre">node</span></code>);</p></li>
-<li><p>on platforms without <code class="docutils literal notranslate"><span class="pre">/proc</span></code> (macOS), fall back to signal-0
-existence (no PID-reuse protection, best available).</p></li>
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">_looks_like_claude()</span></code>);</p></li>
+<li><p>on platforms without <code class="docutils literal notranslate"><span class="pre">/proc</span></code> (macOS), the pid must exist, and not have
+started at another time than a <code class="docutils literal notranslate"><span class="pre">procStart</span></code> in <code class="docutils literal notranslate"><span class="pre">ps</span></code>’s form says.</p></li>
 </ul>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -828,7 +827,7 @@ should use <code class="docutils literal notranslate"><span class="pre">iter_tra
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=cb249315"></script>
+</div><script src="../_static/documentation_options.js?v=eb9509fe"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
