@@ -701,6 +701,7 @@ class _ArchiveCtx:
         listed = {t.name: t for t in tm.list_sessions(binary=tmux_bin)}
         # an older tmux writes "_" for the "." and ":" of a name
         pane = listed.get(name) or listed.get(re.sub("[.:]", "_", name))
+        server = pane.server_pid if pane else 0
         arch.append_created(
             self.events_store,
             id=self.archive_id,
@@ -709,8 +710,9 @@ class _ArchiveCtx:
             claude_bin=DEFAULT_CLAUDE_BIN,
             tmux_created_ts=pane.created if pane else None,
             pane_log=str(pane_log) if pane_log else None,
-            tmux_server_pid=pane.server_pid if pane else None,
+            tmux_server_pid=server or None,
             tmux_session_id=pane.session_id if pane else None,
+            tmux_program=cfs.process_name(server) if server else None,
         )
 
     def emit_url_acquired(
