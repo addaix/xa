@@ -4,6 +4,7 @@ answer, and a session started by any of xa's own commands."""
 from __future__ import annotations
 
 import dataclasses
+import io
 import os
 import shutil
 import subprocess
@@ -704,6 +705,72 @@ def test_the_limit_is_read_from_the_environment(monkeypatch, value, limit):
     assert st._limit_from_env("XA_TEST_MB", 8) == limit
 
 
+def test_the_limit_has_the_name_and_the_size_the_readme_gives():
+    env = {k: v for k, v in os.environ.items() if k != "XA_PANE_LOG_MAX_MB"}
+    ask = [sys.executable, "-c", "from xa import store; print(store.PANE_LOG_LIMIT)"]
+    for extra, limit in (({}, 8 << 20), ({"XA_PANE_LOG_MAX_MB": "2"}, 2 << 20)):
+        out = subprocess.run(ask, env={**env, **extra}, capture_output=True, text=True)
+        assert int(out.stdout) == limit
+
+
+def _before(monkeypatch, method, hook):
+    """Call ``hook`` just before a file opened from now on does ``method``."""
+
+    class Hooked(io.BufferedRandom):
+        pass
+
+    def then(self, *args):
+        hook()
+        return getattr(io.BufferedRandom, method)(self, *args)
+
+    setattr(Hooked, method, then)
+    monkeypatch.setattr(
+        st.Path, "open", lambda path, mode: Hooked(io.FileIO(path, "r+"))
+    )
+
+
+def test_a_log_is_never_empty_while_it_is_cut(archived, monkeypatch):
+    """Stopped just before the rest goes, by a kill say, it still has its end."""
+    _, panes = archived
+    panes["a"] = b"x" * 80 + b"y" * 50
+    seen = []
+    _before(monkeypatch, "truncate", lambda: seen.append(os.path.getsize(path)))
+    path = panes.path_for("a")
+    assert panes.keep_end("a", limit=100)
+    assert seen == [130] and panes["a"] == b"y" * 50
+
+
+def test_a_log_that_another_process_cuts_first_is_left_as_it_made_it(
+    archived, monkeypatch
+):
+    _, panes = archived
+    panes["a"] = b"x" * 80 + b"y" * 50
+    path = panes.path_for("a")
+    _before(monkeypatch, "read", lambda: os.truncate(path, 50))
+    assert not panes.keep_end("a", limit=100)
+    assert path.stat().st_size == 50
+
+
+def test_no_log_is_made_by_cutting_one_that_is_gone(archived):
+    _, panes = archived
+    with pytest.raises(FileNotFoundError):
+        panes.keep_end("a", limit=100)
+    assert "a" not in panes
+
+
+def test_a_log_that_cannot_be_cut_stops_nothing(archived, monkeypatch):
+    events, panes = archived
+    monkeypatch.setattr(st, "PANE_LOG_LIMIT", 100)
+    panes["a"] = b"x" * 200
+
+    def refuse(*a, **k):
+        raise PermissionError("no")
+
+    monkeypatch.setattr(st.FileStore, "keep_end", refuse)
+    (gone,) = arch.reconcile(events, panes, [])
+    assert gone["id"] == "a"
+
+
 def test_starting_a_session_keeps_the_other_logs_to_their_limit(
     archived, monkeypatch, tmp_path
 ):
@@ -716,3 +783,8 @@ def test_starting_a_session_keeps_the_other_logs_to_their_limit(
     monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
     ccli.prepare_spawn("n", cwd=str(tmp_path), archive_store=events, pane_store=panes)
     assert len(panes["a"]) == 50
+    # and an events file with a line that is no event fails no start: the session runs
+    with events.path.open("a") as f:
+        f.write("5\n")
+    panes["a"] = b"x" * 200
+    ccli.prepare_spawn("m", cwd=str(tmp_path), archive_store=events, pane_store=panes)

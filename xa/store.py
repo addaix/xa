@@ -136,7 +136,8 @@ class FileStore:
         """Cut a file of more than ``limit`` bytes down to the last half of that.
 
         In place, since a program may be appending to it (what it writes in the instant
-        between the reading and the cut is lost). The time of the last write stays: for a
+        between the reading and the cut is lost), and never empty on the way: the end is
+        written at the start before the rest goes. The time of the last write stays: for a
         session that ended, it is when.
 
         >>> import tempfile
@@ -146,14 +147,17 @@ class FileStore:
         ...     files.keep_end('a', limit=100), files.keep_end('a', limit=10), files['a']
         (False, True, b'three')
         """
-        with self._path_for(key).open("a+b") as f:  # every write goes to the end
+        with self._path_for(key).open("r+b") as f:
             before = os.fstat(f.fileno())
             if limit <= 0 or before.st_size <= limit:
                 return False
             f.seek(-(limit // 2), os.SEEK_END)
-            end = f.read()
-            f.truncate(0)
+            end = f.read(limit // 2)
+            if len(end) < limit // 2:  # another process has just cut it
+                return False
+            f.seek(0)
             f.write(end)
+            f.truncate()
         os.utime(f.name, ns=(before.st_atime_ns, before.st_mtime_ns))
         return True
 
