@@ -276,21 +276,10 @@ def pid_is_claude(pid: int) -> bool:
     Liveness (:func:`xa.claude_fs.ephemeral_session_alive`) proves a
     process exists; this proves it is actually a claude, so a stale
     ephemeral file whose pid got recycled can never direct a kill at an
-    unrelated process. Uses ``/proc`` where available, ``ps`` otherwise.
+    unrelated process. The same check as :func:`find_claude_pid`'s: ``/proc`` where
+    available, ``ps`` otherwise.
     """
-    if cfs._PROC_ROOT.is_dir():
-        return cfs._looks_like_claude(pid)
-    try:
-        out = subprocess.run(
-            ["ps", "-p", str(pid), "-o", "comm=,command="],
-            capture_output=True,
-            text=True,
-            timeout=5.0,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        return False
-    return any(t.rsplit("/", 1)[-1] == "claude" for t in out.stdout.split())
+    return cfs._looks_like_claude(pid)
 
 
 def tmux_session_dedicated_to(

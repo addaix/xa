@@ -256,3 +256,26 @@ def test_spawn_no_longer_types_into_the_pane(monkeypatch) -> None:
         deadline=time.time() + 0.05, poll_sec=0.01,
     )
     assert (url, src) == (None, None)
+
+
+def test_a_claude_in_a_pane_is_found_where_there_is_no_proc(tmp_path, monkeypatch) -> None:
+    """On macOS the identity comes from ``ps``: the pid is found, and a session whose one
+    pane is that claude's is dedicated to it."""
+    from xa import claude_fs as cfs
+
+    comm = {10: "/bin/zsh", 11: "/Users/x/.local/bin/claude"}
+
+    def ps(argv, **kwargs):
+        name = comm[int(argv[2])]
+        return subprocess.CompletedProcess(argv, 0, name + "\n", "")
+
+    real = cfs._looks_like_claude
+    monkeypatch.setattr(
+        cfs, "_looks_like_claude", lambda pid: real(pid, proc_root=tmp_path / "none")
+    )
+    monkeypatch.setattr(subprocess, "run", ps)
+    monkeypatch.setattr(tm, "pane_pids", lambda *a, **k: [10])
+    monkeypatch.setattr(tm, "descendants", lambda pid: [11])
+    assert ccli.find_claude_pid("work") == 11
+    assert ccli.pid_is_claude(11) and not ccli.pid_is_claude(10)
+    assert ccli.tmux_session_dedicated_to("work", 11)

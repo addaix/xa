@@ -337,3 +337,40 @@ def test_remote_control_at_startup_is_none_when_unknowable(tmp_path, content) ->
     if content is not None:
         (home / "settings.json").write_text(content)
     assert cfs.remote_control_at_startup(claude_home=home) is None
+
+
+# --------------------------------------------------------------------------- #
+# is this pid claude, where there is no /proc (macOS)
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize(
+    "comm, command, is_claude",
+    [
+        ("/Users/x/.local/bin/claude", "/Users/x/.local/bin/claude --name a", True),
+        ("claude", "claude", True),
+        ("node", "node /opt/homebrew/bin/claude --name a", True),
+        ("node", "node server.js", False),
+        ("vim", "vim /Users/x/notes/claude", False),
+        ("/bin/zsh", "/bin/zsh -c cd /w && /Users/x/.local/bin/claude", False),
+        ("", "", False),  # no such pid
+    ],
+)
+def test_claude_is_told_by_ps_where_there_is_no_proc(
+    comm, command, is_claude, tmp_path, monkeypatch
+):
+    def ps(argv, **kwargs):
+        assert argv[:3] == ["ps", "-p", "7"]
+        out = {"comm=": comm, "command=": command}[argv[-1]]
+        return cfs.subprocess.CompletedProcess(argv, 0 if out else 1, out + "\n", "")
+
+    monkeypatch.setattr(cfs.subprocess, "run", ps)
+    assert cfs._looks_like_claude(7, proc_root=tmp_path / "none") is is_claude
+
+
+def test_a_ps_that_does_not_answer_is_not_claude(tmp_path, monkeypatch):
+    def ps(argv, **kwargs):
+        raise cfs.subprocess.TimeoutExpired(argv, 5)
+
+    monkeypatch.setattr(cfs.subprocess, "run", ps)
+    assert not cfs._looks_like_claude(7, proc_root=tmp_path / "none")
