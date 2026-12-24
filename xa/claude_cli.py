@@ -575,7 +575,9 @@ def prepare_spawn(
         if pane_store is not None:  # a listing does this too, where there is one
             from xa.archive import limit_pane_logs  # local import to avoid cycle
 
-            with contextlib.suppress(Exception):  # the session runs: nothing here may fail it
+            with contextlib.suppress(
+                Exception
+            ):  # the session runs: nothing here may fail it
                 limit_pane_logs(archive_store, pane_store)
 
     warnings = []
