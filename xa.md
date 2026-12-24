@@ -1,4 +1,4 @@
-> built 2026-12-24 07:36 UTC from b81a470 (main) · xa 0.1.40. Details: build_info.json
+> built 2026-12-24 16:19 UTC from 28054eb (main) · xa 0.1.41. Details: build_info.json
 
 # index.html.md
 
@@ -758,10 +758,11 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Summary of a transcript JSONL, cheap enough to compute for listings.
 
-### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None)
+### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None, tmux_program=None)
 
 Record a session that started. `tmux_server_pid` and `tmux_session_id` say which
-one it is ([`xa.tmux.TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later.
+one it is ([`xa.tmux.TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later;
+`tmux_program` is the name of that server’s process.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -994,7 +995,7 @@ Read the per-process session file for `pid` if present.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.reconcile(events, panes, live_sessions, `*`, claude_home=PosixPath('/home/runner/.claude'))
+### xa.reconcile(events, panes, live_sessions, \*, claude_home=PosixPath('/home/runner/.claude'), empty_server_pid=<function empty_server_pid>)
 
 Emit `gone` events for archived sessions missing from `live_sessions`.
 
@@ -1006,7 +1007,8 @@ second time.
 it is called after the log is read, so a session started in between is not missing
 from an older list, and its `None` (tmux did not answer) writes nothing, since a
 `gone` event is never taken back. A session of another tmux server than the one
-asked is gone only once that server is.
+asked is gone only once that server is. An empty list does not name its server, so
+`empty_server_pid` asks for one that says it has no session.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -1219,10 +1221,11 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Read-once view of a pane log tail used by death classification.
 
-### xa.archive.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None)
+### xa.archive.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None, tmux_program=None)
 
 Record a session that started. `tmux_server_pid` and `tmux_session_id` say which
-one it is ([`xa.tmux.TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later.
+one it is ([`xa.tmux.TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later;
+`tmux_program` is the name of that server’s process.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -1284,7 +1287,7 @@ tmux name) and apply the overlay if present.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.archive.reconcile(events, panes, live_sessions, `*`, claude_home=PosixPath('/home/runner/.claude'))
+### xa.archive.reconcile(events, panes, live_sessions, \*, claude_home=PosixPath('/home/runner/.claude'), empty_server_pid=<function empty_server_pid>)
 
 Emit `gone` events for archived sessions missing from `live_sessions`.
 
@@ -1296,7 +1299,8 @@ second time.
 it is called after the log is read, so a session started in between is not missing
 from an older list, and its `None` (tmux did not answer) writes nothing, since a
 `gone` event is never taken back. A session of another tmux server than the one
-asked is gone only once that server is.
+asked is gone only once that server is. An empty list does not name its server, so
+`empty_server_pid` asks for one that says it has no session.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -4903,6 +4907,7 @@ Key gotchas encoded below:
 | [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                                                                                                  |
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                                                                                         |
+| [`empty_server_pid`](_autosummary/xa.tmux.html.md#xa.tmux.empty_server_pid)(\*[, binary])                   | The pid of the tmux server that answers and says it has no session, else `None`.                                                                                                                 |
 | [`kill_pane`](_autosummary/xa.tmux.html.md#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone.                                                                         |
 | `kill_session`(name, \*[, binary])                                                                |                                                                                                                                                                                                  |
 | [`known_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none. |
@@ -4974,6 +4979,17 @@ on. Silently tolerates races (processes dying mid-scan) and returns
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### xa.tmux.empty_server_pid(`*`, binary='tmux')
+
+The pid of the tmux server that answers and says it has no session, else `None`.
+
+An empty [`known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions) does not say as much: no server may have answered it,
+and another one, with sessions, may answer the next question. A server kept running
+without sessions (`exit-empty off`) is the one case this names.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### xa.tmux.kill_pane(ref, `*`, binary='tmux')
 
@@ -5252,18 +5268,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 07:36 UTC** from commit b81a470 on branch main, for **xa 0.1.40** (from pyproject.toml).
+This documentation was built on **2026-12-24 16:19 UTC** from commit 28054eb on branch main, for **xa 0.1.41** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.40) is behind the latest release on PyPI (0.1.41): `pip install xa` gives newer code than these docs describe.
+- The documented version (0.1.41) is behind the latest release on PyPI (0.1.42): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b81a470764c2df36a5e69b376a65207b62a7411c |
+| Commit              | 28054eb069d3908e4a97b1e3562713764972a9e3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5274,9 +5290,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51537105760                                                                   |
+| Run          | 51621944912                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b81a470764c2df36a5e69b376a65207b62a7411c (in the history of the built commit) |
+| Event commit | 28054eb069d3908e4a97b1e3562713764972a9e3 (in the history of the built commit) |
 
 ## Tools
 
@@ -5301,13 +5317,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.41, newer than the documented version (0.1.40).
+Latest release: 0.1.42, newer than the documented version (0.1.41).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout b81a470764c2df36a5e69b376a65207b62a7411c
+git checkout 28054eb069d3908e4a97b1e3562713764972a9e3
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

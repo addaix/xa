@@ -234,10 +234,11 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Summary of a transcript JSONL, cheap enough to compute for listings.
 
-### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None)
+### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None, tmux_program=None)
 
 Record a session that started. `tmux_server_pid` and `tmux_session_id` say which
-one it is ([`xa.tmux.TmuxSession`](xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later.
+one it is ([`xa.tmux.TmuxSession`](xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later;
+`tmux_program` is the name of that server’s process.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -470,7 +471,7 @@ Read the per-process session file for `pid` if present.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### xa.reconcile(events, panes, live_sessions, `*`, claude_home=PosixPath('/home/runner/.claude'))
+### xa.reconcile(events, panes, live_sessions, \*, claude_home=PosixPath('/home/runner/.claude'), empty_server_pid=<function empty_server_pid>)
 
 Emit `gone` events for archived sessions missing from `live_sessions`.
 
@@ -482,7 +483,8 @@ second time.
 it is called after the log is read, so a session started in between is not missing
 from an older list, and its `None` (tmux did not answer) writes nothing, since a
 `gone` event is never taken back. A session of another tmux server than the one
-asked is gone only once that server is.
+asked is gone only once that server is. An empty list does not name its server, so
+`empty_server_pid` asks for one that says it has no session.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

@@ -16,6 +16,7 @@ xa.tmux
    
       capture_pane
       descendants
+      empty_server_pid
       kill_pane
       kill_session
       known_sessions

@@ -440,6 +440,20 @@
 
 
 
+<div class="viewcode-block" id="empty_server_pid">
+<a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.empty_server_pid">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">empty_server_pid</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The pid of the tmux server that answers and says it has no session, else ``None``.</span>
+
+<span class="sd">    An empty :func:`known_sessions` does not say as much: no server may have answered it,</span>
+<span class="sd">    and another one, with sessions, may answer the next question. A server kept running</span>
+<span class="sd">    without sessions (``exit-empty off``) is the one case this names."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"display-message"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"#</span><span class="si">{pid}</span><span class="s2"> #</span><span class="si">{server_sessions}</span><span class="s2">"</span><span class="p">])</span>
+    <span class="n">answer</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d+) 0"</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">answer</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">answer</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
 <div class="viewcode-block" id="new_session">
 <a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.new_session">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">new_session</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -777,7 +791,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6264e773"></script>
+</div><script src="../../_static/documentation_options.js?v=cb249315"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

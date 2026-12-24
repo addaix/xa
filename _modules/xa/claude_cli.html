@@ -1009,6 +1009,7 @@
         <span class="n">listed</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)}</span>
         <span class="c1"># an older tmux writes "_" for the "." and ":" of a name</span>
         <span class="n">pane</span> <span class="o">=</span> <span class="n">listed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="n">listed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[.:]"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+        <span class="n">server</span> <span class="o">=</span> <span class="n">pane</span><span class="o">.</span><span class="n">server_pid</span> <span class="k">if</span> <span class="n">pane</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="n">arch</span><span class="o">.</span><span class="n">append_created</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">events_store</span><span class="p">,</span>
             <span class="nb">id</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">archive_id</span><span class="p">,</span>
@@ -1017,8 +1018,9 @@
             <span class="n">claude_bin</span><span class="o">=</span><span class="n">DEFAULT_CLAUDE_BIN</span><span class="p">,</span>
             <span class="n">tmux_created_ts</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">created</span> <span class="k">if</span> <span class="n">pane</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">pane_log</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">pane_log</span><span class="p">)</span> <span class="k">if</span> <span class="n">pane_log</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">tmux_server_pid</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">server_pid</span> <span class="k">if</span> <span class="n">pane</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">tmux_server_pid</span><span class="o">=</span><span class="n">server</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">tmux_session_id</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">session_id</span> <span class="k">if</span> <span class="n">pane</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">tmux_program</span><span class="o">=</span><span class="n">cfs</span><span class="o">.</span><span class="n">process_name</span><span class="p">(</span><span class="n">server</span><span class="p">)</span> <span class="k">if</span> <span class="n">server</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">emit_url_acquired</span><span class="p">(</span>
@@ -1213,7 +1215,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6264e773"></script>
+</div><script src="../../_static/documentation_options.js?v=cb249315"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

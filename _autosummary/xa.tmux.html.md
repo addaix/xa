@@ -24,6 +24,7 @@ Key gotchas encoded below:
 | [`capture_pane`](#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                                                                                                  |
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`descendants`](#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                                                                                         |
+| [`empty_server_pid`](#xa.tmux.empty_server_pid)(\*[, binary])                   | The pid of the tmux server that answers and says it has no session, else `None`.                                                                                                                 |
 | [`kill_pane`](#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone.                                                                         |
 | `kill_session`(name, \*[, binary])                                                                |                                                                                                                                                                                                  |
 | [`known_sessions`](#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none. |
@@ -95,6 +96,17 @@ on. Silently tolerates races (processes dying mid-scan) and returns
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### xa.tmux.empty_server_pid(`*`, binary='tmux')
+
+The pid of the tmux server that answers and says it has no session, else `None`.
+
+An empty [`known_sessions()`](#xa.tmux.known_sessions) does not say as much: no server may have answered it,
+and another one, with sessions, may answer the next question. A server kept running
+without sessions (`exit-empty off`) is the one case this names.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### xa.tmux.kill_pane(ref, `*`, binary='tmux')
 

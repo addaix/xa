@@ -5,19 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-24 07:36 UTC** from commit <a href="https://github.com/addaix/xa/commit/b81a470764c2df36a5e69b376a65207b62a7411c"><code>b81a470</code></a> on branch <code>main</code>, for **xa 0.1.40** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-24 16:19 UTC** from commit <a href="https://github.com/addaix/xa/commit/28054eb069d3908e4a97b1e3562713764972a9e3"><code>28054eb</code></a> on branch <code>main</code>, for **xa 0.1.41** (from <code>pyproject.toml</code>).
 
 :::{warning}
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.40) is behind the latest release on PyPI (0.1.41): `pip install xa` gives newer code than these docs describe.
+- The documented version (0.1.41) is behind the latest release on PyPI (0.1.42): `pip install xa` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/xa/commit/b81a470764c2df36a5e69b376a65207b62a7411c"><code>b81a470764c2df36a5e69b376a65207b62a7411c</code></a> |
+| Commit | <a href="https://github.com/addaix/xa/commit/28054eb069d3908e4a97b1e3562713764972a9e3"><code>28054eb069d3908e4a97b1e3562713764972a9e3</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +28,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/xa</code> |
-| Run | <a href="https://github.com/addaix/xa/actions/runs/51537105760">51537105760</a> |
+| Run | <a href="https://github.com/addaix/xa/actions/runs/51621944912">51621944912</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>b81a470764c2df36a5e69b376a65207b62a7411c</code> (in the history of the built commit) |
+| Event commit | <code>28054eb069d3908e4a97b1e3562713764972a9e3</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +55,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/xa/0.1.41/">0.1.41</a>, newer than the documented version (0.1.40).
+Latest release: <a href="https://pypi.org/project/xa/0.1.42/">0.1.42</a>, newer than the documented version (0.1.41).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout b81a470764c2df36a5e69b376a65207b62a7411c
+git checkout 28054eb069d3908e4a97b1e3562713764972a9e3
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
