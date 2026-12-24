@@ -195,3 +195,23 @@ def test_what_the_tmux_launcher_gives_its_session_does_not_reach_another() -> No
     assert cenv.child_env({**given, "PATH": "/bin"}) == {"PATH": "/bin"}
     # a tmux server keeps them for its later panes, whatever this process has
     assert set(given) <= set(_unset(cenv.account_env_tokens("/h/b", environ={})))
+
+
+@pytest.mark.parametrize(
+    "home, environ, held",
+    [
+        ("~/.claude", {"CLAUDE_CODE_OAUTH_TOKEN": "t"}, []),  # no home set: the default
+        ("/h/b", {"CLAUDE_CODE_OAUTH_TOKEN": "t"}, ["CLAUDE_CODE_OAUTH_TOKEN"]),
+        ("/h/b", {"CLAUDE_CODE_OAUTH_TOKEN": ""}, []),
+        ("/h/a", {"CLAUDE_CONFIG_DIR": "/h/x/../a/", "ANTHROPIC_PROFILE": "p"}, []),
+        ("/h/b", {"CLAUDE_CONFIG_DIR": "~no-such-user-here/c"}, []),  # nothing to compare
+    ],
+)
+def test_credentials_are_foreign_only_to_another_home(home, environ, held) -> None:
+    assert cenv.foreign_credentials(home, environ=environ) == held
+
+
+def test_every_foreign_credential_is_named() -> None:
+    environ = {k: "t" for k in cenv.CREDENTIAL_VARS}
+    names = cenv.foreign_credentials("/h/b", environ=environ)
+    assert names == list(cenv.CREDENTIAL_VARS) and len(names) > 1

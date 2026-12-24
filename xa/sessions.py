@@ -479,10 +479,10 @@ def resume_shell_command(
             f"{cenv.SANDBOX_VAR}=1; if the shell you paste into has it, add the flag"
         )
     if for_person and (held := cenv.foreign_credentials(claude_home)):
-        names = " ".join(held)
         note = (
-            f"{names} set here, for another account than {claude_home}: a shell that has "
-            f"it too resumes under that one, so there run `unset {names}` first"
+            f"credentials of another account than {claude_home} are set here: a shell that "
+            f"has them too may resume under that one, so run `unset {' '.join(held)}` in it "
+            "first (unless they are this account's there; it affects that whole shell)"
         )
         warning = f"{warning}; {note}" if warning else note
     target = cwd or facts.cwd

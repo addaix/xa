@@ -409,9 +409,10 @@ def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
     (['CLAUDE_CODE_OAUTH_TOKEN'], [])
     """
     environ = os.environ if environ is None else environ
-    if _resolved(home) == _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME):
-        return []
-    return [k for k in CREDENTIAL_VARS if environ.get(k)]
+    held = [k for k in CREDENTIAL_VARS if environ.get(k)]
+    if held and _resolved(home) != _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME):
+        return held
+    return []
 
 
 def child_env(
