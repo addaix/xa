@@ -699,7 +699,8 @@ class _ArchiveCtx:
         from xa import archive as arch  # local import to avoid cycle
 
         listed = {t.name: t for t in tm.list_sessions(binary=tmux_bin)}
-        pane = listed.get(name)
+        # an older tmux writes "_" for the "." and ":" of a name
+        pane = listed.get(name) or listed.get(re.sub("[.:]", "_", name))
         arch.append_created(
             self.events_store,
             id=self.archive_id,

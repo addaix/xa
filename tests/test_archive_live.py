@@ -101,17 +101,29 @@ def _of(server, session, name="old", created=1000):
 
 
 @pytest.mark.parametrize(
-    "listed, server_runs, gone",
+    "live, gone",
     [
-        ([("$3", "old")], True, False),
-        ([("$3", "renamed-by-hand")], True, False),
-        ([("$4", "old")], True, True),  # its name was taken over
-        ([("$4", "x")], True, True),
+        (_of(77, "$3"), False),
+        (_of(77, "$3", "renamed-by-hand"), False),
+        (_of(77, "$4"), True),  # its name was taken over
+        (_of(77, "$4", "x"), True),
+        (_of(77, "$3", created=5000), True),  # after a reboot, a server with that pid
     ],
 )
-def test_a_session_is_known_by_tmuxs_own_ids(known, listed, server_runs, gone):
-    live = [_of(77, sid, name) for sid, name in listed]
-    assert bool(arch.reconcile(*known, live)) == gone
+def test_a_session_is_known_by_tmuxs_own_ids(known, monkeypatch, live, gone):
+    """Its own server answered, which is enough: nothing else is asked."""
+    monkeypatch.setattr(arch, "_server_runs", lambda pid: True)
+    assert bool(arch.reconcile(*known, [live])) == gone
+
+
+@pytest.mark.parametrize("listed", ["v1.2", "v1_2"])
+def test_a_name_tmux_wrote_its_own_way_is_found(stores, monkeypatch, listed):
+    monkeypatch.setattr(tm, "list_sessions", lambda **k: [_of(77, "$3", listed)])
+    ctx = ccli._ArchiveCtx(events_store=stores[0], archive_id="a")
+    ctx.emit_created(name="v1.2", cwd="/w", pane_log=None, tmux_bin="tmux")
+    (created,) = stores[0]
+    assert (created["tmux_server_pid"], created["tmux_session_id"]) == (77, "$3")
+    assert created["tmux_created_ts"] == 1000
 
 
 @pytest.mark.parametrize("live", [[], [_of(88, "$3")], [_of(88, "$9", "x")]])
@@ -137,6 +149,14 @@ def test_a_server_runs_when_its_pid_is_a_tmux(monkeypatch):
     ):
         monkeypatch.setattr(cfs, "process_name", lambda pid, name=name: name)
         assert arch._server_runs(here) == runs
+
+    def not_ours(pid, signal):
+        raise PermissionError
+
+    monkeypatch.setattr(cfs, "process_name", lambda pid: "tmux")
+    with monkeypatch.context() as patched:
+        patched.setattr(arch.os, "kill", not_ours)
+        assert arch._server_runs(here)
     ended = subprocess.Popen([sys.executable, "-c", ""])
     ended.wait()
     assert not arch._server_runs(ended.pid)

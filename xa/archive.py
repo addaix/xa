@@ -427,12 +427,13 @@ def _same(meta: dict, live: tm.TmuxSession) -> bool:
     by the name alone when it has no time. A rename is written before it is made, so until
     then, or if it failed, the session answers to an old name.
     """
+    created = meta.get("tmux_created_ts")
     if meta["tmux_session_id"] and live.session_id:
+        # after a reboot another server may have the pid, and it numbers from $0 again
         return (meta["tmux_server_pid"], meta["tmux_session_id"]) == (
             live.server_pid,
             live.session_id,
-        )
-    created = meta.get("tmux_created_ts")
+        ) and created in (None, live.created)
     if live.name == meta["name"]:
         return created is None or abs(int(live.created) - int(created)) <= 2
     return live.name in meta["old_names"] and created in (None, live.created)
