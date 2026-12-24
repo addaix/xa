@@ -15,7 +15,6 @@ Key gotchas encoded below:
 
 from __future__ import annotations
 
-import os
 import re
 import shlex
 import subprocess
@@ -35,6 +34,10 @@ class TmuxSession:
     created: int  # unix seconds
     activity: int  # unix seconds of last activity
     attached: bool
+    #: Which session it is, whatever its name: tmux's own id (``$3``), never given twice by
+    #: one server, and that server's pid. ``0`` and ``""`` when not known.
+    server_pid: int = 0
+    session_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -106,34 +109,12 @@ def _run(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProce
 # --------------------------------------------------------------------------- #
 
 
-#: What tmux says when no server runs on its socket, and so no session.
+#: What tmux says when no server runs, and so no session: it never started, it ended,
+#: or its socket was left behind.
 _NO_SERVER = re.compile(
-    r"no server running on|error connecting to .*\(Connection refused\)"
+    r"no server running on|error connecting to .*"
+    r"\((?:No such file or directory|Connection refused)\)"
 )
-#: What it says when the socket file is not there: no server started since the machine
-#: did, or one runs whose socket file was cleaned away.
-_NO_SOCKET = re.compile(r"error connecting to .*\(No such file or directory\)")
-
-
-def socket_path() -> str:
-    """The socket of the tmux server a plain ``tmux`` command of this process talks to:
-    ``$TMUX``'s, else ``default`` under ``$TMUX_TMPDIR`` (``/tmp`` when it is unset or
-    not there), as tmux finds it. Two processes with one path ask one server."""
-    inside = os.environ.get("TMUX", "").split(",")[0]
-    if inside:
-        return os.path.realpath(inside)
-    folder = os.environ.get("TMUX_TMPDIR") or "/tmp"
-    if not os.path.isdir(folder):
-        folder = "/tmp"
-    uid = os.getuid() if hasattr(os, "getuid") else 0
-    return os.path.realpath(os.path.join(folder, f"tmux-{uid}", "default"))
-
-
-def _no_tmux_runs() -> bool:
-    """Whether this user has no tmux process at all; false when that cannot be told."""
-    uid = os.getuid() if hasattr(os, "getuid") else 0
-    # -a: on macOS, count the tmux this very process runs in too
-    return _run(["pgrep", "-a", "-u", str(uid), "tmux"]).returncode == 1
 
 
 def list_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxSession]:
@@ -146,18 +127,19 @@ def known_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[list[TmuxSessi
     """All live tmux sessions, or ``None`` when tmux could not be asked (it timed out,
     it is not installed, it refused): then nothing is known of any session, which is not
     the same as there being none."""
-    fmt = "#{session_name}|#{session_created}|#{session_activity}|#{session_attached}"
+    fmt = (
+        "#{pid}|#{session_id}|"
+        "#{session_created}|#{session_activity}|#{session_attached}|#{session_name}"
+    )
     out = _run([binary, "list-sessions", "-F", fmt])
     if out.returncode != 0:
-        said = out.stderr or ""
-        none = _NO_SERVER.search(said) or (_NO_SOCKET.search(said) and _no_tmux_runs())
-        return [] if none else None
+        return [] if _NO_SERVER.search(out.stderr or "") else None
     rows: list[TmuxSession] = []
     for line in out.stdout.splitlines():
-        parts = line.rsplit("|", 3)  # a name xa did not give may hold a "|"
-        if len(parts) < 4:
+        parts = line.split("|", 5)  # the name last: one xa did not give may hold a "|"
+        if len(parts) < 6:
             continue
-        name, created, activity, attached = parts
+        server_pid, session_id, created, activity, attached, name = parts
         try:
             rows.append(
                 TmuxSession(
@@ -165,6 +147,8 @@ def known_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[list[TmuxSessi
                     created=int(created),
                     activity=int(activity),
                     attached=attached == "1",
+                    server_pid=int(server_pid or 0),
+                    session_id=session_id,
                 )
             )
         except ValueError:
@@ -243,7 +227,7 @@ def pipe_pane_to_file(name: str, *, path: Path, binary: str = DEFAULT_TMUX_BIN) 
     Uses ``-o`` so a duplicate call toggles the pipe off, matching edualc's
     behavior. tmux stops piping automatically when the pane dies.
     """
-    path.touch(mode=0o600)  # it holds what the session shows
+    path.touch(mode=0o600)  # a new one is its owner's: it holds what the session shows
     shell = f"cat >> {shlex.quote(str(path))}"
     out = _run([binary, "pipe-pane", "-t", session_target(name), "-o", shell])
     if out.returncode != 0:

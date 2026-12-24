@@ -3,8 +3,12 @@ answer, and a session started by any of xa's own commands."""
 
 from __future__ import annotations
 
+import dataclasses
+import os
 import shutil
 import subprocess
+import sys
+import tempfile
 import uuid
 from types import SimpleNamespace
 
@@ -12,6 +16,7 @@ import pytest
 
 from xa import archive as arch
 from xa import claude_cli as ccli
+from xa import claude_fs as cfs
 from xa import cli
 from xa import sessions as sess
 from xa import store as st
@@ -46,6 +51,7 @@ def archived(stores):
     "code, stderr, known",
     [
         (1, "no server running on /private/tmp/tmux-501/default", []),
+        (1, "error connecting to /tmp/tmux-0/default (No such file or directory)", []),
         (1, "error connecting to /tmp/tmux-0/default (Connection refused)", []),
         (1, "error connecting to /tmp/tmux-0/default (Permission denied)", None),
         (1, "server exited unexpectedly", None),
@@ -60,48 +66,107 @@ def test_no_sessions_is_not_the_same_as_no_answer(monkeypatch, code, stderr, kno
     assert tm.list_sessions() == []
 
 
-@pytest.mark.parametrize("found, known", [(1, []), (0, None), (127, None)])
-def test_a_missing_socket_is_no_server_only_when_no_tmux_runs(monkeypatch, found, known):
-    """A server outlives its socket file when a clean-up of ``/tmp`` takes it."""
-    said = "error connecting to /tmp/tmux-0/default (No such file or directory)"
-
-    def run(args, **kwargs):
-        code = found if args[0] == "pgrep" else 1
-        return subprocess.CompletedProcess(args, code, "", said)
-
-    monkeypatch.setattr(tm, "_run", run)
-    assert tm.known_sessions() == known
-
-
 def test_a_session_name_may_hold_the_separator(monkeypatch):
-    done = subprocess.CompletedProcess([], 0, "a|b|1000|1001|0\n", "")
+    done = subprocess.CompletedProcess([], 0, "77|$3|1000|1001|0|a|b\n", "")
     monkeypatch.setattr(tm, "_run", lambda *a, **k: done)
-    assert [(t.name, t.created) for t in tm.known_sessions()] == [("a|b", 1000)]
+    (row,) = tm.known_sessions()
+    assert (row.name, row.created) == ("a|b", 1000)
+    assert (row.server_pid, row.session_id) == (77, "$3")
 
 
-def test_the_socket_is_the_one_tmux_would_use(monkeypatch, tmp_path):
-    monkeypatch.delenv("TMUX", raising=False)
-    monkeypatch.delenv("TMUX_TMPDIR", raising=False)
-    usual = tm.socket_path()
-    monkeypatch.setenv("TMUX_TMPDIR", str(tmp_path / "not-there"))
-    assert tm.socket_path() == usual
-    monkeypatch.setenv("TMUX_TMPDIR", str(tmp_path))
-    own = tm.socket_path()
-    assert own != usual
-    monkeypatch.setenv("TMUX", f"{own},123,0")
-    monkeypatch.delenv("TMUX_TMPDIR")
-    assert tm.socket_path() == own
+# --- which session it is ----------------------------------------------------------------
 
 
-def test_only_the_server_of_a_session_can_say_it_is_gone(stores, monkeypatch):
-    events, _ = stores
-    monkeypatch.setattr(tm, "socket_path", lambda: "/other")
+@pytest.fixture
+def known(stores):
+    """A session recorded with tmux's own ids: ``$3`` of the server 77."""
+    events, panes = stores
     arch.append_created(
-        events, id="a", name="n", cwd="/w", claude_bin="claude", tmux_socket="/one"
+        events,
+        id="a",
+        name="old",
+        cwd="/w",
+        claude_bin="claude",
+        tmux_created_ts=1000,
+        tmux_server_pid=77,
+        tmux_session_id="$3",
     )
-    assert arch.reconcile(*stores, lambda: []) == []
-    monkeypatch.setattr(tm, "socket_path", lambda: "/one")
-    assert len(arch.reconcile(*stores, lambda: [])) == 1
+    return events, panes
+
+
+def _of(server, session, name="old", created=1000):
+    return dataclasses.replace(
+        _live(name, created), server_pid=server, session_id=session
+    )
+
+
+@pytest.mark.parametrize(
+    "listed, server_runs, gone",
+    [
+        ([("$3", "old")], True, False),
+        ([("$3", "renamed-by-hand")], True, False),
+        ([("$4", "old")], True, True),  # its name was taken over
+        ([("$4", "x")], True, True),
+    ],
+)
+def test_a_session_is_known_by_tmuxs_own_ids(known, listed, server_runs, gone):
+    live = [_of(77, sid, name) for sid, name in listed]
+    assert bool(arch.reconcile(*known, live)) == gone
+
+
+@pytest.mark.parametrize("live", [[], [_of(88, "$3")], [_of(88, "$9", "x")]])
+def test_only_the_end_of_its_own_server_ends_a_session_not_listed(
+    known, monkeypatch, live
+):
+    """Another tmux answered: one on another socket, or a new one where the first one's
+    socket file was."""
+    monkeypatch.setattr(arch, "_server_runs", lambda pid: pid == 77)
+    assert arch.reconcile(*known, live) == []
+    monkeypatch.setattr(arch, "_server_runs", lambda pid: False)
+    assert len(arch.reconcile(*known, live)) == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no tmux there")
+def test_a_server_runs_when_its_pid_is_a_tmux(monkeypatch):
+    here = os.getpid()
+    for name, runs in (
+        ("tmux: server", True),
+        ("tmux", True),
+        ("", True),
+        ("vim", False),
+    ):
+        monkeypatch.setattr(cfs, "process_name", lambda pid, name=name: name)
+        assert arch._server_runs(here) == runs
+    ended = subprocess.Popen([sys.executable, "-c", ""])
+    ended.wait()
+    assert not arch._server_runs(ended.pid)
+
+
+@pytest.mark.skipif(not shutil.which("tmux"), reason="needs tmux")
+def test_a_real_session_is_followed_through_a_rename_and_its_end(
+    stores, tmp_path, monkeypatch
+):
+    # a socket path must be short, so not under tmp_path
+    with tempfile.TemporaryDirectory(dir="/tmp") as sockets:
+        monkeypatch.setenv("TMUX_TMPDIR", sockets)
+        monkeypatch.delenv("TMUX", raising=False)
+        monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+        monkeypatch.setattr(ccli, "launch_command", lambda *a, **k: "sleep 30")
+        events, panes = stores
+        ccli.prepare_spawn(
+            "n", cwd=str(tmp_path), archive_store=events, pane_store=panes
+        )
+        try:
+            tm.rename_session("n", "m")
+            assert arch.reconcile(events, panes, tm.known_sessions) == []
+        finally:
+            tm.kill_session("m")
+        assert [
+            e["name"] for e in arch.reconcile(events, panes, tm.known_sessions)
+        ] == ["n"]
+
+
+# --- a tmux that does not answer, and the log --------------------------------------------
 
 
 def test_a_tmux_that_does_not_answer_writes_no_session_off(archived):
@@ -141,6 +206,14 @@ def test_a_rename_written_but_not_made_yet_costs_nothing(archived):
     arch.append_renamed(events, id="a", old_name="old", name="new")
     assert arch.ids_of_live(events, _live("old")) == ["a"]
     assert arch.reconcile(*archived, [_live("old")]) == []
+
+
+def test_a_rename_of_a_session_without_a_time_is_followed_too(stores):
+    events, panes = stores
+    arch.append_created(events, id="a", name="old", cwd="/w", claude_bin="claude")
+    arch.append_renamed(events, id="a", old_name="old", name="new")
+    assert arch.reconcile(events, panes, [_live("old")]) == []
+    assert arch.reconcile(events, panes, [_live("new")]) == []
 
 
 def test_another_session_under_the_old_name_does_not_keep_it_alive(archived):
@@ -359,4 +432,35 @@ def test_a_pane_that_ends_at_once_is_still_recorded(stores, tmp_path, monkeypatc
     )
     (created,) = events
     assert created["event"] == "created" and created["name"] == "n"
-    assert "pane_log" not in created and created["tmux_socket"] == tm.socket_path()
+    assert "pane_log" not in created and "tmux_server_pid" not in created
+
+
+def test_a_recovery_records_what_it_resumes(stores, tmp_path, monkeypatch):
+    from xa import recovery
+
+    seen = {}
+
+    def spawn(name, **opts):
+        seen.update(opts)
+        raise RuntimeError("enough")
+
+    monkeypatch.setattr(ccli, "prepare_spawn", spawn)
+    monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
+    monkeypatch.setattr(sess, "launch_opts", lambda *a, **k: ({}, None))
+    monkeypatch.setattr(recovery, "tmux_name_for", lambda facts, *, taken: "n")
+    facts = SimpleNamespace(cwd=str(tmp_path), session_id="s")
+    events, panes = stores
+    recovery.resume_all([facts], archive_store=events, pane_store=panes)
+    assert seen["archive_store"] is events and seen["pane_store"] is panes
+
+
+def test_the_archive_list_writes_nothing_off_when_tmux_does_not_answer(
+    archived, monkeypatch, capsys
+):
+    events, panes = archived
+    monkeypatch.setattr(st, "default_events_store", lambda: events)
+    monkeypatch.setattr(st, "default_pane_store", lambda: panes)
+    monkeypatch.setattr(tm, "known_sessions", lambda **k: None)
+    monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
+    cli.archive_list_cmd(json_out=True)
+    assert "gone" not in {e["event"] for e in events}

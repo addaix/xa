@@ -698,20 +698,18 @@ class _ArchiveCtx:
     ) -> None:
         from xa import archive as arch  # local import to avoid cycle
 
-        tmux_ts: Optional[int] = None
-        for t in tm.list_sessions(binary=tmux_bin):
-            if t.name == name:
-                tmux_ts = t.created
-                break
+        listed = {t.name: t for t in tm.list_sessions(binary=tmux_bin)}
+        pane = listed.get(name)
         arch.append_created(
             self.events_store,
             id=self.archive_id,
             name=name,
             cwd=cwd,
             claude_bin=DEFAULT_CLAUDE_BIN,
-            tmux_created_ts=tmux_ts,
+            tmux_created_ts=pane.created if pane else None,
             pane_log=str(pane_log) if pane_log else None,
-            tmux_socket=tm.socket_path(),
+            tmux_server_pid=pane.server_pid if pane else None,
+            tmux_session_id=pane.session_id if pane else None,
         )
 
     def emit_url_acquired(

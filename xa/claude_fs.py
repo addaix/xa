@@ -325,6 +325,11 @@ def _ps_field(pid: int, field: str) -> str:
     return out.stdout.strip()
 
 
+def process_name(pid: int) -> str:
+    """The name of ``pid``'s program, without its folder; '' when that cannot be told."""
+    return _process_name(pid, proc_root=_PROC_ROOT)
+
+
 def _process_name(pid: int, *, proc_root: Path) -> str:
     """The name of ``pid``'s program: ``/proc`` where there is one, else ``ps``, whose
     ``comm`` is a path on macOS."""
