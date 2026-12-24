@@ -77,7 +77,10 @@ def append_created(
     pane_log: Optional[str] = None,
     resumed_from: Optional[str] = None,
     resumed_claude_session_id: Optional[str] = None,
+    tmux_socket: Optional[str] = None,
 ) -> None:
+    """Record a session that started. ``tmux_socket`` is its server's socket
+    (:func:`xa.tmux.socket_path`): only that server can say later that it is gone."""
     ev: dict = {
         "ts": time.time(),
         "event": "created",
@@ -88,6 +91,8 @@ def append_created(
     }
     if tmux_created_ts is not None:
         ev["tmux_created_ts"] = tmux_created_ts
+    if tmux_socket is not None:
+        ev["tmux_socket"] = tmux_socket
     if pane_log is not None:
         ev["pane_log"] = pane_log
     if resumed_from is not None:
@@ -379,7 +384,7 @@ def synthesize_diagnosis(
 def _index_alive(
     events: st.JsonLinesStore,
 ) -> dict[str, dict]:
-    """Fold event stream into ``{id: {name, old_names, cwd, tmux_created_ts,
+    """Fold event stream into ``{id: {name, old_names, cwd, tmux_created_ts, tmux_socket,
     claude_session_id}}`` for sessions that have a ``created`` event but no ``gone``
     event yet.
     """
@@ -395,6 +400,7 @@ def _index_alive(
                 "old_names": (),
                 "cwd": ev.get("cwd"),
                 "tmux_created_ts": ev.get("tmux_created_ts"),
+                "tmux_socket": ev.get("tmux_socket"),
             }
         elif kind == "url_acquired":
             if sid in alive and ev.get("claude_session_id"):
@@ -415,14 +421,15 @@ def _is_live(meta: dict, created_of: Mapping[str, int]) -> bool:
 
     By its name and creation time; by the name alone when the archive has no time. A
     rename is written before it is made, so until then, or if it failed, the session
-    answers to an old name: there only the time can say that it is the same one.
+    answers to an old name: there only the very same time can say that it is the same one.
     """
     created = meta.get("tmux_created_ts")
     live = created_of.get(meta["name"])
     if created is None:
         return live is not None
-    found = (live, *map(created_of.get, meta["old_names"]))
-    return any(ts is not None and abs(int(ts) - int(created)) <= 2 for ts in found)
+    if live is not None and abs(int(live) - int(created)) <= 2:
+        return True
+    return int(created) in map(created_of.get, meta["old_names"])
 
 
 def ids_of_live(events: st.JsonLinesStore, session: tm.TmuxSession) -> list[str]:
@@ -450,7 +457,8 @@ def reconcile(
     ``live_sessions`` is best given as the function that asks (:func:`xa.tmux.known_sessions`):
     it is called after the log is read, so a session started in between is not missing
     from an older list, and its ``None`` (tmux did not answer) writes nothing, since a
-    ``gone`` event is never taken back.
+    ``gone`` event is never taken back. A session of another tmux server than the one
+    this process talks to is left alone, since that server was not asked.
     """
     alive_by_id = _index_alive(events)
     if callable(live_sessions):
@@ -459,14 +467,25 @@ def reconcile(
             return []
     live_by_name: dict[str, int] = {s.name: s.created for s in live_sessions}
     emitted: list[dict] = []
+    here = tm.socket_path()
 
-    for sid, meta in alive_by_id.items():
+    def missing(alive: Mapping[str, dict]) -> dict[str, dict]:
+        return {
+            sid: meta
+            for sid, meta in alive.items()
+            if meta["tmux_socket"] in (None, here) and not _is_live(meta, live_by_name)
+        }
+
+    suspects = missing(alive_by_id)
+    if suspects:  # one may have been renamed, or written off, while tmux answered
+        now = missing(_index_alive(events))
+        suspects = {sid: now[sid] for sid in suspects if sid in now}
+
+    for sid, meta in suspects.items():
         name = meta["name"]
         # A session is "gone" if (a) no tmux session with that name exists,
         # or (b) a tmux session with that name exists but was created at a
         # different timestamp (the original died and got replaced).
-        if _is_live(meta, live_by_name):
-            continue
         replaced = name in live_by_name
 
         insp = _inspect_pane(panes, sid)

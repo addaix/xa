@@ -46,7 +46,6 @@ def archived(stores):
     "code, stderr, known",
     [
         (1, "no server running on /private/tmp/tmux-501/default", []),
-        (1, "error connecting to /tmp/tmux-0/default (No such file or directory)", []),
         (1, "error connecting to /tmp/tmux-0/default (Connection refused)", []),
         (1, "error connecting to /tmp/tmux-0/default (Permission denied)", None),
         (1, "server exited unexpectedly", None),
@@ -59,6 +58,50 @@ def test_no_sessions_is_not_the_same_as_no_answer(monkeypatch, code, stderr, kno
     monkeypatch.setattr(tm, "_run", lambda *a, **k: done)
     assert tm.known_sessions() == known
     assert tm.list_sessions() == []
+
+
+@pytest.mark.parametrize("found, known", [(1, []), (0, None), (127, None)])
+def test_a_missing_socket_is_no_server_only_when_no_tmux_runs(monkeypatch, found, known):
+    """A server outlives its socket file when a clean-up of ``/tmp`` takes it."""
+    said = "error connecting to /tmp/tmux-0/default (No such file or directory)"
+
+    def run(args, **kwargs):
+        code = found if args[0] == "pgrep" else 1
+        return subprocess.CompletedProcess(args, code, "", said)
+
+    monkeypatch.setattr(tm, "_run", run)
+    assert tm.known_sessions() == known
+
+
+def test_a_session_name_may_hold_the_separator(monkeypatch):
+    done = subprocess.CompletedProcess([], 0, "a|b|1000|1001|0\n", "")
+    monkeypatch.setattr(tm, "_run", lambda *a, **k: done)
+    assert [(t.name, t.created) for t in tm.known_sessions()] == [("a|b", 1000)]
+
+
+def test_the_socket_is_the_one_tmux_would_use(monkeypatch, tmp_path):
+    monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.delenv("TMUX_TMPDIR", raising=False)
+    usual = tm.socket_path()
+    monkeypatch.setenv("TMUX_TMPDIR", str(tmp_path / "not-there"))
+    assert tm.socket_path() == usual
+    monkeypatch.setenv("TMUX_TMPDIR", str(tmp_path))
+    own = tm.socket_path()
+    assert own != usual
+    monkeypatch.setenv("TMUX", f"{own},123,0")
+    monkeypatch.delenv("TMUX_TMPDIR")
+    assert tm.socket_path() == own
+
+
+def test_only_the_server_of_a_session_can_say_it_is_gone(stores, monkeypatch):
+    events, _ = stores
+    monkeypatch.setattr(tm, "socket_path", lambda: "/other")
+    arch.append_created(
+        events, id="a", name="n", cwd="/w", claude_bin="claude", tmux_socket="/one"
+    )
+    assert arch.reconcile(*stores, lambda: []) == []
+    monkeypatch.setattr(tm, "socket_path", lambda: "/one")
+    assert len(arch.reconcile(*stores, lambda: [])) == 1
 
 
 def test_a_tmux_that_does_not_answer_writes_no_session_off(archived):
@@ -105,6 +148,56 @@ def test_another_session_under_the_old_name_does_not_keep_it_alive(archived):
     arch.append_renamed(events, id="a", old_name="old", name="new")
     assert arch.ids_of_live(events, _live("old", created=5000)) == []
     assert len(arch.reconcile(*archived, [_live("old", created=5000)])) == 1
+
+
+def test_two_names_exchanged_within_a_second_are_told_apart(archived):
+    """Under an old name only the very same creation time counts."""
+    events, _ = archived
+    arch.append_renamed(events, id="a", old_name="old", name="new")
+    assert len(arch.reconcile(*archived, [_live("old", created=1001)])) == 1
+
+
+def test_a_rename_made_while_tmux_answers_costs_nothing(archived):
+    events, _ = archived
+
+    def answer():
+        arch.append_renamed(events, id="a", old_name="old", name="new")
+        return [_live("new")]
+
+    assert arch.reconcile(*archived, answer) == []
+
+
+@pytest.mark.parametrize("answers, status", [(False, 503), (True, 500)])
+def test_a_rename_that_is_not_made_leaves_the_archive_as_it_was(
+    archived, tmp_path, monkeypatch, answers, status
+):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+
+    from xa import service as svc
+
+    events, panes = archived
+    row = SimpleNamespace(
+        id="sid", state="live", tmux_name="old", claude_session_id="sid"
+    )
+    tried = []
+
+    def rename(old, new, **k):
+        tried.append(new)
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(sess, "get_session", lambda *a, **k: row)
+    monkeypatch.setattr(
+        tm, "known_sessions", lambda **k: [_live("old")] if answers else None
+    )
+    monkeypatch.setattr(tm, "rename_session", rename)
+    api = svc.build_api(
+        events_store=events, pane_store=panes, claude_home=tmp_path / ".claude"
+    )
+    reply = TestClient(api).patch("/sessions/sid/label", json={"label": "new"})
+    assert reply.status_code == status and tried == ["new"] * answers
+    assert arch.records(events, panes)[0].name == "old"
 
 
 def test_the_label_route_records_the_rename(archived, tmp_path, monkeypatch):
@@ -242,3 +335,28 @@ def test_a_spawn_goes_on_when_the_archive_cannot_be_written(tmp_path, monkeypatc
         assert pending.name == name and name in {s.name for s in tm.list_sessions()}
     finally:
         tm.kill_session(name)
+
+
+def test_a_pane_that_ends_at_once_is_still_recorded(stores, tmp_path, monkeypatch):
+    """The session was started: what its pane showed cannot be kept, and that is all."""
+
+    class Panes:
+        def create(self, name, *, command):
+            return SimpleNamespace(ref=name)
+
+        def stream_to_file(self, ref, path):
+            raise RuntimeError("tmux pipe-pane failed: can't find session")
+
+    events, panes = stores
+    monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+    monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
+    ccli.prepare_spawn(
+        "n",
+        cwd=str(tmp_path),
+        archive_store=events,
+        pane_store=panes,
+        panes=Panes(),
+    )
+    (created,) = events
+    assert created["event"] == "created" and created["name"] == "n"
+    assert "pane_log" not in created and created["tmux_socket"] == tm.socket_path()

@@ -702,14 +702,22 @@ def build_api(
             if s.state == "live" and s.tmux_name and label:
                 # Written first: a reconcile that ran between the two would find the new
                 # name nowhere in the log and write the session off.
-                live = {t.name: t for t in tm.list_sessions()}.get(s.tmux_name)
-                for archive_id in arch.ids_of_live(events, live) if live else ():
+                known = tm.known_sessions()
+                if known is None:
+                    raise HTTPException(503, "tmux did not answer; nothing was renamed")
+                live = {t.name: t for t in known}.get(s.tmux_name)
+                archive_ids = arch.ids_of_live(events, live) if live else []
+                for archive_id in archive_ids:
                     arch.append_renamed(
                         events, id=archive_id, old_name=s.tmux_name, name=label
                     )
                 try:
                     tm.rename_session(s.tmux_name, label)
                 except RuntimeError as e:
+                    for archive_id in archive_ids:
+                        arch.append_renamed(
+                            events, id=archive_id, old_name=label, name=s.tmux_name
+                        )
                     raise HTTPException(500, f"tmux rename failed: {e}")
             if s.id not in keys_to_label:
                 keys_to_label.append(s.id)

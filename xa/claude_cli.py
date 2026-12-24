@@ -564,8 +564,10 @@ def prepare_spawn(
         try:
             pane_log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             panes.stream_to_file(address.ref, pane_log)
-        except (pn.PaneUnsupported, OSError):
-            pane_log = None  # the provider cannot stream, or the folder cannot be made
+        except (pn.PaneUnsupported, OSError, RuntimeError):
+            # the provider cannot stream, the folder cannot be made, or the pane is
+            # gone or did not answer: the session was started all the same
+            pane_log = None
     if ctx is not None:
         # the session runs by now: a log that cannot be written must not lose it
         with contextlib.suppress(OSError):
@@ -709,6 +711,7 @@ class _ArchiveCtx:
             claude_bin=DEFAULT_CLAUDE_BIN,
             tmux_created_ts=tmux_ts,
             pane_log=str(pane_log) if pane_log else None,
+            tmux_socket=tm.socket_path(),
         )
 
     def emit_url_acquired(
