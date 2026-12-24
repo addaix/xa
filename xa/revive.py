@@ -157,6 +157,8 @@ class PaneRef:
     #: ``idle`` / ``busy`` / ``waiting`` as the session last reported it.
     #: ``None`` on a claude too old to record one.
     status: Optional[str] = None
+    #: When the recorded process started, as its session file says it (``procStart``).
+    proc_start: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -472,6 +474,7 @@ def local_panes(*, claude_home: Path = cfs.DEFAULT_CLAUDE_HOME) -> Iterator[Pane
             bridge_session_id=eph.get("bridgeSessionId"),
             name=eph.get("name"),
             status=eph.get("status"),
+            proc_start=eph.get("procStart"),
         )
 
 
@@ -479,9 +482,14 @@ def has_live_claude(ref: PaneRef) -> bool:
     """Default relevance test: the recorded pid is a *claude* that still exists.
 
     Identity, not just liveness — a stale ephemeral file whose pid got
-    recycled must never direct keystrokes at an unrelated process.
+    recycled must never direct keystrokes at an unrelated process, nor at the
+    pane of a claude that ended: a recorded start time must be this process's.
     """
-    return ref.claude_pid is not None and ccli.pid_is_claude(ref.claude_pid)
+    if ref.claude_pid is None or not ccli.pid_is_claude(ref.claude_pid):
+        return False
+    return ref.proc_start is None or cfs.ephemeral_session_alive(
+        {"pid": ref.claude_pid, "procStart": ref.proc_start}
+    )
 
 
 def _capture(ref: PaneRef, *, lines: int = 200) -> str:
