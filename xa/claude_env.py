@@ -403,6 +403,7 @@ def _resolved(home) -> Path:
 def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
     """The names of :data:`CREDENTIAL_VARS` that ``environ`` (default ``os.environ``) holds
     for another account than ``home``'s: none when ``environ``'s own home is ``home``.
+    A home that names no folder is not known to be ``home``, so its credentials count.
 
     >>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
     >>> foreign_credentials('/h/b', environ=mine), foreign_credentials('/h/a', environ=mine)
@@ -410,9 +411,13 @@ def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
     """
     environ = os.environ if environ is None else environ
     held = [k for k in CREDENTIAL_VARS if environ.get(k)]
-    if held and _resolved(home) != _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME):
-        return held
-    return []
+    if not held:
+        return []
+    try:
+        same = _resolved(home) == _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME)
+    except (RuntimeError, OSError):  # a "~name" nobody has, links in a circle
+        same = False
+    return [] if same else held
 
 
 def child_env(

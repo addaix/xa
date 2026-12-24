@@ -531,7 +531,8 @@ def test_a_line_for_a_person_says_when_another_accounts_token_may_win(
     line, warning = sessions.resume_shell_command(_facts(), for_person=True, **resume)
     assert bool(warning) == warned and "value-a" not in f"{line}{warning}"
     if warned:
-        assert f"unset {name}" in warning and str(tmp_path / "same") in warning
+        assert "may resume" in warning and f"unset {name}" in warning
+        assert str(tmp_path / "same") in warning
     # a pane's line has nothing to add, and the line itself is the same either way
     assert sessions.resume_shell_command(_facts(), **resume)[1] is None
     monkeypatch.delenv(name or "NONE", raising=False)

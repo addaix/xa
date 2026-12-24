@@ -480,9 +480,10 @@ def resume_shell_command(
         )
     if for_person and (held := cenv.foreign_credentials(claude_home)):
         note = (
-            f"credentials of another account than {claude_home} are set here: a shell that "
-            f"has them too may resume under that one, so run `unset {' '.join(held)}` in it "
-            "first (unless they are this account's there; it affects that whole shell)"
+            "this process holds credentials of another account than "
+            f"{claude_home}: if the shell you paste into has them too, claude may resume "
+            f"under that other account. Run `unset {' '.join(held)}` there first, unless "
+            f"that shell's are {claude_home}'s own (it affects that whole shell)"
         )
         warning = f"{warning}; {note}" if warning else note
     target = cwd or facts.cwd

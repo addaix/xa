@@ -205,6 +205,11 @@ def test_what_the_tmux_launcher_gives_its_session_does_not_reach_another() -> No
         ("/h/b", {"CLAUDE_CODE_OAUTH_TOKEN": ""}, []),
         ("/h/a", {"CLAUDE_CONFIG_DIR": "/h/x/../a/", "ANTHROPIC_PROFILE": "p"}, []),
         ("/h/b", {"CLAUDE_CONFIG_DIR": "~no-such-user-here/c"}, []),  # nothing to compare
+        (
+            "/h/b",
+            {"CLAUDE_CONFIG_DIR": "~no-such-user-here/c", "ANTHROPIC_PROFILE": "p"},
+            ["ANTHROPIC_PROFILE"],
+        ),
     ],
 )
 def test_credentials_are_foreign_only_to_another_home(home, environ, held) -> None:
