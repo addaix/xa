@@ -48,18 +48,30 @@ _PROFILE_VAR = "CLAUDE_PROFILE"
 #: override the account the home selects (an API key that bills elsewhere).
 DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 
-#: What picks an account over the home's own login: tokens, and ``ANTHROPIC_PROFILE``
-#: (while it is set, Claude Code leaves its saved sign-in aside). Like ``CLAUDE_PROFILE``
+#: What picks an account over the home's own login: tokens and keys, the scopes a refresh
+#: token is read with, ``ANTHROPIC_PROFILE`` (while it is set, Claude Code leaves its saved
+#: sign-in aside), and the identity token (or its file) and rule of a workload's federated sign-in (the
+#: rule names the account it acts as, and counts once the organization id is set too:
+#: https://code.claude.com/docs/en/authentication). Like ``CLAUDE_PROFILE``
 #: they travel only with the account they belong to: a line made from an environment
 #: whose home is another than the line's unsets them, so a token exported for one account
 #: cannot run a session of another (#50). They are never written on a line (``ps`` and
-#: tmux would show them): kept, they are left to the shell. ``ANTHROPIC_BASE_URL`` is not
-#: one: it names where requests go, not whose they are.
+#: tmux would show them): kept, they are left to the shell. ``ANTHROPIC_BASE_URL``,
+#: ``ANTHROPIC_FOUNDRY_RESOURCE`` and the ``CLAUDE_CODE_USE_*`` switches are not among them:
+#: they name where requests go, not whose they are. So a line that leaves an account set
+#: up for Foundry still goes to Foundry, without that account's key: Claude Code then
+#: signs in with the machine's own Azure login, or fails.
 CREDENTIAL_VARS = (
     "CLAUDE_CODE_OAUTH_TOKEN",
     "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+    "CLAUDE_CODE_OAUTH_SCOPES",
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_PROFILE",
+    "ANTHROPIC_IDENTITY_TOKEN",
+    "ANTHROPIC_IDENTITY_TOKEN_FILE",
+    "ANTHROPIC_FEDERATION_RULE_ID",
+    "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
+    "ANTHROPIC_FOUNDRY_API_KEY",
 )
 
 #: The ``CLAUDE*`` variables that identify *one running session* -- who it is, what
@@ -512,7 +524,9 @@ def env_prefix(
     that ``env`` lacks, :data:`ACCOUNT_VARS`, ``drop`` and :data:`DROPPED_VARS` -- is
     stated either way round: set when ``env`` has it, unset when it does not, because
     the shell's environment is not this process's. ``credentials`` (default none) are
-    unset when ``env`` lacks them; no name of :data:`CREDENTIAL_VARS` is ever written.
+    unset when ``env`` lacks them. No name of :data:`CREDENTIAL_VARS` or
+    :data:`DROPPED_VARS` is ever written: one that ``env`` has is unset when it is in
+    ``drop``, else left to the shell.
     Everything else (other settings, and so any token) is left to the shell rather than
     written on a command line, where ``ps`` and tmux would show it.
 
@@ -523,6 +537,11 @@ def env_prefix(
     >>> env_prefix({'ANTHROPIC_AUTH_TOKEN': 's'}, environ={}, markers=(), drop=(),
     ...            credentials=('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE'))
     ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+
+    >>> env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=())
+    ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+    >>> env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=(), drop=())
+    ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE']
 
     ``telemetry`` (default ``None``: nothing changes) adds :class:`OtlpTraces`'s variables,
     without its headers:
@@ -540,8 +559,10 @@ def env_prefix(
     for k in (*markers, *seen, *ACCOUNT_VARS, *credentials, *drop, *DROPPED_VARS):
         if k not in controlled:
             controlled.append(k)
-    unset = [k for k in controlled if k not in env]
-    stated = {*controlled, SANDBOX_VAR, *telemetry_vars} - set(CREDENTIAL_VARS)
+    never_written = {*CREDENTIAL_VARS, *DROPPED_VARS}
+    dropped = {*drop} & never_written
+    unset = [k for k in controlled if k not in env or k in dropped]
+    stated = {*controlled, SANDBOX_VAR, *telemetry_vars} - never_written
     assignments = [f"{k}={v}" for k, v in env.items() if k in stated]
     if not unset and not assignments:
         return []
