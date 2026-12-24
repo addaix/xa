@@ -572,6 +572,11 @@ def prepare_spawn(
         # the session runs by now: a log that cannot be written must not lose it
         with contextlib.suppress(OSError):
             ctx.emit_created(name=name, cwd=cwd, pane_log=pane_log, tmux_bin=tmux_bin)
+        if pane_store is not None:  # a listing does this too, where there is one
+            from xa.archive import limit_pane_logs  # local import to avoid cycle
+
+            with contextlib.suppress(Exception):  # the session runs: nothing here may fail it
+                limit_pane_logs(archive_store, pane_store)
 
     warnings = []
     hard_skips = [
