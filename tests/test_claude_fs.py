@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -388,7 +389,9 @@ _PROGRAMS = [
     ("node", ["node", "/h/lib/@anthropic-ai/claude-code/cli.js", "--name", "a"], True),
     ("node", ["node", "--max-old-space-size=4096", "-r", "/h/hook.js", "/h/bin/claude"], True),
     ("node", ["node", "--", "/h/bin/claude"], True),
+    ("node", ["node", "--require=/h/hook.js", "/h/bin/claude"], True),
     ("bun", ["bun", "run", "/h/bin/claude"], True),
+    ("bun", ["bun", "--bun", "run", "/h/bin/claude"], True),
     # claude's own helpers and other tools under a versions folder
     ("rg", ["rg", "-n", "claude"], False),
     ("/h/x/other/versions/2.1.358", ["/h/x/other/versions/2.1.358"], False),
@@ -397,6 +400,7 @@ _PROGRAMS = [
     ("node", ["node", "/h/app/cli.js", "/h/lib/claude-code/cli.js"], False),
     ("node", ["node", "-e", "setTimeout(f, 9)", "/x/projects/claude"], False),
     ("node", ["node", "--eval=f()", "/x/projects/claude"], False),
+    ("node", ["node", "-p", "f()", "/x/projects/claude"], False),
     ("node", ["node"], False),
 ]
 
@@ -427,6 +431,32 @@ def test_claude_is_told_whatever_starts_it_by_proc(name, argv, is_claude, tmp_pa
     assert cfs._looks_like_claude(7, proc_root=tmp_path) is is_claude
 
 
+@pytest.mark.parametrize(
+    "started_as, name, is_claude",
+    [
+        ("claude", "2.1.358", True),
+        ("./2.1.358", "2.1.358", True),
+        ("/h/claude/versions/2.1.358-beta.20261224", "2.1.358-beta.20", True),
+        ("rg", "2.1.358", False),  # the search tool claude carries in the same file
+    ],
+)
+@pytest.mark.skipif(os.name == "nt", reason="no /proc, nor links, there")
+def test_the_file_a_process_runs_tells_a_versioned_claude(
+    started_as, name, is_claude, tmp_path
+):
+    proc = tmp_path / "7"
+    proc.mkdir()
+    (proc / "comm").write_text(name + "\n")
+    (proc / "cmdline").write_bytes(f"{started_as}\0-n\0claude\0".encode())
+    os.symlink("/h/claude/versions/2.1.358 (deleted)", proc / "exe")
+    assert cfs._looks_like_claude(7, proc_root=tmp_path) is is_claude
+
+
+@pytest.mark.parametrize("option", sorted(cfs._RUNTIME_VALUE_OPTIONS))
+def test_the_value_of_a_runtime_option_is_not_the_script(option):
+    assert cfs._runtime_script(["node", option, "x", "claude", "-n"]) == ["claude", "-n"]
+
+
 def test_a_script_path_with_a_space_is_read_whole_by_ps(tmp_path, monkeypatch):
     """``ps`` gives one line; the script is the file that exists, not its first word."""
     claude = tmp_path / "my tools" / "claude"
@@ -445,10 +475,12 @@ def test_a_script_path_with_a_space_is_read_whole_by_ps(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "recorded, alive",
     [
-        ("Thu Dec 24 09:05:18 2026", True),  # the zone-free form Claude Code writes
-        ("Thu Dec 24 18:05:18 2026", True),  # or this machine's own zone
-        ("Thu Dec 24 09:05:19 2026", False),  # the pid went to a later process
-        ("Wed Dec  3 09:05:18 2026", False),
+        ("Thu Dec 24 09:05:18 2026", True),
+        ("Thu Dec 24 18:05:18 2026", True),  # the same, written in another zone
+        ("Thu Dec 24 03:20:18 2026", True),
+        ("Thu Dec 24 09:05:19 2026", False),  # the pid went to another process
+        ("Thu Dec 24 18:05:19 2026", False),
+        ("Thu Dec  3 09:05:18 2026", False),
         ("123456", True),  # not a date: nothing to compare, the pid exists
         (None, True),
     ],
@@ -456,19 +488,19 @@ def test_a_script_path_with_a_space_is_read_whole_by_ps(tmp_path, monkeypatch):
 def test_a_recycled_pid_is_told_by_its_start_where_there_is_no_proc(
     recorded, alive, tmp_path, monkeypatch
 ):
-    import os
-
     def ps(args, *, env, **kwargs):
-        assert args[-1] == "lstart=" and env["LC_ALL"] == "C"
-        hour = "09" if env.get("TZ") == "UTC" else "18"
-        out = f"Thu Dec 24 {hour}:05:18 2026    \n"
+        assert args[-1] == "lstart=" and env["LC_ALL"] == "C" and env["PATH"]
+        out = "Thu Dec 24 09:05:18 2026    \n"
         return cfs.subprocess.CompletedProcess(args, 0, out, "")
 
+    def not_ours(pid, signal):
+        raise PermissionError
+
     monkeypatch.setattr(cfs.subprocess, "run", ps)
-    monkeypatch.setattr(cfs.os, "kill", lambda pid, sig: None)
-    monkeypatch.setenv("TZ", "Asia/Tokyo")
-    eph = {"pid": os.getpid(), "procStart": recorded}
-    assert cfs.ephemeral_session_alive(eph, proc_root=tmp_path / "none") is alive
+    eph = {"pid": 7, "procStart": recorded}
+    for answer in (lambda pid, signal: None, not_ours):
+        monkeypatch.setattr(cfs.os, "kill", answer)
+        assert cfs.ephemeral_session_alive(eph, proc_root=tmp_path / "none") is alive
 
 
 def test_a_ps_that_does_not_answer_leaves_a_session_alive(tmp_path, monkeypatch):

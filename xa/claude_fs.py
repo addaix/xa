@@ -30,7 +30,9 @@ import json
 import os
 import re
 import subprocess
+from calendar import timegm
 from dataclasses import dataclass
+from email.utils import parsedate
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
@@ -302,6 +304,14 @@ def _proc_comm(pid: int, *, proc_root: Path = _PROC_ROOT) -> str:
         return ""
 
 
+def _proc_exe(pid: int, *, proc_root: Path = _PROC_ROOT) -> str:
+    """The file ``pid`` runs (with `` (deleted)`` after it once it is); '' when unreadable."""
+    try:
+        return os.readlink(proc_root / str(pid) / "exe")
+    except OSError:
+        return ""
+
+
 #: The names Claude Code's own program goes by: the native binary, and the same binary as
 #: its npm package ships it (on every platform).
 _CLAUDE_PROGRAMS = frozenset({"claude", "claude.exe"})
@@ -316,7 +326,8 @@ _JS_RUNTIME_COMMS = frozenset({"node", "nodejs", "bun"})
 #: One missing here makes a claude go unrecognised, never another program recognised.
 _RUNTIME_VALUE_OPTIONS = frozenset(
     {"-r", "--require", "--import", "--loader", "--experimental-loader"}
-    | {"-C", "--conditions", "--preload", "--cwd"}
+    | {"-C", "--conditions", "--env-file", "--env-file-if-exists", "--title"}
+    | {"--inspect-port", "--max-old-space-size", "--preload", "--cwd", "-c", "--config"}
 )
 #: Runtime options that run the text after them: such a process has no script.
 _RUNTIME_CODE_OPTIONS = frozenset({"-e", "--eval", "-p", "--print", "-pe"})
@@ -324,12 +335,8 @@ _RUNTIME_CODE_OPTIONS = frozenset({"-e", "--eval", "-p", "--print", "-pe"})
 #: The kernel keeps this many characters of a program's name (``/proc/<pid>/comm``).
 _COMM_LEN = 15
 
-#: No path is longer than this where ``ps`` is asked (macOS): where to stop looking for one.
-_MAX_PATH_LEN = 1024
-
-#: How ``ps -o lstart=`` writes a start time in the C locale (macOS): the text Claude Code
-#: records as ``procStart`` where there is no ``/proc``.
-_LSTART_RE = re.compile(r"[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d\d:\d\d:\d\d \d{4}")
+#: Time zones differ by a multiple of this, and by at most :data:`_MAX_ZONES_APART` (seconds).
+_ZONE_STEP, _MAX_ZONES_APART = 15 * 60, 26 * 3600
 
 
 def _ps_field(pid: int, field: str, *, env: Optional[dict] = None) -> str:
@@ -411,15 +418,11 @@ def _runtime_script(argv: list[str]) -> list[str]:
     []
     """
     args = argv[1:]
-    if args[:1] == ["run"]:  # bun run <script>
-        args = args[1:]
-    while args and args[0].startswith("-"):
-        option = args[0].split("=", 1)[0]
+    while args and (args[0].startswith("-") or args[0] == "run"):  # bun run <script>
+        option, has_value, _ = args[0].partition("=")
         if option in _RUNTIME_CODE_OPTIONS:
             return []
-        if option == "--":
-            return args[1:]
-        takes_next = option in _RUNTIME_VALUE_OPTIONS and "=" not in args[0]
+        takes_next = option in _RUNTIME_VALUE_OPTIONS and not has_value
         args = args[2 if takes_next else 1 :]
     return args
 
@@ -430,8 +433,6 @@ def _first_path(words: list[str]) -> str:
     path = ""
     for word in words:
         path = f"{path} {word}" if path else word
-        if len(path) > _MAX_PATH_LEN:
-            break
         if os.path.isfile(path):
             return path
     return words[0] if words else ""
@@ -444,7 +445,8 @@ def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
 
     - a program named ``claude`` (or ``claude.exe``, the npm package's name for it);
     - the native binary started by its versioned path (``…/claude/versions/2.1.358``),
-      under its own name: a tool claude starts from the same file as ``rg`` is not claude;
+      under its own name or claude's: a tool claude starts from the same file, as ``rg``,
+      is not claude;
     - a JS runtime whose *script* is claude's. ``claude`` elsewhere among its arguments
       (``node server.js --root /x/claude``) says nothing.
     """
@@ -456,9 +458,10 @@ def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
     if not name or (name not in _JS_RUNTIME_COMMS and not has_proc):
         return False
     argv = _process_argv(pid, proc_root=proc_root)
-    if name not in _JS_RUNTIME_COMMS:  # /proc's name has no folder: it is in argv
-        return bool(argv) and (
-            _is_versioned_claude(argv[0]) and _basename(argv[0])[:_COMM_LEN] == name
+    if name not in _JS_RUNTIME_COMMS:  # /proc's name has no folder: ask for the file
+        started_as = _basename(argv[0]) if argv else ""
+        return (started_as in _CLAUDE_PROGRAMS or started_as[:_COMM_LEN] == name) and (
+            _is_versioned_claude(_proc_exe(pid, proc_root=proc_root) or argv[0])
         )
     script = _runtime_script(argv)
     if not script:
@@ -469,18 +472,16 @@ def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
 def _started_at_another_time(pid: int, recorded: Any) -> bool:
     """Does ``ps`` show that ``pid`` did not start when its session file says?
 
-    Only a start time it can compare proves that: ``recorded`` in the form ``ps`` writes,
-    and an answer from ``ps``. The zone of ``recorded`` is not written in it, so UTC and
-    this machine's own zone both count as the same time.
+    Only two times it can compare prove that: ``recorded`` in the form ``ps -o lstart=``
+    writes (which is what Claude Code records where there is no ``/proc``), and an answer
+    from ``ps``. Neither says its time zone, so two that differ by whole zones are the same.
     """
-    recorded = " ".join(recorded.split()) if isinstance(recorded, str) else ""
-    if not _LSTART_RE.fullmatch(recorded):
+    recorded = parsedate(recorded) if isinstance(recorded, str) else None
+    started = recorded and parsedate(_ps_field(pid, "lstart", env={"LC_ALL": "C"}))
+    if not started:
         return False
-    for zone in ({"TZ": "UTC"}, {}):
-        started = _ps_field(pid, "lstart", env={"LC_ALL": "C", **zone})
-        if not started or " ".join(started.split()) == recorded:
-            return False
-    return True
+    apart = abs(timegm(started) - timegm(recorded))
+    return apart > _MAX_ZONES_APART or apart % _ZONE_STEP != 0
 
 
 def ephemeral_session_alive(eph: dict, *, proc_root: Path = _PROC_ROOT) -> bool:
@@ -518,7 +519,7 @@ def ephemeral_session_alive(eph: dict, *, proc_root: Path = _PROC_ROOT) -> bool:
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True  # exists, owned by someone else
+        pass  # exists, owned by someone else
     except OSError:
         return False
     return not _started_at_another_time(pid, eph.get("procStart"))
