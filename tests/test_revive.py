@@ -309,6 +309,20 @@ def test_has_live_claude_demands_identity_not_just_a_pid(monkeypatch):
     assert not rv.has_live_claude(rv.PaneRef(target="t", claude_pid=None))
 
 
+def test_a_pid_that_another_claude_took_over_is_not_the_recorded_one(tmp_path, monkeypatch):
+    """Two claudes, one pid: the file of the one that ended names a pane that is no
+    longer its own, and the start time tells them apart."""
+    home = tmp_path / ".claude"
+    _write_eph(home, 42, tmux="work:@1.%1", procStart="then")
+    _write_eph(home, 43, tmux="work:@1.%2", procStart="now")
+    monkeypatch.setattr(rv.ccli, "pid_is_claude", lambda pid: True)
+    monkeypatch.setattr(
+        rv.cfs, "ephemeral_session_alive", lambda eph: eph["procStart"] == "now"
+    )
+    refs = rv.local_panes(claude_home=home)
+    assert [r.claude_pid for r in refs if rv.has_live_claude(r)] == [43]
+
+
 # --------------------------------------------------------------------------- #
 # rate guard
 # --------------------------------------------------------------------------- #

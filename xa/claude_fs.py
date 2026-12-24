@@ -302,15 +302,39 @@ def _proc_comm(pid: int, *, proc_root: Path = _PROC_ROOT) -> str:
         return ""
 
 
-# Kernel comms that legitimately host the claude CLI script (npm/bun
-# installs run the js entry point under a runtime instead of the native
-# binary). Anything else with "claude" in argv (an editor opening a file
-# named claude, a grep…) is NOT a claude process.
+#: The names Claude Code's own program goes by: the native binary, and the same binary as
+#: its npm package ships it (on every platform).
+_CLAUDE_PROGRAMS = frozenset({"claude", "claude.exe"})
+
+# Programs that legitimately host the claude CLI script (npm/bun installs of older
+# versions run the js entry point under a runtime instead of the native binary).
+# Anything else with "claude" in argv (an editor opening a file named claude, a
+# grep…) is NOT a claude process.
 _JS_RUNTIME_COMMS = frozenset({"node", "nodejs", "bun"})
 
+#: Runtime options whose value is the next argument, so that it is not read as the script.
+#: One missing here makes a claude go unrecognised, never another program recognised.
+_RUNTIME_VALUE_OPTIONS = frozenset(
+    {"-r", "--require", "--import", "--loader", "--experimental-loader"}
+    | {"-C", "--conditions", "--preload", "--cwd"}
+)
+#: Runtime options that run the text after them: such a process has no script.
+_RUNTIME_CODE_OPTIONS = frozenset({"-e", "--eval", "-p", "--print", "-pe"})
 
-def _ps_field(pid: int, field: str) -> str:
-    """One ``ps`` column of ``pid``; '' when ``ps`` cannot say."""
+#: The kernel keeps this many characters of a program's name (``/proc/<pid>/comm``).
+_COMM_LEN = 15
+
+#: No path is longer than this where ``ps`` is asked (macOS): where to stop looking for one.
+_MAX_PATH_LEN = 1024
+
+#: How ``ps -o lstart=`` writes a start time in the C locale (macOS): the text Claude Code
+#: records as ``procStart`` where there is no ``/proc``.
+_LSTART_RE = re.compile(r"[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d\d:\d\d:\d\d \d{4}")
+
+
+def _ps_field(pid: int, field: str, *, env: Optional[dict] = None) -> str:
+    """One ``ps`` column of ``pid``; '' when ``ps`` cannot say. ``env`` adds to the
+    environment ``ps`` runs in."""
     try:
         out = subprocess.run(
             ["ps", "-p", str(pid), "-o", f"{field}="],
@@ -319,6 +343,7 @@ def _ps_field(pid: int, field: str) -> str:
             errors="replace",
             timeout=5.0,
             check=False,
+            env={**os.environ, **(env or {})},
         )
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return ""
@@ -330,12 +355,21 @@ def process_name(pid: int) -> str:
     return _process_name(pid, proc_root=_PROC_ROOT)
 
 
+def _basename(path: str) -> str:
+    return path.rsplit("/", 1)[-1]
+
+
 def _process_name(pid: int, *, proc_root: Path) -> str:
-    """The name of ``pid``'s program: ``/proc`` where there is one, else ``ps``, whose
-    ``comm`` is a path on macOS."""
+    """The name of ``pid``'s program, without its folder."""
+    return _basename(_process_program(pid, proc_root=proc_root))
+
+
+def _process_program(pid: int, *, proc_root: Path) -> str:
+    """``pid``'s program: a bare name from ``/proc`` where there is one, else what ``ps``
+    says, which on macOS is the path it was started by."""
     if proc_root.is_dir():
         return _proc_comm(pid, proc_root=proc_root)
-    return _ps_field(pid, "comm").rsplit("/", 1)[-1]
+    return _ps_field(pid, "comm")
 
 
 def _process_argv(pid: int, *, proc_root: Path) -> list[str]:
@@ -349,22 +383,104 @@ def _process_argv(pid: int, *, proc_root: Path) -> list[str]:
     return [a.decode("utf-8", errors="replace") for a in raw.split(b"\x00") if a]
 
 
-def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
-    """Identity check for pre-``procStart`` ephemeral files.
+def _is_versioned_claude(path: str) -> bool:
+    """Is this the native binary where its installer puts it, under its version number?
 
-    The official native binary has ``comm == "claude"``; npm/bun installs
-    run under a JS runtime with the claude script in argv — accept either.
-    The argv match requires the comm to be a JS runtime AND a token whose
-    *basename* is exactly ``claude`` (a bare substring would
-    false-positive on e.g. ``vim ~/notes/claude`` or ``test_claude_fs.py``).
+    >>> _is_versioned_claude('/h/.local/share/claude/versions/2.1.358')
+    True
+    >>> _is_versioned_claude('/h/other/versions/2.1.358')
+    False
     """
-    comm = _process_name(pid, proc_root=proc_root)
-    if comm == "claude":
+    return path.split("/")[-3:-1] == ["claude", "versions"]
+
+
+def _is_claude_script(path: str) -> bool:
+    """Is this the script a JS runtime runs claude by: the ``claude`` command, or the
+    ``cli.js`` of its npm package?"""
+    parts = path.split("/")
+    return parts[-1] == "claude" or parts[-2:] == ["claude-code", "cli.js"]
+
+
+def _runtime_script(argv: list[str]) -> list[str]:
+    """What a JS runtime was given to run: ``argv`` from the script on; ``[]`` when it runs
+    code from the command line, or nothing.
+
+    >>> _runtime_script(['node', '--no-warnings', '-r', 'x.js', 'claude', '--name', 'a'])
+    ['claude', '--name', 'a']
+    >>> _runtime_script(['node', '-e', 'f()', 'claude'])
+    []
+    """
+    args = argv[1:]
+    if args[:1] == ["run"]:  # bun run <script>
+        args = args[1:]
+    while args and args[0].startswith("-"):
+        option = args[0].split("=", 1)[0]
+        if option in _RUNTIME_CODE_OPTIONS:
+            return []
+        if option == "--":
+            return args[1:]
+        takes_next = option in _RUNTIME_VALUE_OPTIONS and "=" not in args[0]
+        args = args[2 if takes_next else 1 :]
+    return args
+
+
+def _first_path(words: list[str]) -> str:
+    """The path at the start of ``words``, a command line cut at its spaces: the shortest
+    run of words that is a file, else the first word."""
+    path = ""
+    for word in words:
+        path = f"{path} {word}" if path else word
+        if len(path) > _MAX_PATH_LEN:
+            break
+        if os.path.isfile(path):
+            return path
+    return words[0] if words else ""
+
+
+def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
+    """Is ``pid`` a claude process, by the program it runs?
+
+    One of these, and nothing else:
+
+    - a program named ``claude`` (or ``claude.exe``, the npm package's name for it);
+    - the native binary started by its versioned path (``…/claude/versions/2.1.358``),
+      under its own name: a tool claude starts from the same file as ``rg`` is not claude;
+    - a JS runtime whose *script* is claude's. ``claude`` elsewhere among its arguments
+      (``node server.js --root /x/claude``) says nothing.
+    """
+    program = _process_program(pid, proc_root=proc_root)
+    name = _basename(program)
+    if name in _CLAUDE_PROGRAMS or _is_versioned_claude(program):
         return True
-    if comm not in _JS_RUNTIME_COMMS:
+    has_proc = proc_root.is_dir()
+    if not name or (name not in _JS_RUNTIME_COMMS and not has_proc):
         return False
     argv = _process_argv(pid, proc_root=proc_root)
-    return any(a.rsplit("/", 1)[-1] == "claude" for a in argv)
+    if name not in _JS_RUNTIME_COMMS:  # /proc's name has no folder: it is in argv
+        return bool(argv) and (
+            _is_versioned_claude(argv[0]) and _basename(argv[0])[:_COMM_LEN] == name
+        )
+    script = _runtime_script(argv)
+    if not script:
+        return False
+    return _is_claude_script(script[0] if has_proc else _first_path(script))
+
+
+def _started_at_another_time(pid: int, recorded: Any) -> bool:
+    """Does ``ps`` show that ``pid`` did not start when its session file says?
+
+    Only a start time it can compare proves that: ``recorded`` in the form ``ps`` writes,
+    and an answer from ``ps``. The zone of ``recorded`` is not written in it, so UTC and
+    this machine's own zone both count as the same time.
+    """
+    recorded = " ".join(recorded.split()) if isinstance(recorded, str) else ""
+    if not _LSTART_RE.fullmatch(recorded):
+        return False
+    for zone in ({"TZ": "UTC"}, {}):
+        started = _ps_field(pid, "lstart", env={"LC_ALL": "C", **zone})
+        if not started or " ".join(started.split()) == recorded:
+            return False
+    return True
 
 
 def ephemeral_session_alive(eph: dict, *, proc_root: Path = _PROC_ROOT) -> bool:
@@ -382,10 +498,9 @@ def ephemeral_session_alive(eph: dict, *, proc_root: Path = _PROC_ROOT) -> bool:
       ticks) into the file — when present, it must match
       ``/proc/<pid>/stat``, which also defeats PID reuse;
     - otherwise the pid must exist and look like a claude process
-      (``comm == "claude"`` for the native binary, or ``claude`` in the
-      cmdline for npm installs running under ``node``);
-    - on platforms without ``/proc`` (macOS), fall back to signal-0
-      existence (no PID-reuse protection, best available).
+      (:func:`_looks_like_claude`);
+    - on platforms without ``/proc`` (macOS), the pid must exist, and not have
+      started at another time than a ``procStart`` in ``ps``'s form says.
     """
     pid = eph.get("pid")
     if not isinstance(pid, int) or pid <= 0:
@@ -406,7 +521,7 @@ def ephemeral_session_alive(eph: dict, *, proc_root: Path = _PROC_ROOT) -> bool:
         return True  # exists, owned by someone else
     except OSError:
         return False
-    return True
+    return not _started_at_another_time(pid, eph.get("procStart"))
 
 
 # --------------------------------------------------------------------------- #
