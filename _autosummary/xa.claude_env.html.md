@@ -31,7 +31,7 @@ derivation notes it keeps; crowsnest is to import it from here.
 |-------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ACCOUNT_VARS`](#xa.claude_env.ACCOUNT_VARS)     | The variables that select which account a session runs under.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`DROPPED_VARS`](#xa.claude_env.DROPPED_VARS)     | they would override the account the home selects (an API key that bills elsewhere).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [`CREDENTIAL_VARS`](#xa.claude_env.CREDENTIAL_VARS)  | tokens, and `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved sign-in aside).                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [`CREDENTIAL_VARS`](#xa.claude_env.CREDENTIAL_VARS)  | tokens and keys, the scopes a refresh token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved sign-in aside), and the identity token (or its file) and rule of a workload's federated sign-in (the rule names the account it acts as, and counts once the organization id is set too: [https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)).                                                                                                        |
 | [`SESSION_VARS`](#xa.claude_env.SESSION_VARS)     | The `CLAUDE*` variables that identify *one running session* -- who it is, what started it, how to talk to it -- named so that [`env_prefix()`](#xa.claude_env.env_prefix) can unset them whether or not *this* process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards).                                                                                                                                                           |
 | [`PASTE_MARKERS`](#xa.claude_env.PASTE_MARKERS)    | every name of [`SESSION_VARS`](#xa.claude_env.SESSION_VARS) a shell of theirs can inherit from a session and that would make the resumed one run as another (its identity, sockets and tokens, its parent, the one that launched it, and its notes folder, its attendance, a background job's credentials and permission rules), and `CLAUDE_EFFORT`, which Claude Code only exports to its hooks and tools: a stale echo of the parent's effort (the setting a person exports is `CLAUDE_CODE_EFFORT_LEVEL`). |
 | [`SANDBOX_VAR`](#xa.claude_env.SANDBOX_VAR)      | Under this variable (`"1"`) Claude Code accepts the bypass flag from root.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -65,15 +65,21 @@ re-derives one from the other, so the two travel together or not at all.
 
 Claude Code’s name for “skip every permission check”, and its aliases.
 
-### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE')*
+### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY')*
 
-tokens, and `ANTHROPIC_PROFILE`
-(while it is set, Claude Code leaves its saved sign-in aside). Like `CLAUDE_PROFILE`
+tokens and keys, the scopes a refresh
+token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved
+sign-in aside), and the identity token (or its file) and rule of a workload’s federated sign-in (the
+rule names the account it acts as, and counts once the organization id is set too:
+[https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)). Like `CLAUDE_PROFILE`
 they travel only with the account they belong to: a line made from an environment
 whose home is another than the line’s unsets them, so a token exported for one account
 cannot run a session of another (#50). They are never written on a line (`ps` and
-tmux would show them): kept, they are left to the shell. `ANTHROPIC_BASE_URL` is not
-one: it names where requests go, not whose they are.
+tmux would show them): kept, they are left to the shell. `ANTHROPIC_BASE_URL`,
+`ANTHROPIC_FOUNDRY_RESOURCE` and the `CLAUDE_CODE_USE_*` switches are not among them:
+they name where requests go, not whose they are. So a line that leaves an account set
+up for Foundry still goes to Foundry, without that account’s key: Claude Code then
+signs in with the machine’s own Azure login, or fails.
 
 * **Type:**
   What picks an account over the home’s own login
@@ -279,7 +285,9 @@ Each name this controls – `markers`, the `CLAUDE*` names of `environ`
 that `env` lacks, [`ACCOUNT_VARS`](#xa.claude_env.ACCOUNT_VARS), `drop` and [`DROPPED_VARS`](#xa.claude_env.DROPPED_VARS) – is
 stated either way round: set when `env` has it, unset when it does not, because
 the shell’s environment is not this process’s. `credentials` (default none) are
-unset when `env` lacks them; no name of [`CREDENTIAL_VARS`](#xa.claude_env.CREDENTIAL_VARS) is ever written.
+unset when `env` lacks them. No name of [`CREDENTIAL_VARS`](#xa.claude_env.CREDENTIAL_VARS) or
+[`DROPPED_VARS`](#xa.claude_env.DROPPED_VARS) is ever written: one that `env` has is unset when it is in
+`drop`, else left to the shell.
 Everything else (other settings, and so any token) is left to the shell rather than
 written on a command line, where `ps` and tmux would show it.
 
@@ -291,6 +299,13 @@ written on a command line, where `ps` and tmux would show it.
 >>> env_prefix({'ANTHROPIC_AUTH_TOKEN': 's'}, environ={}, markers=(), drop=(),
 ...            credentials=('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE'))
 ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+```
+
+```pycon
+>>> env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=())
+['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+>>> env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=(), drop=())
+['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE']
 ```
 
 `telemetry` (default `None`: nothing changes) adds [`OtlpTraces`](#xa.claude_env.OtlpTraces)’s variables,

@@ -310,7 +310,7 @@ unreachable. <code class="docutils literal notranslate"><span class="pre">xa</sp
 </section>
 <hr class="docutils" />
 <section id="easiest-path-let-claude-code-set-it-up">
-<span id="easiest-path--let-claude-code-set-it-up"></span><h2>Easiest path — let Claude Code set it up<a class="headerlink" href="#easiest-path-let-claude-code-set-it-up" title="Link to this heading">¶</a></h2>
+<h2>Easiest path — let Claude Code set it up<a class="headerlink" href="#easiest-path-let-claude-code-set-it-up" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">xa</span></code> ships with an <strong>agent skill</strong> that teaches any Claude Code instance how to
 install, configure, and secure-by-default-set-up the package on your machine.
 After <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">xa</span></code>, a Claude Code session running on that machine can
@@ -346,7 +346,7 @@ web UI) on your phone, and you can list / spawn / resume / kill Claude Code
 sessions from anywhere. Each session exposes a <code class="docutils literal notranslate"><span class="pre">claude.ai/code/…</span></code> URL that
 resumes the agent right in your phone’s browser.</p>
 <section id="security-first-this-is-a-code-execution-endpoint">
-<span id="-security-first--this-is-a-code-execution-endpoint"></span><h3>⚠️ Security first — this is a code-execution endpoint<a class="headerlink" href="#security-first-this-is-a-code-execution-endpoint" title="Link to this heading">¶</a></h3>
+<h3>⚠️ Security first — this is a code-execution endpoint<a class="headerlink" href="#security-first-this-is-a-code-execution-endpoint" title="Link to this heading">¶</a></h3>
 <p>A live <code class="docutils literal notranslate"><span class="pre">xa</span></code> session runs <code class="docutils literal notranslate"><span class="pre">claude</span></code>, which can invoke arbitrary shell
 commands via its <code class="docutils literal notranslate"><span class="pre">Bash</span></code> tool. Anyone who reaches your <code class="docutils literal notranslate"><span class="pre">xa</span></code> server with
 valid credentials can execute code as the server user. Treat the server
@@ -383,7 +383,7 @@ password in plaintext on every request.</p>
 </div>
 </section>
 <section id="defense-in-depth-things-to-add">
-<span id="defense-in-depth--things-to-add"></span><h3>Defense in depth — things to add<a class="headerlink" href="#defense-in-depth-things-to-add" title="Link to this heading">¶</a></h3>
+<h3>Defense in depth — things to add<a class="headerlink" href="#defense-in-depth-things-to-add" title="Link to this heading">¶</a></h3>
 <ol class="arabic">
 <li><p><strong>mTLS client certs.</strong> Issue one per device (phone, laptop). Caddy’s
 <code class="docutils literal notranslate"><span class="pre">client_auth</span> <span class="pre">{</span> <span class="pre">mode</span> <span class="pre">require_and_verify</span> <span class="pre">}</span></code> rejects any connection without
@@ -670,7 +670,7 @@ override with <code class="docutils literal notranslate"><span class="pre">$XA_C
 </div>
 <p>After editing, <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code> pulls SSH hosts into the local cache.</p>
 <section id="trace-export-for-a-session-telemetry">
-<span id="trace-export-for-a-session---telemetry"></span><h3>Trace export for a session (<code class="docutils literal notranslate"><span class="pre">--telemetry</span></code>)<a class="headerlink" href="#trace-export-for-a-session-telemetry" title="Link to this heading">¶</a></h3>
+<h3>Trace export for a session (<code class="docutils literal notranslate"><span class="pre">--telemetry</span></code>)<a class="headerlink" href="#trace-export-for-a-session-telemetry" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">spawn</span> <span class="pre">--telemetry</span> <span class="pre">lab</span></code> (and <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">resume</span> <span class="pre">&lt;id&gt;</span> <span class="pre">--telemetry</span> <span class="pre">lab</span></code>) launches claude with OpenTelemetry trace export to the profile <code class="docutils literal notranslate"><span class="pre">[telemetry.lab]</span></code>. Off unless you ask.</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[telemetry.lab]</span>
 <span class="n">endpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://otel.example.com/v1/traces"</span>
@@ -724,7 +724,7 @@ override with <code class="docutils literal notranslate"><span class="pre">$XA_C
 </pre></div>
 </div>
 <section id="where-a-session-s-terminal-lives-pane-providers">
-<span id="where-a-sessions-terminal-lives-pane-providers"></span><h3>Where a session’s terminal lives (pane providers)<a class="headerlink" href="#where-a-session-s-terminal-lives-pane-providers" title="Link to this heading">¶</a></h3>
+<h3>Where a session’s terminal lives (pane providers)<a class="headerlink" href="#where-a-session-s-terminal-lives-pane-providers" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">xa.panes</span></code> is the one seam between xa and a terminal: a <code class="docutils literal notranslate"><span class="pre">PaneProvider</span></code> creates a pane running a command, captures its text, and tears it down, and a <code class="docutils literal notranslate"><span class="pre">PaneAddress</span></code> (<code class="docutils literal notranslate"><span class="pre">provider</span></code> + <code class="docutils literal notranslate"><span class="pre">ref</span></code>) names a pane. tmux is the default (<code class="docutils literal notranslate"><span class="pre">TmuxPanes</span></code>); <code class="docutils literal notranslate"><span class="pre">ITermPanes</span></code> drives an iTerm2 tab on a Mac through <code class="docutils literal notranslate"><span class="pre">osascript</span></code> (values reach AppleScript as arguments, never in the script text). <code class="docutils literal notranslate"><span class="pre">Session.pane_address</span></code> reads the new <code class="docutils literal notranslate"><span class="pre">pane_provider</span></code> / <code class="docutils literal notranslate"><span class="pre">pane_ref</span></code> fields and falls back to the older <code class="docutils literal notranslate"><span class="pre">tmux_name</span></code> / <code class="docutils literal notranslate"><span class="pre">tmux_pane</span></code>, so existing session files and servers keep working. Every session <code class="docutils literal notranslate"><span class="pre">xa</span></code> lists (<code class="docutils literal notranslate"><span class="pre">list_sessions</span></code>, whichever host it came from) has <code class="docutils literal notranslate"><span class="pre">pane_provider</span></code> / <code class="docutils literal notranslate"><span class="pre">pane_ref</span></code> filled from them (<code class="docutils literal notranslate"><span class="pre">with_pane_fields</span></code>, the migrate step), so a reader can use the pane fields alone; the tmux-shaped ones are still written until no old server reads them. On a Mac, <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">spawn</span> <span class="pre">DIR</span> <span class="pre">--iterm</span></code> (or <code class="docutils literal notranslate"><span class="pre">--iterm-profile</span> <span class="pre">NAME</span></code>) opens the session in an iTerm2 tab, and a host with <code class="docutils literal notranslate"><span class="pre">kind</span> <span class="pre">=</span> <span class="pre">&quot;mac&quot;</span></code> in the config (<code class="docutils literal notranslate"><span class="pre">MacHost</span></code>; <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">resume</span></code>, <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">list</span></code> and the library use it, <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">serve</span></code> still spawns into tmux) spawns and resumes into tabs and gives a listed session that runs in one its iTerm address. Killing such a session stops its claude process, not the tab. This is tested against a fake AppleScript runner; driving a real iTerm, and doing it over SSH, have not been checked.</p>
 </section>
 </section>
@@ -900,7 +900,7 @@ testing conventions, known pitfalls).</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 00:44 UTC from <a href="https://github.com/addaix/xa/commit/b5f81cffa7405c08e21c4c1372f15105a6f94943">b5f81cf</a> (main) · xa 0.1.37 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 06:16 UTC from <a href="https://github.com/addaix/xa/commit/de133d33f70fcf23974ecbc51d705a424a1e76c6">de133d3</a> (main) · xa 0.1.38 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -985,7 +985,7 @@ testing conventions, known pitfalls).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=41ce360e"></script>
+</div><script src="_static/documentation_options.js?v=e3b9c749"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

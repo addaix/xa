@@ -11,8 +11,8 @@ within a minute or two.
 
 Two facts shape everything below, and both were verified rather than assumed:
 
-- \*\*Two observables, and both were checked against a live session rather
-  than assumed.\*\* The footer carries a `/rc` *pill* that is present while
+- **Two observables, and both were checked against a live session rather
+  than assumed.** The footer carries a `/rc` *pill* that is present while
   Remote Control is connected (`/rc`, or `/rc active` when verbose) and
   **disappears** when it is not — so the pill’s absence, not its presence,
   is what marks a dropped session. The ephemeral session file

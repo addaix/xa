@@ -314,18 +314,30 @@
 <span class="c1">#: override the account the home selects (an API key that bills elsewhere).</span>
 <span class="n">DROPPED_VARS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">,)</span>
 
-<span class="c1">#: What picks an account over the home's own login: tokens, and ``ANTHROPIC_PROFILE``</span>
-<span class="c1">#: (while it is set, Claude Code leaves its saved sign-in aside). Like ``CLAUDE_PROFILE``</span>
+<span class="c1">#: What picks an account over the home's own login: tokens and keys, the scopes a refresh</span>
+<span class="c1">#: token is read with, ``ANTHROPIC_PROFILE`` (while it is set, Claude Code leaves its saved</span>
+<span class="c1">#: sign-in aside), and the identity token (or its file) and rule of a workload's federated sign-in (the</span>
+<span class="c1">#: rule names the account it acts as, and counts once the organization id is set too:</span>
+<span class="c1">#: https://code.claude.com/docs/en/authentication). Like ``CLAUDE_PROFILE``</span>
 <span class="c1">#: they travel only with the account they belong to: a line made from an environment</span>
 <span class="c1">#: whose home is another than the line's unsets them, so a token exported for one account</span>
 <span class="c1">#: cannot run a session of another (#50). They are never written on a line (``ps`` and</span>
-<span class="c1">#: tmux would show them): kept, they are left to the shell. ``ANTHROPIC_BASE_URL`` is not</span>
-<span class="c1">#: one: it names where requests go, not whose they are.</span>
+<span class="c1">#: tmux would show them): kept, they are left to the shell. ``ANTHROPIC_BASE_URL``,</span>
+<span class="c1">#: ``ANTHROPIC_FOUNDRY_RESOURCE`` and the ``CLAUDE_CODE_USE_*`` switches are not among them:</span>
+<span class="c1">#: they name where requests go, not whose they are. So a line that leaves an account set</span>
+<span class="c1">#: up for Foundry still goes to Foundry, without that account's key: Claude Code then</span>
+<span class="c1">#: signs in with the machine's own Azure login, or fails.</span>
 <span class="n">CREDENTIAL_VARS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"CLAUDE_CODE_OAUTH_TOKEN"</span><span class="p">,</span>
     <span class="s2">"CLAUDE_CODE_OAUTH_REFRESH_TOKEN"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_OAUTH_SCOPES"</span><span class="p">,</span>
     <span class="s2">"ANTHROPIC_AUTH_TOKEN"</span><span class="p">,</span>
     <span class="s2">"ANTHROPIC_PROFILE"</span><span class="p">,</span>
+    <span class="s2">"ANTHROPIC_IDENTITY_TOKEN"</span><span class="p">,</span>
+    <span class="s2">"ANTHROPIC_IDENTITY_TOKEN_FILE"</span><span class="p">,</span>
+    <span class="s2">"ANTHROPIC_FEDERATION_RULE_ID"</span><span class="p">,</span>
+    <span class="s2">"ANTHROPIC_FOUNDRY_AUTH_TOKEN"</span><span class="p">,</span>
+    <span class="s2">"ANTHROPIC_FOUNDRY_API_KEY"</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="c1">#: The ``CLAUDE*`` variables that identify *one running session* -- who it is, what</span>
@@ -801,7 +813,9 @@
 <span class="sd">    that ``env`` lacks, :data:`ACCOUNT_VARS`, ``drop`` and :data:`DROPPED_VARS` -- is</span>
 <span class="sd">    stated either way round: set when ``env`` has it, unset when it does not, because</span>
 <span class="sd">    the shell's environment is not this process's. ``credentials`` (default none) are</span>
-<span class="sd">    unset when ``env`` lacks them; no name of :data:`CREDENTIAL_VARS` is ever written.</span>
+<span class="sd">    unset when ``env`` lacks them. No name of :data:`CREDENTIAL_VARS` or</span>
+<span class="sd">    :data:`DROPPED_VARS` is ever written: one that ``env`` has is unset when it is in</span>
+<span class="sd">    ``drop``, else left to the shell.</span>
 <span class="sd">    Everything else (other settings, and so any token) is left to the shell rather than</span>
 <span class="sd">    written on a command line, where ``ps`` and tmux would show it.</span>
 
@@ -812,6 +826,11 @@
 <span class="sd">    &gt;&gt;&gt; env_prefix({'ANTHROPIC_AUTH_TOKEN': 's'}, environ={}, markers=(), drop=(),</span>
 <span class="sd">    ...            credentials=('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE'))</span>
 <span class="sd">    ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_PROFILE', '-u', 'ANTHROPIC_API_KEY']</span>
+
+<span class="sd">    &gt;&gt;&gt; env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=())</span>
+<span class="sd">    ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']</span>
+<span class="sd">    &gt;&gt;&gt; env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=(), drop=())</span>
+<span class="sd">    ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE']</span>
 
 <span class="sd">    ``telemetry`` (default ``None``: nothing changes) adds :class:`OtlpTraces`'s variables,</span>
 <span class="sd">    without its headers:</span>
@@ -829,8 +848,10 @@
     <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">markers</span><span class="p">,</span> <span class="o">*</span><span class="n">seen</span><span class="p">,</span> <span class="o">*</span><span class="n">ACCOUNT_VARS</span><span class="p">,</span> <span class="o">*</span><span class="n">credentials</span><span class="p">,</span> <span class="o">*</span><span class="n">drop</span><span class="p">,</span> <span class="o">*</span><span class="n">DROPPED_VARS</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">controlled</span><span class="p">:</span>
             <span class="n">controlled</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
-    <span class="n">unset</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">controlled</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">env</span><span class="p">]</span>
-    <span class="n">stated</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">controlled</span><span class="p">,</span> <span class="n">SANDBOX_VAR</span><span class="p">,</span> <span class="o">*</span><span class="n">telemetry_vars</span><span class="p">}</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">CREDENTIAL_VARS</span><span class="p">)</span>
+    <span class="n">never_written</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">CREDENTIAL_VARS</span><span class="p">,</span> <span class="o">*</span><span class="n">DROPPED_VARS</span><span class="p">}</span>
+    <span class="n">dropped</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">drop</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">never_written</span>
+    <span class="n">unset</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">controlled</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">env</span> <span class="ow">or</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">dropped</span><span class="p">]</span>
+    <span class="n">stated</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">controlled</span><span class="p">,</span> <span class="n">SANDBOX_VAR</span><span class="p">,</span> <span class="o">*</span><span class="n">telemetry_vars</span><span class="p">}</span> <span class="o">-</span> <span class="n">never_written</span>
     <span class="n">assignments</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">stated</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">unset</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">assignments</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
@@ -916,7 +937,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=41ce360e"></script>
+</div><script src="../../_static/documentation_options.js?v=e3b9c749"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

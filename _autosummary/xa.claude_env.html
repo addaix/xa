@@ -308,7 +308,7 @@ derivation notes it keeps; crowsnest is to import it from here.</p>
 <td><p>they would override the account the home selects (an API key that bills elsewhere).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.CREDENTIAL_VARS" title="xa.claude_env.CREDENTIAL_VARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CREDENTIAL_VARS</span></code></a></p></td>
-<td><p>tokens, and <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_PROFILE</span></code> (while it is set, Claude Code leaves its saved sign-in aside).</p></td>
+<td><p>tokens and keys, the scopes a refresh token is read with, <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_PROFILE</span></code> (while it is set, Claude Code leaves its saved sign-in aside), and the identity token (or its file) and rule of a workload's federated sign-in (the rule names the account it acts as, and counts once the organization id is set too: <a class="reference external" href="https://code.claude.com/docs/en/authentication">https://code.claude.com/docs/en/authentication</a>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.SESSION_VARS" title="xa.claude_env.SESSION_VARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SESSION_VARS</span></code></a></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">CLAUDE*</span></code> variables that identify <em>one running session</em> -- who it is, what started it, how to talk to it -- named so that <a class="reference internal" href="#xa.claude_env.env_prefix" title="xa.claude_env.env_prefix"><code class="xref py py-func docutils literal notranslate"><span class="pre">env_prefix()</span></code></a> can unset them whether or not <em>this</em> process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards).</p></td>
@@ -385,14 +385,20 @@ re-derives one from the other, so the two travel together or not at all.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="xa.claude_env.CREDENTIAL_VARS">
-<span class="sig-prename descclassname"><span class="pre">xa.claude_env.</span></span><span class="sig-name descname"><span class="pre">CREDENTIAL_VARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('CLAUDE_CODE_OAUTH_TOKEN',</span> <span class="pre">'CLAUDE_CODE_OAUTH_REFRESH_TOKEN',</span> <span class="pre">'ANTHROPIC_AUTH_TOKEN',</span> <span class="pre">'ANTHROPIC_PROFILE')</span></span><a class="headerlink" href="#xa.claude_env.CREDENTIAL_VARS" title="Link to this definition">¶</a></dt>
-<dd><p>tokens, and <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_PROFILE</span></code>
-(while it is set, Claude Code leaves its saved sign-in aside). Like <code class="docutils literal notranslate"><span class="pre">CLAUDE_PROFILE</span></code>
+<span class="sig-prename descclassname"><span class="pre">xa.claude_env.</span></span><span class="sig-name descname"><span class="pre">CREDENTIAL_VARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('CLAUDE_CODE_OAUTH_TOKEN',</span> <span class="pre">'CLAUDE_CODE_OAUTH_REFRESH_TOKEN',</span> <span class="pre">'CLAUDE_CODE_OAUTH_SCOPES',</span> <span class="pre">'ANTHROPIC_AUTH_TOKEN',</span> <span class="pre">'ANTHROPIC_PROFILE',</span> <span class="pre">'ANTHROPIC_IDENTITY_TOKEN',</span> <span class="pre">'ANTHROPIC_IDENTITY_TOKEN_FILE',</span> <span class="pre">'ANTHROPIC_FEDERATION_RULE_ID',</span> <span class="pre">'ANTHROPIC_FOUNDRY_AUTH_TOKEN',</span> <span class="pre">'ANTHROPIC_FOUNDRY_API_KEY')</span></span><a class="headerlink" href="#xa.claude_env.CREDENTIAL_VARS" title="Link to this definition">¶</a></dt>
+<dd><p>tokens and keys, the scopes a refresh
+token is read with, <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_PROFILE</span></code> (while it is set, Claude Code leaves its saved
+sign-in aside), and the identity token (or its file) and rule of a workload’s federated sign-in (the
+rule names the account it acts as, and counts once the organization id is set too:
+<a class="reference external" href="https://code.claude.com/docs/en/authentication">https://code.claude.com/docs/en/authentication</a>). Like <code class="docutils literal notranslate"><span class="pre">CLAUDE_PROFILE</span></code>
 they travel only with the account they belong to: a line made from an environment
 whose home is another than the line’s unsets them, so a token exported for one account
 cannot run a session of another (#50). They are never written on a line (<code class="docutils literal notranslate"><span class="pre">ps</span></code> and
-tmux would show them): kept, they are left to the shell. <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_BASE_URL</span></code> is not
-one: it names where requests go, not whose they are.</p>
+tmux would show them): kept, they are left to the shell. <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_BASE_URL</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ANTHROPIC_FOUNDRY_RESOURCE</span></code> and the <code class="docutils literal notranslate"><span class="pre">CLAUDE_CODE_USE_*</span></code> switches are not among them:
+they name where requests go, not whose they are. So a line that leaves an account set
+up for Foundry still goes to Foundry, without that account’s key: Claude Code then
+signs in with the machine’s own Azure login, or fails.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>What picks an account over the home’s own login</p>
@@ -629,7 +635,9 @@ or <em>unset</em> when it is the default home. The <code class="docutils literal
 that <code class="docutils literal notranslate"><span class="pre">env</span></code> lacks, <a class="reference internal" href="#xa.claude_env.ACCOUNT_VARS" title="xa.claude_env.ACCOUNT_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">ACCOUNT_VARS</span></code></a>, <code class="docutils literal notranslate"><span class="pre">drop</span></code> and <a class="reference internal" href="#xa.claude_env.DROPPED_VARS" title="xa.claude_env.DROPPED_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">DROPPED_VARS</span></code></a> – is
 stated either way round: set when <code class="docutils literal notranslate"><span class="pre">env</span></code> has it, unset when it does not, because
 the shell’s environment is not this process’s. <code class="docutils literal notranslate"><span class="pre">credentials</span></code> (default none) are
-unset when <code class="docutils literal notranslate"><span class="pre">env</span></code> lacks them; no name of <a class="reference internal" href="#xa.claude_env.CREDENTIAL_VARS" title="xa.claude_env.CREDENTIAL_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">CREDENTIAL_VARS</span></code></a> is ever written.
+unset when <code class="docutils literal notranslate"><span class="pre">env</span></code> lacks them. No name of <a class="reference internal" href="#xa.claude_env.CREDENTIAL_VARS" title="xa.claude_env.CREDENTIAL_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">CREDENTIAL_VARS</span></code></a> or
+<a class="reference internal" href="#xa.claude_env.DROPPED_VARS" title="xa.claude_env.DROPPED_VARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">DROPPED_VARS</span></code></a> is ever written: one that <code class="docutils literal notranslate"><span class="pre">env</span></code> has is unset when it is in
+<code class="docutils literal notranslate"><span class="pre">drop</span></code>, else left to the shell.
 Everything else (other settings, and so any token) is left to the shell rather than
 written on a command line, where <code class="docutils literal notranslate"><span class="pre">ps</span></code> and tmux would show it.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">env_prefix</span><span class="p">({</span><span class="s1">'CLAUDE_CONFIG_DIR'</span><span class="p">:</span> <span class="s1">'/h/b'</span><span class="p">},</span> <span class="n">environ</span><span class="o">=</span><span class="p">{},</span> <span class="n">markers</span><span class="o">=</span><span class="p">(</span><span class="s1">'CLAUDECODE'</span><span class="p">,))</span>
@@ -639,6 +647,12 @@ written on a command line, where <code class="docutils literal notranslate"><spa
 <span class="gp">&gt;&gt;&gt; </span><span class="n">env_prefix</span><span class="p">({</span><span class="s1">'ANTHROPIC_AUTH_TOKEN'</span><span class="p">:</span> <span class="s1">'s'</span><span class="p">},</span> <span class="n">environ</span><span class="o">=</span><span class="p">{},</span> <span class="n">markers</span><span class="o">=</span><span class="p">(),</span> <span class="n">drop</span><span class="o">=</span><span class="p">(),</span>
 <span class="gp">... </span>           <span class="n">credentials</span><span class="o">=</span><span class="p">(</span><span class="s1">'ANTHROPIC_AUTH_TOKEN'</span><span class="p">,</span> <span class="s1">'ANTHROPIC_PROFILE'</span><span class="p">))</span>
 <span class="go">['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_PROFILE', '-u', 'ANTHROPIC_API_KEY']</span>
+</pre></div>
+</div>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">env_prefix</span><span class="p">({</span><span class="s1">'ANTHROPIC_API_KEY'</span><span class="p">:</span> <span class="s1">'k'</span><span class="p">},</span> <span class="n">environ</span><span class="o">=</span><span class="p">{},</span> <span class="n">markers</span><span class="o">=</span><span class="p">())</span>
+<span class="go">['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">env_prefix</span><span class="p">({</span><span class="s1">'ANTHROPIC_API_KEY'</span><span class="p">:</span> <span class="s1">'k'</span><span class="p">},</span> <span class="n">environ</span><span class="o">=</span><span class="p">{},</span> <span class="n">markers</span><span class="o">=</span><span class="p">(),</span> <span class="n">drop</span><span class="o">=</span><span class="p">())</span>
+<span class="go">['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE']</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">telemetry</span></code> (default <code class="docutils literal notranslate"><span class="pre">None</span></code>: nothing changes) adds <a class="reference internal" href="#xa.claude_env.OtlpTraces" title="xa.claude_env.OtlpTraces"><code class="xref py py-class docutils literal notranslate"><span class="pre">OtlpTraces</span></code></a>’s variables,
@@ -787,7 +801,7 @@ would refuse it at startup, invisibly, behind tmux.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=41ce360e"></script>
+</div><script src="../_static/documentation_options.js?v=e3b9c749"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

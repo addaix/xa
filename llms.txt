@@ -30,7 +30,7 @@
 - [xa.tmux](_autosummary/xa.tmux.html.md): Pure tmux wrappers.
 - [xa.trust](_autosummary/xa.trust.html.md): Pre-accept Claude Code’s workspace-trust prompt for a folder, safely.
 - [For AI agents](ai-agents.html.md): xa ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 00:44 UTC from commit b5f81cf on branch main, for xa 0.1....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 06:16 UTC from commit de133d3 on branch main, for xa 0.1....
 
 ## Optional
 

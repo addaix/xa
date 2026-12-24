@@ -1,4 +1,4 @@
-> built 2026-12-22 00:44 UTC from b5f81cf (main) · xa 0.1.37. Details: build_info.json
+> built 2026-12-24 06:16 UTC from de133d3 (main) · xa 0.1.38. Details: build_info.json
 
 # index.html.md
 
@@ -57,7 +57,7 @@ Then, in a Claude Code session on the target machine:
 
 >  *“Set up xa on this server so I can manage Claude Code sessions from my phone.”*
 
-The [`xa-install`](xa/data/skills/xa-install/SKILL.md) skill will:
+The [`xa-install`]() skill will:
 
 - verify system prerequisites (`tmux`, `claude`, `rsync`/`ssh` if needed);
 - generate a strong password + captcha key (via `xa gen-secret`);
@@ -67,9 +67,9 @@ The [`xa-install`](xa/data/skills/xa-install/SKILL.md) skill will:
 
 Two companion skills live in the repo:
 
-- [`xa-install`](xa/data/skills/xa-install/SKILL.md) — the consumer-facing
+- [`xa-install`]() — the consumer-facing
   setup skill, shipped inside the wheel so every `pip install xa` gets it.
-- [`xa-dev`](.claude/skills/xa-dev/SKILL.md) — for collaborators hacking on
+- [`xa-dev`]() — for collaborators hacking on
   the codebase (architecture, test conventions, known pitfalls).
 
 ## Running `xa` as a phone-accessible server
@@ -491,9 +491,9 @@ both a CLI and a Python library you can embed.
 
 ## Development
 
-Layered architecture in [`misc/docs/design.md`](misc/docs/design.md);
-phased plan in [`misc/docs/roadmap.md`](misc/docs/roadmap.md); research
-on Claude Code internals in [`misc/docs/research.md`](misc/docs/research.md).
+Layered architecture in [`misc/docs/design.md`]();
+phased plan in [`misc/docs/roadmap.md`](); research
+on Claude Code internals in [`misc/docs/research.md`]().
 
 ```bash
 git clone https://github.com/addaix/xa.git
@@ -503,7 +503,7 @@ pytest -q                              # ~100 tests, ~8 seconds
 XA_RUN_INTEGRATION=1 pytest -q         # also runs the real-claude spawn test
 ```
 
-The [`xa-dev`](.claude/skills/xa-dev/SKILL.md) skill is picked up
+The [`xa-dev`]() skill is picked up
 automatically when you’re working on this repo (architecture overview,
 testing conventions, known pitfalls).
 
@@ -1618,7 +1618,7 @@ derivation notes it keeps; crowsnest is to import it from here.
 |-------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS)     | The variables that select which account a session runs under.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS)     | they would override the account the home selects (an API key that bills elsewhere).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS)  | tokens, and `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved sign-in aside).                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS)  | tokens and keys, the scopes a refresh token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved sign-in aside), and the identity token (or its file) and rule of a workload's federated sign-in (the rule names the account it acts as, and counts once the organization id is set too: [https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)).                                                                                                        |
 | [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS)     | The `CLAUDE*` variables that identify *one running session* -- who it is, what started it, how to talk to it -- named so that [`env_prefix()`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix) can unset them whether or not *this* process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards).                                                                                                                                                           |
 | [`PASTE_MARKERS`](_autosummary/xa.claude_env.html.md#xa.claude_env.PASTE_MARKERS)    | every name of [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS) a shell of theirs can inherit from a session and that would make the resumed one run as another (its identity, sockets and tokens, its parent, the one that launched it, and its notes folder, its attendance, a background job's credentials and permission rules), and `CLAUDE_EFFORT`, which Claude Code only exports to its hooks and tools: a stale echo of the parent's effort (the setting a person exports is `CLAUDE_CODE_EFFORT_LEVEL`). |
 | [`SANDBOX_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.SANDBOX_VAR)      | Under this variable (`"1"`) Claude Code accepts the bypass flag from root.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1652,15 +1652,21 @@ re-derives one from the other, so the two travel together or not at all.
 
 Claude Code’s name for “skip every permission check”, and its aliases.
 
-### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE')*
+### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY')*
 
-tokens, and `ANTHROPIC_PROFILE`
-(while it is set, Claude Code leaves its saved sign-in aside). Like `CLAUDE_PROFILE`
+tokens and keys, the scopes a refresh
+token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved
+sign-in aside), and the identity token (or its file) and rule of a workload’s federated sign-in (the
+rule names the account it acts as, and counts once the organization id is set too:
+[https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)). Like `CLAUDE_PROFILE`
 they travel only with the account they belong to: a line made from an environment
 whose home is another than the line’s unsets them, so a token exported for one account
 cannot run a session of another (#50). They are never written on a line (`ps` and
-tmux would show them): kept, they are left to the shell. `ANTHROPIC_BASE_URL` is not
-one: it names where requests go, not whose they are.
+tmux would show them): kept, they are left to the shell. `ANTHROPIC_BASE_URL`,
+`ANTHROPIC_FOUNDRY_RESOURCE` and the `CLAUDE_CODE_USE_*` switches are not among them:
+they name where requests go, not whose they are. So a line that leaves an account set
+up for Foundry still goes to Foundry, without that account’s key: Claude Code then
+signs in with the machine’s own Azure login, or fails.
 
 * **Type:**
   What picks an account over the home’s own login
@@ -1866,7 +1872,9 @@ Each name this controls – `markers`, the `CLAUDE*` names of `environ`
 that `env` lacks, [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS), `drop` and [`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS) – is
 stated either way round: set when `env` has it, unset when it does not, because
 the shell’s environment is not this process’s. `credentials` (default none) are
-unset when `env` lacks them; no name of [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) is ever written.
+unset when `env` lacks them. No name of [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) or
+[`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS) is ever written: one that `env` has is unset when it is in
+`drop`, else left to the shell.
 Everything else (other settings, and so any token) is left to the shell rather than
 written on a command line, where `ps` and tmux would show it.
 
@@ -1878,6 +1886,13 @@ written on a command line, where `ps` and tmux would show it.
 >>> env_prefix({'ANTHROPIC_AUTH_TOKEN': 's'}, environ={}, markers=(), drop=(),
 ...            credentials=('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE'))
 ['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+```
+
+```pycon
+>>> env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=())
+['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY']
+>>> env_prefix({'ANTHROPIC_API_KEY': 'k'}, environ={}, markers=(), drop=())
+['env', '-u', 'CLAUDE_CONFIG_DIR', '-u', 'CLAUDE_PROFILE']
 ```
 
 `telemetry` (default `None`: nothing changes) adds [`OtlpTraces`](_autosummary/xa.claude_env.html.md#xa.claude_env.OtlpTraces)’s variables,
@@ -3656,8 +3671,8 @@ within a minute or two.
 
 Two facts shape everything below, and both were verified rather than assumed:
 
-- \*\*Two observables, and both were checked against a live session rather
-  than assumed.\*\* The footer carries a `/rc` *pill* that is present while
+- **Two observables, and both were checked against a live session rather
+  than assumed.** The footer carries a `/rc` *pill* that is present while
   Remote Control is connected (`/rc`, or `/rc active` when verbose) and
   **disappears** when it is not — so the pill’s absence, not its presence,
   is what marks a dropped session. The ephemeral session file
@@ -5157,18 +5172,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:44 UTC** from commit b5f81cf on branch main, for **xa 0.1.37** (from pyproject.toml).
+This documentation was built on **2026-12-24 06:16 UTC** from commit de133d3 on branch main, for **xa 0.1.38** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.37) is behind the latest release on PyPI (0.1.38): `pip install xa` gives newer code than these docs describe.
+- The documented version (0.1.38) is behind the latest release on PyPI (0.1.39): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b5f81cffa7405c08e21c4c1372f15105a6f94943 |
+| Commit              | de133d33f70fcf23974ecbc51d705a424a1e76c6 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5179,15 +5194,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 50937723187                                                                   |
+| Run          | 51524683027                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b5f81cffa7405c08e21c4c1372f15105a6f94943 (in the history of the built commit) |
+| Event commit | de133d33f70fcf23974ecbc51d705a424a1e76c6 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -5206,14 +5221,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.38, newer than the documented version (0.1.37).
+Latest release: 0.1.39, newer than the documented version (0.1.38).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout b5f81cffa7405c08e21c4c1372f15105a6f94943
-pip install "epythet==0.2.26"
+git checkout de133d33f70fcf23974ecbc51d705a424a1e76c6
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

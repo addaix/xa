@@ -53,7 +53,7 @@ Then, in a Claude Code session on the target machine:
 
 >  *“Set up xa on this server so I can manage Claude Code sessions from my phone.”*
 
-The [`xa-install`](xa/data/skills/xa-install/SKILL.md) skill will:
+The [`xa-install`]() skill will:
 
 - verify system prerequisites (`tmux`, `claude`, `rsync`/`ssh` if needed);
 - generate a strong password + captcha key (via `xa gen-secret`);
@@ -63,9 +63,9 @@ The [`xa-install`](xa/data/skills/xa-install/SKILL.md) skill will:
 
 Two companion skills live in the repo:
 
-- [`xa-install`](xa/data/skills/xa-install/SKILL.md) — the consumer-facing
+- [`xa-install`]() — the consumer-facing
   setup skill, shipped inside the wheel so every `pip install xa` gets it.
-- [`xa-dev`](.claude/skills/xa-dev/SKILL.md) — for collaborators hacking on
+- [`xa-dev`]() — for collaborators hacking on
   the codebase (architecture, test conventions, known pitfalls).
 
 ## Running `xa` as a phone-accessible server
@@ -487,9 +487,9 @@ both a CLI and a Python library you can embed.
 
 ## Development
 
-Layered architecture in [`misc/docs/design.md`](misc/docs/design.md);
-phased plan in [`misc/docs/roadmap.md`](misc/docs/roadmap.md); research
-on Claude Code internals in [`misc/docs/research.md`](misc/docs/research.md).
+Layered architecture in [`misc/docs/design.md`]();
+phased plan in [`misc/docs/roadmap.md`](); research
+on Claude Code internals in [`misc/docs/research.md`]().
 
 ```bash
 git clone https://github.com/addaix/xa.git
@@ -499,7 +499,7 @@ pytest -q                              # ~100 tests, ~8 seconds
 XA_RUN_INTEGRATION=1 pytest -q         # also runs the real-claude spawn test
 ```
 
-The [`xa-dev`](.claude/skills/xa-dev/SKILL.md) skill is picked up
+The [`xa-dev`]() skill is picked up
 automatically when you’re working on this repo (architecture overview,
 testing conventions, known pitfalls).
 
