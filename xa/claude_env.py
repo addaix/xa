@@ -95,9 +95,11 @@ CREDENTIAL_VARS = (
 #: ``*_CACHE_WARM``, ``*_FILES_KEPT``, ``*_HINT_COMMAND``, ``*_SESSIONSTART_HOOKS_WAIT_MS``,
 #: ``*_SHOWS_CUT_OFF_CALLS``, ``*_INTERRUPTED_TURN_MAX_AGE_MS``) and the reattach switches
 #: (``*_REATTACH_NO_BACKFILL``, ``*_REATTACH_OUTBOUND_ONLY``), which read as settings.
-#: ``CLAUDE_CODE_RESUME_INTERRUPTED_TURN`` and ``CLAUDE_CODE_RESUME_PROMPT`` may be hand-off
-#: state too, unconfirmed: add them once a live resume shows them in a session's environment
-#: (#65). Re-derive this list when Claude Code grows a new
+#: ``CLAUDE_CODE_RESUME_INTERRUPTED_TURN`` and ``CLAUDE_CODE_RESUME_PROMPT`` are left out too:
+#: a program that starts claude asks for something with them, and no session resumed with
+#: ``--resume`` had them in its environment (ten looked at, 2.1.351 to 2.1.358, #65). The three
+#: ``CLAUDE_CODE_TMUX_*`` names are what ``claude --worktree --tmux`` gives the session it
+#: opens, seen in a live one (2.1.358). Re-derive this list when Claude Code grows a new
 #: family; ``test_session_vars_covers_every_marker_this_live_session_carries`` is the
 #: tripwire. Account variables are deliberately absent: see :data:`ACCOUNT_VARS`.
 SESSION_VARS = (
@@ -182,6 +184,7 @@ SESSION_VARS = (
     "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
     "CLAUDE_CODE_STARTER_RETRY_SAVINGS",
     "CLAUDE_CODE_STARTER_SAVES_NOTHING",
+    "CLAUDE_CODE_TMUX_PREFIX",
     "CLAUDE_CODE_TMUX_PREFIX_CONFLICTS",
     "CLAUDE_CODE_TMUX_SESSION",
     "CLAUDE_CODE_TRIGGER_ID",
@@ -395,6 +398,26 @@ def resume_permission(
 def _resolved(home) -> Path:
     """One spelling per home, so a relative path or a symlink still names the same account."""
     return Path(home).expanduser().resolve()
+
+
+def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
+    """The names of :data:`CREDENTIAL_VARS` that ``environ`` (default ``os.environ``) holds
+    for another account than ``home``'s: none when ``environ``'s own home is ``home``.
+    A home that names no folder is not known to be ``home``, so its credentials count.
+
+    >>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
+    >>> foreign_credentials('/h/b', environ=mine), foreign_credentials('/h/a', environ=mine)
+    (['CLAUDE_CODE_OAUTH_TOKEN'], [])
+    """
+    environ = os.environ if environ is None else environ
+    held = [k for k in CREDENTIAL_VARS if environ.get(k)]
+    if not held:
+        return []
+    try:
+        same = _resolved(home) == _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME)
+    except (RuntimeError, OSError):  # a "~name" nobody has, links in a circle
+        same = False
+    return [] if same else held
 
 
 def child_env(

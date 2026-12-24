@@ -183,3 +183,40 @@ def test_a_dropped_name_is_unset_unless_it_is_inherited_after_all() -> None:
 def test_a_credential_named_in_drop_is_unset(name) -> None:
     """#67: ``drop`` means the shell's own copy goes too, whichever list names it."""
     assert name in _unset(cenv.env_prefix({name: "value-a"}, environ={}, drop=(name,)))
+
+
+def test_what_the_tmux_launcher_gives_its_session_does_not_reach_another() -> None:
+    """#65: the names a live ``claude --worktree --tmux`` session had, all of them."""
+    given = {
+        "CLAUDE_CODE_TMUX_PREFIX": "C-b",
+        "CLAUDE_CODE_TMUX_PREFIX_CONFLICTS": "1",
+        "CLAUDE_CODE_TMUX_SESSION": "w",
+    }
+    assert cenv.child_env({**given, "PATH": "/bin"}) == {"PATH": "/bin"}
+    # a tmux server keeps them for its later panes, whatever this process has
+    assert set(given) <= set(_unset(cenv.account_env_tokens("/h/b", environ={})))
+
+
+@pytest.mark.parametrize(
+    "home, environ, held",
+    [
+        ("~/.claude", {"CLAUDE_CODE_OAUTH_TOKEN": "t"}, []),  # no home set: the default
+        ("/h/b", {"CLAUDE_CODE_OAUTH_TOKEN": "t"}, ["CLAUDE_CODE_OAUTH_TOKEN"]),
+        ("/h/b", {"CLAUDE_CODE_OAUTH_TOKEN": ""}, []),
+        ("/h/a", {"CLAUDE_CONFIG_DIR": "/h/x/../a/", "ANTHROPIC_PROFILE": "p"}, []),
+        ("/h/b", {"CLAUDE_CONFIG_DIR": "~no-such-user-here/c"}, []),  # nothing to compare
+        (
+            "/h/b",
+            {"CLAUDE_CONFIG_DIR": "~no-such-user-here/c", "ANTHROPIC_PROFILE": "p"},
+            ["ANTHROPIC_PROFILE"],
+        ),
+    ],
+)
+def test_credentials_are_foreign_only_to_another_home(home, environ, held) -> None:
+    assert cenv.foreign_credentials(home, environ=environ) == held
+
+
+def test_every_foreign_credential_is_named() -> None:
+    environ = {k: "t" for k in cenv.CREDENTIAL_VARS}
+    names = cenv.foreign_credentials("/h/b", environ=environ)
+    assert names == list(cenv.CREDENTIAL_VARS) and len(names) > 1

@@ -505,3 +505,49 @@ def test_a_line_without_exec_keeps_a_telemetry_export_out_of_the_shell():
         "/w", ["claude"], claude_home=Path("/h/.claude"), telemetry=_Telemetry()
     )
     assert pane.startswith("export ") and " && exec " in pane
+
+
+@pytest.mark.parametrize(
+    "home_here, name, warned",
+    [
+        ("other", "CLAUDE_CODE_OAUTH_TOKEN", True),
+        ("other", "ANTHROPIC_PROFILE", True),
+        ("other", None, False),
+        ("same", "CLAUDE_CODE_OAUTH_TOKEN", False),  # this account's own token
+    ],
+)
+def test_a_line_for_a_person_says_when_another_accounts_token_may_win(
+    tmp_path, monkeypatch, home_here, name, warned
+):
+    """#67: their shell is not read; this process holding one is the reason to say so."""
+    from xa import claude_env, sessions
+
+    for var in claude_env.CREDENTIAL_VARS:
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / home_here))
+    if name:
+        monkeypatch.setenv(name, "value-a")
+    resume = {"claude_home": tmp_path / "same", "euid": 1000}
+    line, warning = sessions.resume_shell_command(_facts(), for_person=True, **resume)
+    assert bool(warning) == warned and "value-a" not in f"{line}{warning}"
+    if warned:
+        assert "may resume" in warning and f"unset {name}" in warning
+        assert str(tmp_path / "same") in warning
+    # a pane's line has nothing to add, and the line itself is the same either way
+    assert sessions.resume_shell_command(_facts(), **resume)[1] is None
+    monkeypatch.delenv(name or "NONE", raising=False)
+    assert line == sessions.resume_shell_command(_facts(), for_person=True, **resume)[0]
+
+
+def test_a_line_for_a_person_gives_both_warnings(tmp_path, monkeypatch):
+    from xa import sessions
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "other"))
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "value-a")
+    _, warning = sessions.resume_shell_command(
+        _facts(permission_mode="bypassPermissions"),
+        claude_home=tmp_path,
+        euid=0,
+        for_person=True,
+    )
+    assert "left off" in warning and "unset CLAUDE_CODE_OAUTH_TOKEN" in warning
