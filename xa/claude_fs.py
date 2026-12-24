@@ -1,7 +1,8 @@
 """Pure filesystem view of ``~/.claude/``.
 
 This layer reads Claude Code's on-disk state and nothing else: no tmux, no
-subprocess, no network. It is the substrate every higher layer of ``xa``
+network, and no subprocess but one ``ps`` where there is no ``/proc`` (macOS), to
+tell whether a pid is claude. It is the substrate every higher layer of ``xa``
 reads from.
 
 What lives under ``~/.claude/`` (as of Claude Code 2.x):
@@ -28,6 +29,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator, Optional
@@ -307,6 +309,41 @@ def _proc_comm(pid: int, *, proc_root: Path = _PROC_ROOT) -> str:
 _JS_RUNTIME_COMMS = frozenset({"node", "nodejs", "bun"})
 
 
+def _ps_field(pid: int, field: str) -> str:
+    """One ``ps`` column of ``pid``; '' when ``ps`` cannot say."""
+    try:
+        out = subprocess.run(
+            ["ps", "-p", str(pid), "-o", f"{field}="],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=5.0,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return ""
+    return out.stdout.strip()
+
+
+def _process_name(pid: int, *, proc_root: Path) -> str:
+    """The name of ``pid``'s program: ``/proc`` where there is one, else ``ps``, whose
+    ``comm`` is a path on macOS."""
+    if proc_root.is_dir():
+        return _proc_comm(pid, proc_root=proc_root)
+    return _ps_field(pid, "comm").rsplit("/", 1)[-1]
+
+
+def _process_argv(pid: int, *, proc_root: Path) -> list[str]:
+    """The arguments of ``pid`` (``ps`` gives one line, so there they are its words)."""
+    if not proc_root.is_dir():
+        return _ps_field(pid, "command").split()
+    try:
+        raw = (proc_root / str(pid) / "cmdline").read_bytes()
+    except (OSError, ValueError):
+        return []
+    return [a.decode("utf-8", errors="replace") for a in raw.split(b"\x00") if a]
+
+
 def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
     """Identity check for pre-``procStart`` ephemeral files.
 
@@ -316,16 +353,12 @@ def _looks_like_claude(pid: int, *, proc_root: Path = _PROC_ROOT) -> bool:
     *basename* is exactly ``claude`` (a bare substring would
     false-positive on e.g. ``vim ~/notes/claude`` or ``test_claude_fs.py``).
     """
-    comm = _proc_comm(pid, proc_root=proc_root)
+    comm = _process_name(pid, proc_root=proc_root)
     if comm == "claude":
         return True
     if comm not in _JS_RUNTIME_COMMS:
         return False
-    try:
-        raw = (proc_root / str(pid) / "cmdline").read_bytes()
-    except (OSError, ValueError):
-        return False
-    argv = (a.decode("utf-8", errors="replace") for a in raw.split(b"\x00") if a)
+    argv = _process_argv(pid, proc_root=proc_root)
     return any(a.rsplit("/", 1)[-1] == "claude" for a in argv)
 
 
