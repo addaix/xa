@@ -25,7 +25,7 @@ import plistlib
 import shlex
 import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Protocol
 
@@ -45,13 +45,20 @@ class PaneAddress:
 
     provider: str
     ref: str
+    #: Which session tmux made for it (:func:`xa.tmux.new_session`), whatever its name.
+    made: Optional[tuple[int, str]] = field(default=None, compare=False, repr=False)
 
     def __str__(self) -> str:
         return f"{self.provider}:{self.ref}"
 
 
 class PaneProvider(Protocol):
-    """Where panes live. Implementations: :class:`TmuxPanes`, :class:`ITermPanes`."""
+    """Where panes live. Implementations: :class:`TmuxPanes`, :class:`ITermPanes`.
+
+    One whose refs can go stale may also have ``locate(address) -> Optional[str]``: the ref
+    that reaches the pane now, ``None`` when it is known to be over. Without it, a ref is
+    good for as long as the pane is.
+    """
 
     name: str
 
@@ -99,8 +106,16 @@ class TmuxPanes:
         return PaneAddress(self.name, ref)
 
     def create(self, name, *, command, cwd=None) -> PaneAddress:
-        tm.new_session(name, command=command, binary=self.binary)
-        return self.address(name)
+        made = tm.new_session(name, command=command, binary=self.binary)
+        return PaneAddress(self.name, name, made=made)
+
+    def locate(self, address) -> Optional[str]:
+        """By what :meth:`create` made, so under the name its session has now."""
+        made = getattr(address, "made", None)
+        if made is None:
+            return address.ref
+        answered, name = tm.session_made(made, binary=self.binary)
+        return name if answered else address.ref
 
     def capture(self, ref, *, lines=200) -> str:
         return tm.capture_pane(ref, lines=lines, binary=self.binary)

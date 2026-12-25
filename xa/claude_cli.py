@@ -20,7 +20,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Literal, Optional, Sequence
+from typing import Callable, Iterable, Literal, Optional, Sequence
 
 from xa import claude_env as cenv
 from xa import claude_fs as cfs
@@ -349,8 +349,12 @@ def wait_for_bridge_url(
     deadline: float,
     poll_sec: float = 0.5,
     panes: Optional["pn.PaneProvider"] = None,
+    locate: Optional[Callable[[], Optional[str]]] = None,
 ) -> tuple[Optional[str], Optional[UrlSource]]:
-    """Poll the ephemeral session file until a bridge URL appears.
+    """Poll the ephemeral session file until a bridge URL appears or the deadline passes.
+
+    ``locate`` is asked before each look what reaches the pane now (default:
+    ``session_name`` throughout); its ``None``, the session is over, ends the wait.
 
     Nothing is typed into the pane. Claude Code connects Remote Control by
     itself — from the ``--remote-control`` flag :func:`_claude_argv` passes,
@@ -367,8 +371,11 @@ def wait_for_bridge_url(
     dropped is a gap Claude Code genuinely leaves open.
     """
     while True:
+        ref = locate() if locate else session_name
+        if ref is None:
+            return None, None
         url, src = resolve_bridge_url(
-            session_name, claude_home=claude_home, tmux_bin=tmux_bin, **_with(panes)
+            ref, claude_home=claude_home, tmux_bin=tmux_bin, **_with(panes)
         )
         if url:
             return url, src
@@ -642,14 +649,24 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     """
     panes = pending.panes
     ref = pending.address.ref if pending.address is not None else pending.name
+
+    ask = getattr(_provider(panes, pending.tmux_bin), "locate", None)
+
+    def locate() -> Optional[str]:
+        return ask(pending.address) if ask and pending.address is not None else ref
+
     url, src = wait_for_bridge_url(
         ref,
         claude_home=pending.claude_home,
         tmux_bin=pending.tmux_bin,
         deadline=pending.deadline,
+        locate=locate,
         **_with(panes),
     )
-    claude_pid = find_claude_pid(ref, tmux_bin=pending.tmux_bin, **_with(panes))
+    now = locate()
+    claude_pid = (
+        find_claude_pid(now, tmux_bin=pending.tmux_bin, **_with(panes)) if now else None
+    )
     data = (
         cfs.read_ephemeral_session(claude_pid, claude_home=pending.claude_home)
         if claude_pid is not None
@@ -657,10 +674,15 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     )
     warnings = [pending.warning] if pending.warning else []
     attention: Optional[str] = None
-    if not url:
+    if not url and now is None:
+        warnings.append(
+            f"The session {pending.name!r} ended before it had a remote-control URL: "
+            "run claude in that folder to see what it says."
+        )
+    elif not url:
         # One capture, once the wait is over — not a scrape every poll.
         attention, hint = diagnose_bridgeless(
-            ref, claude_pid=claude_pid, tmux_bin=pending.tmux_bin, **_with(panes)
+            now, claude_pid=claude_pid, tmux_bin=pending.tmux_bin, **_with(panes)
         )
         warnings.append(
             hint

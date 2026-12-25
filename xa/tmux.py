@@ -6,9 +6,10 @@ cross-platform installs, remote-host bridges).
 
 Key gotchas encoded below:
 
-- ``session_target(name)`` returns ``f"{name}:"`` — the trailing colon is
-  essential. A bare session name can be silently resolved as a window or
-  pane spec and mis-target a different session.
+- ``session_target(name)`` returns ``f"={name}:"`` — both ends are essential.
+  Without the ``=``, tmux takes a session whose name only begins with ``name``
+  when none has that name; without the colon, a bare session name can be
+  silently resolved as a window or pane spec.
 - ``list_sessions`` returns an empty list (not raises) when the tmux
   server isn't running; tmux exits non-zero in that case and we absorb it.
 """
@@ -20,7 +21,7 @@ import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 
 DEFAULT_TMUX_BIN = "tmux"
@@ -56,12 +57,32 @@ class TmuxPane:
 
 
 def session_target(name: str) -> str:
-    """Return the canonical target string for a session.
+    """Return the canonical target string for the session called ``name``, whole.
 
     >>> session_target('foo')
-    'foo:'
+    '=foo:'
     """
-    return f"{name}:"
+    return f"={name}:"
+
+
+def quoted_target(name: str) -> str:
+    """:func:`session_target` as a word of a shell command. Always in quotes: zsh reads a
+    bare word that starts with ``=`` as the path of a command.
+
+    >>> print(quoted_target('foo'))
+    '=foo:'
+    """
+    escaped = session_target(name).replace("'", "'\\''")
+    return f"'{escaped}'"
+
+
+def attach_command(name: str) -> str:
+    """The command a person types to open the session called ``name``.
+
+    >>> print(attach_command('foo'))
+    tmux attach -t '=foo:'
+    """
+    return f"tmux attach -t {quoted_target(name)}"
 
 
 def pane_target(ref: str) -> str:
@@ -75,11 +96,11 @@ def pane_target(ref: str) -> str:
     ``[A-Za-z0-9_.-]`` so they can never contain a ``:``.
 
     >>> pane_target('foo')
-    'foo:'
+    '=foo:'
     >>> pane_target('foo:@1.%2')
-    'foo:@1.%2'
+    '=foo:@1.%2'
     """
-    return ref if ":" in ref else f"{ref}:"
+    return f"={ref}" if ":" in ref else session_target(ref)
 
 
 def _run(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProcess:
@@ -91,10 +112,18 @@ def _run(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProce
     do raise name the tmux operation that failed instead of surfacing a
     bare ``FileNotFoundError`` from deep inside ``subprocess``. Exit codes
     follow the shell convention: 127 not-found, 124 timed-out.
+
+    Output is read as UTF-8, with a replacement character for what is not: a folder's
+    name may be any bytes, and one pane's must not hide the others.
     """
     try:
         return subprocess.run(
-            args, capture_output=True, text=True, timeout=timeout, check=False
+            args,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
         )
     except FileNotFoundError:
         return subprocess.CompletedProcess(args, 127, "", f"{args[0]}: not found")
@@ -117,6 +146,11 @@ _NO_SERVER = re.compile(
 )
 
 
+#: Lists a name as it is: in a locale without UTF-8, tmux writes ``_`` for each letter that
+#: is not ASCII, and that is no name it finds the session by.
+_UTF8 = ("-u",)
+
+
 def list_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxSession]:
     """Return all live tmux sessions; empty list if the server isn't running or did not
     answer (:func:`known_sessions` tells the two apart)."""
@@ -131,7 +165,7 @@ def known_sessions(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[list[TmuxSessi
         "#{pid}|#{session_id}|"
         "#{session_created}|#{session_activity}|#{session_attached}|#{session_name}"
     )
-    out = _run([binary, "list-sessions", "-F", fmt])
+    out = _run([binary, *_UTF8, "list-sessions", "-F", fmt])
     if out.returncode != 0:
         return [] if _NO_SERVER.search(out.stderr or "") else None
     rows: list[TmuxSession] = []
@@ -167,15 +201,34 @@ def empty_server_pid(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[int]:
     return int(answer[1]) if out.returncode == 0 and answer else None
 
 
-def new_session(name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN) -> None:
+def new_session(
+    name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN
+) -> Optional[tuple[int, str]]:
     """Create a detached tmux session running ``command`` as its pane's program.
 
     ``command`` is passed to a shell: the caller is responsible for quoting.
     Use ``shlex.quote`` for untrusted parts.
+
+    Returns which session tmux made, whatever it is called now or later: the server's pid
+    and tmux's own id (:class:`TmuxSession`), ``None`` when tmux does not say.
     """
-    out = _run([binary, "new-session", "-d", "-s", name, command])
+    which = ["-P", "-F", "#{pid} #{session_id}"]
+    out = _run([binary, "new-session", "-d", *which, "-s", name, command])
     if out.returncode != 0:
         raise RuntimeError(f"tmux new-session failed: {out.stderr.strip()}")
+    # a line of its own: a hook of the person's tmux may print too
+    made = re.search(r"^(\d+) (\$\d+)$", out.stdout, re.MULTILINE)
+    return (int(made[1]), made[2]) if made else None
+
+
+def session_made(
+    made: tuple[int, str], *, binary: str = DEFAULT_TMUX_BIN
+) -> tuple[bool, Optional[str]]:
+    """``(answered, name)`` of the session tmux ``made`` (:func:`new_session`): whether tmux
+    answers, and what it calls the session now, ``None`` when it has it no more."""
+    live = known_sessions(binary=binary)
+    names = (s.name for s in live or () if (s.server_pid, s.session_id) == made)
+    return live is not None, next(names, None)
 
 
 def kill_session(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> None:
@@ -275,7 +328,7 @@ def list_panes(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxPane]:
         "#{session_name}:#{window_id}.#{pane_id}|#{pane_pid}"
         "|#{pane_current_command}|#{pane_current_path}"
     )
-    out = _run([binary, "list-panes", "-a", "-F", fmt])
+    out = _run([binary, *_UTF8, "list-panes", "-a", "-F", fmt])
     if out.returncode != 0:
         return []
     panes: list[TmuxPane] = []
@@ -387,6 +440,48 @@ def _children_map_ps() -> dict[int, list[int]]:
     return children_of
 
 
+def _children_map() -> dict[int, list[int]]:
+    """``{ppid: [child pid, ...]}`` of this machine."""
+    proc_root = Path("/proc")
+    return _children_map_proc(proc_root) if proc_root.is_dir() else _children_map_ps()
+
+
+def pane_finder(
+    *, binary: str = DEFAULT_TMUX_BIN
+) -> Callable[[Optional[int], Optional[str]], Optional[str]]:
+    """``find(pid, recorded)``: the full ref of the pane the program ``pid`` runs in now.
+
+    A ref ``recorded`` earlier goes stale when its session is renamed or its pane moved,
+    and another tmux server may have a pane of that very ref: so the pane is the one whose
+    program is ``pid`` or started it. When no listed pane is, ``find`` gives ``recorded``
+    back, or ``None`` if that is a listed pane, since it is then taken for another
+    program's. A ``pid`` the process table does not have tells nothing: ``recorded``.
+
+    tmux and the process table are read once, here.
+    """
+    panes = list_panes(binary=binary)
+    listed = {p.target for p in panes}
+    targets: dict[int, list[str]] = {}
+    for p in panes:  # a window linked to two sessions is listed under both
+        targets.setdefault(p.pid, []).append(p.target)
+    children = _children_map() if panes else {}
+    parent = {pid: ppid for ppid, pids in children.items() for pid in pids}
+
+    def find(pid: Optional[int], recorded: Optional[str] = None) -> Optional[str]:
+        if pid and pid not in parent and pid not in targets:
+            return recorded
+        seen: set[int] = set()
+        while pid and pid not in seen:
+            if pid in targets:
+                here = targets[pid]
+                return recorded if recorded in here else here[0]
+            seen.add(pid)
+            pid = parent.get(pid)
+        return None if recorded in listed else recorded
+
+    return find
+
+
 def descendants(pid: int) -> list[int]:
     """All transitive descendant PIDs of ``pid``.
 
@@ -395,10 +490,7 @@ def descendants(pid: int) -> list[int]:
     on. Silently tolerates races (processes dying mid-scan) and returns
     ``[]`` when neither source can be read.
     """
-    proc_root = Path("/proc")
-    children_of = (
-        _children_map_proc(proc_root) if proc_root.is_dir() else _children_map_ps()
-    )
+    children_of = _children_map()
 
     seen: list[int] = []
     stack = [pid]

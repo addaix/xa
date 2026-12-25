@@ -390,7 +390,7 @@ def hint_for(verdict: str, *, tmux_name: Optional[str] = None) -> Optional[str]:
     True
     """
     attach = (
-        f"tmux attach -t {tmux_name}"
+        tm.attach_command(tmux_name)
         if tmux_name
         else "attach the terminal running claude"
     )
@@ -478,6 +478,19 @@ def local_panes(*, claude_home: Path = cfs.DEFAULT_CLAUDE_HOME) -> Iterator[Pane
         )
 
 
+def panes_as_named_now(refs: Optional[Iterable[PaneRef]] = None) -> Iterator[PaneRef]:
+    """``refs`` (default :func:`local_panes`), each with the target its pane has now
+    (:func:`xa.tmux.pane_finder`): a session file keeps the one of the start. One whose
+    target is another program's pane is left out, since nothing may be typed there.
+    """
+    refs = list(local_panes() if refs is None else refs)
+    find = tm.pane_finder() if refs else None
+    for ref in refs:
+        target = find(ref.claude_pid, ref.target)
+        if target is not None:
+            yield replace(ref, target=target)
+
+
 def has_live_claude(ref: PaneRef) -> bool:
     """Default relevance test: the recorded pid is a *claude* that still exists.
 
@@ -503,7 +516,7 @@ class SessionPanes(Mapping):
     classification path be tested without a tmux server:
 
     - ``panes`` — callable returning :class:`PaneRef` objects (default:
-      :func:`local_panes`);
+      :func:`local_panes`, by :func:`panes_as_named_now`);
     - ``is_relevant`` — per-ref filter (default: :func:`has_live_claude`);
     - ``tail`` — callable reading a ref's pane text (default: tmux capture);
     - ``rules`` — the classification table (default: :data:`DEFAULT_RULES`).
@@ -528,7 +541,7 @@ class SessionPanes(Mapping):
     def __init__(
         self,
         *,
-        panes: Callable[[], Iterable[PaneRef]] = local_panes,
+        panes: Callable[[], Iterable[PaneRef]] = panes_as_named_now,
         is_relevant: Callable[[PaneRef], bool] = has_live_claude,
         tail: Callable[[PaneRef], str] = _capture,
         rules: Sequence[Rule] = DEFAULT_RULES,

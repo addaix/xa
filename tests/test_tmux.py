@@ -26,7 +26,7 @@ def _fresh_name() -> str:
 
 
 def test_session_target() -> None:
-    assert tm.session_target("foo") == "foo:"
+    assert tm.session_target("foo") == "=foo:"
 
 
 def test_list_new_capture_kill_roundtrip() -> None:
