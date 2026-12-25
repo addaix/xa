@@ -128,7 +128,9 @@ def push_commands(
     q = shlex.quote
     # its mtime is the last write here, which may be long ago for a session that runs on
     live = sorted({r.session_id for r in records if r.session_id})
-    names = [re.sub(r"([\\*?\[])", r"\\\1", f"{sid}.jsonl") for sid in live]  # no patterns
+    names = [
+        re.sub(r"([\\*?\[])", r"\\\1", f"{sid}.jsonl") for sid in live
+    ]  # no patterns
     keep = "".join(f" ! -name {q(name)}" for name in names)
     old = f"-name '*.jsonl' -mtime +{int(keep_days)}{keep} -delete"
     prune = [ssh_bin, target, f"find {q(dest)}/projects {old} 2>/dev/null; true"]
