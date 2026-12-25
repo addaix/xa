@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Optional
 
 from xa import claude_fs as cfs
+from xa.claude_env import same_home
 
 __all__ = ["claude_config_path", "preseed_trust", "TrustConfigError"]
 
@@ -41,7 +42,8 @@ CONFIG_NAME = ".claude.json"
 
 
 class TrustConfigError(RuntimeError):
-    """The account's config file cannot be edited safely (not a JSON object, unreadable)."""
+    """The account's config file cannot be edited safely (not a JSON object, unreadable), or
+    cannot be written."""
 
 
 def claude_config_path(
@@ -50,7 +52,10 @@ def claude_config_path(
     """Where Claude Code keeps its global config for the account at ``claude_home``.
 
     The default account's file is ``~/.claude.json`` (beside ``~/.claude``); any other
-    ``CLAUDE_CONFIG_DIR`` holds it inside (``<dir>/.claude.json``).
+    ``CLAUDE_CONFIG_DIR`` holds it inside (``<dir>/.claude.json``). The default home is
+    the default one by whatever path it is given (:func:`xa.claude_env.same_home`), as it
+    is for the session that reads the file. Raises ``RuntimeError`` or ``ValueError`` for a
+    path that names no folder ("~name" nobody has).
 
     >>> from pathlib import Path
     >>> claude_config_path(Path('/h/.claude'), default_home=Path('/h/.claude'))
@@ -58,9 +63,10 @@ def claude_config_path(
     >>> claude_config_path(Path('/h/second'), default_home=Path('/h/.claude'))
     PosixPath('/h/second/.claude.json')
     """
-    home = Path(claude_home) if claude_home else cfs.default_claude_home()
+    # where links lead, as for the session: the folder may not be there yet
+    home = Path(claude_home or cfs.default_claude_home()).expanduser().resolve()
     default = Path(default_home) if default_home else Path.home() / ".claude"
-    return default.parent / CONFIG_NAME if home == default else home / CONFIG_NAME
+    return (default.parent if same_home(home, default) else home) / CONFIG_NAME
 
 
 def preseed_trust(
@@ -102,7 +108,10 @@ def preseed_trust(
     if entry.get(TRUST_KEY) is True:
         return False
     entry[TRUST_KEY] = True
-    _atomic_write(path, json.dumps(config, indent=2) + "\n")
+    try:
+        _atomic_write(path, json.dumps(config, indent=2) + "\n")
+    except OSError as e:
+        raise TrustConfigError(f"cannot write {path}: {e}") from e
     return True
 
 
