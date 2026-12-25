@@ -27,6 +27,7 @@ Key gotchas encoded below:
 | [`capture_pane`](#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                                                                                                                                                                   |
 | [`descendants`](#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                                                                                                                                                          |
 | [`empty_server_pid`](#xa.tmux.empty_server_pid)(\*[, binary])                   | The pid of the tmux server that answers and says it has no session, else `None`.                                                                                                                                                                                  |
+| [`find_session`](#xa.tmux.find_session)(name, \*[, binary])                 | The live session called `name`, or the one this tmux made of that name.                                                                                                                                                                                           |
 | [`kill_pane`](#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone.                                                                                                                                          |
 | `kill_session`(name, \*[, binary])                                                                |                                                                                                                                                                                                                                                                   |
 | [`known_sessions`](#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none.                                                                  |
@@ -46,6 +47,7 @@ Key gotchas encoded below:
 | [`quoted_target`](#xa.tmux.quoted_target)(name)                              | [`session_target()`](#xa.tmux.session_target) as a word of a shell command.                                                                                                                                                                   |
 | [`ref_of`](#xa.tmux.ref_of)(name, session_id)                         | What reaches the live session called `name`: that, or tmux's own id for it when a target cannot say the name (from 3.7a on tmux keeps a `:`, where a window begins).                                                                                              |
 | [`rename_session`](#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                                                                                                                                                                                                       |
+| [`rewrites_names`](#xa.tmux.rewrites_names)(\*[, binary])                     | Whether the tmux that answers writes `_` for `.` and `:` in a session's name (up to 3.6 it does): only then is `api_v1` the session that `api.v1` names, and not another one.                                                                                     |
 | [`send_keys`](#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                                                                                                                                                                                                               |
 | [`session_made`](#xa.tmux.session_made)(made, \*[, binary])                 | `(answered, ref)` of the session tmux `made` ([`new_session()`](#xa.tmux.new_session)): whether tmux answers, and what reaches the session now ([`ref_of()`](#xa.tmux.ref_of)), `None` when it has it no more. |
 | [`session_target`](#xa.tmux.session_target)(name)                             | Return the canonical target string for the session called `name`, whole.                                                                                                                                                                                          |
@@ -128,6 +130,13 @@ without sessions (`exit-empty off`) is the one case this names.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
+### xa.tmux.find_session(name, `*`, binary='tmux')
+
+The live session called `name`, or the one this tmux made of that name.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`TmuxSession`](#xa.tmux.TmuxSession)]
+
 ### xa.tmux.kill_pane(ref, `*`, binary='tmux')
 
 Close exactly one pane (`session:@window.%pane`), leaving its session and the
@@ -150,7 +159,8 @@ the same as there being none.
 Every pane on the server, or `[]` when no server is running.
 
 `target` is the full pane ref, the same shape claude records in its
-ephemeral session file, so the two views join without parsing.
+ephemeral session file, so the two views join without parsing. A session whose name no
+target can say has tmux’s own id there ([`ref_of()`](#xa.tmux.ref_of)).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxPane`](#xa.tmux.TmuxPane)]
@@ -326,6 +336,15 @@ used elsewhere in `xa`; callers should validate before calling.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### xa.tmux.rewrites_names(`*`, binary='tmux')
+
+Whether the tmux that answers writes `_` for `.` and `:` in a session’s name
+(up to 3.6 it does): only then is `api_v1` the session that `api.v1` names, and not
+another one. `False` when it does not say a version.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### xa.tmux.send_keys(name, \*keys, binary='tmux')
 

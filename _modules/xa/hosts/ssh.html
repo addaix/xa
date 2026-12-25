@@ -700,6 +700,18 @@
         <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_claude_args</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">resume_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""What claude is given, of the options of a start that it can be told."""</span>
+        <span class="n">told</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"model"</span><span class="p">,</span> <span class="s2">"effort"</span><span class="p">,</span> <span class="s2">"permission_mode"</span><span class="p">,</span> <span class="s2">"allow_bypass"</span><span class="p">)</span>
+        <span class="n">argv</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">ccli</span><span class="o">.</span><span class="n">_claude_argv</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">,</span>
+            <span class="n">supported</span><span class="o">=</span><span class="n">ccli</span><span class="o">.</span><span class="n">ALL_FLAGS</span><span class="p">,</span>
+            <span class="n">resume_id</span><span class="o">=</span><span class="n">resume_id</span><span class="p">,</span>
+            <span class="n">no_remote_control</span><span class="o">=</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"auto_remote_control"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">opts</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">told</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">opts</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+
 <div class="viewcode-block" id="SSHHost.spawn">
 <a class="viewcode-back" href="../../../_autosummary/xa.hosts.ssh.html#xa.SSHHost.spawn">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">spawn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">:</span>
@@ -709,9 +721,14 @@
 <span class="sd">        URL detection is left to the caller's next :meth:`sync` + listing —</span>
 <span class="sd">        we don't round-trip waiting for the bridge URL here (that would</span>
 <span class="sd">        hold an SSH connection open for up to 2 minutes).</span>
+
+<span class="sd">        ``model``, ``effort``, ``permission_mode``, ``allow_bypass`` and</span>
+<span class="sd">        ``auto_remote_control=False`` go to that claude, which must know the flags</span>
+<span class="sd">        they need.</span>
 <span class="sd">        """</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_claude_args</span><span class="p">(</span><span class="o">**</span><span class="n">opts</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">claude_args</span><span class="o">=</span><span class="n">args</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh spawn failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">return</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">(</span>
@@ -729,18 +746,11 @@
 <div class="viewcode-block" id="SSHHost.resume">
 <a class="viewcode-back" href="../../../_autosummary/xa.hosts.ssh.html#xa.SSHHost.resume">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">resume</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">claude_session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Resume a session there; ``model``, ``effort``, ``permission_mode`` and</span>
-<span class="sd">        ``allow_bypass`` go to that claude, which must know the flags they need."""</span>
+<span class="w">        </span><span class="sd">"""Resume a session there, with the options of :meth:`spawn`."""</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"resumed-</span><span class="si">{</span><span class="n">claude_session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-        <span class="n">asked</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"model"</span><span class="p">,</span> <span class="s2">"effort"</span><span class="p">,</span> <span class="s2">"permission_mode"</span><span class="p">,</span> <span class="s2">"allow_bypass"</span><span class="p">)</span>
-        <span class="n">argv</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">ccli</span><span class="o">.</span><span class="n">_claude_argv</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">,</span>
-            <span class="n">supported</span><span class="o">=</span><span class="n">ccli</span><span class="o">.</span><span class="n">ALL_FLAGS</span><span class="p">,</span>
-            <span class="n">resume_id</span><span class="o">=</span><span class="n">claude_session_id</span><span class="p">,</span>
-            <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">opts</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">asked</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">opts</span><span class="p">},</span>
-        <span class="p">)</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_claude_args</span><span class="p">(</span><span class="n">resume_id</span><span class="o">=</span><span class="n">claude_session_id</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">claude_args</span><span class="o">=</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">claude_args</span><span class="o">=</span><span class="n">args</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh resume failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">return</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">(</span>
@@ -840,7 +850,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -18,6 +18,7 @@ xa.tmux
       capture_pane
       descendants
       empty_server_pid
+      find_session
       kill_pane
       kill_session
       known_sessions
@@ -37,6 +38,7 @@ xa.tmux
       quoted_target
       ref_of
       rename_session
+      rewrites_names
       send_keys
       session_made
       session_target

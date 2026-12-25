@@ -1236,10 +1236,9 @@
     <span class="n">hosts</span> <span class="o">=</span> <span class="n">_configured_hosts</span><span class="p">()</span>
     <span class="c1"># Try as a tmux session name first (direct short-circuit).</span>
     <span class="n">tmux_bin</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_local_host</span><span class="p">(</span><span class="n">hosts</span><span class="p">),</span> <span class="s2">"tmux_bin"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">tm</span><span class="o">.</span><span class="n">DEFAULT_TMUX_BIN</span>
-    <span class="n">live_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)}</span>
-    <span class="k">if</span> <span class="n">session_id</span> <span class="ow">in</span> <span class="n">live_names</span><span class="p">:</span>
-        <span class="n">tm</span><span class="o">.</span><span class="n">kill_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"killed: </span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">named</span> <span class="o">:=</span> <span class="n">tm</span><span class="o">.</span><span class="n">find_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">):</span>
+        <span class="n">tm</span><span class="o">.</span><span class="n">kill_session</span><span class="p">(</span><span class="n">tm</span><span class="o">.</span><span class="n">ref_of</span><span class="p">(</span><span class="n">named</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">named</span><span class="o">.</span><span class="n">session_id</span><span class="p">),</span> <span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"killed: </span><span class="si">{</span><span class="n">named</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span>
     <span class="n">_kill</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">hosts</span><span class="p">)</span></div>
 
@@ -1895,7 +1894,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

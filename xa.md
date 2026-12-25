@@ -1,4 +1,4 @@
-> built 2026-12-25 22:27 UTC from fe598a6 (main) · xa 0.1.55. Details: build_info.json
+> built 2026-12-25 23:29 UTC from 82ca297 (main) · xa 0.1.56. Details: build_info.json
 
 # index.html.md
 
@@ -751,8 +751,7 @@ first whether the pid is still that session’s claude. If not, nothing is ended
 
 #### resume(claude_session_id, `*`, cwd, \*\*opts)
 
-Resume a session there; `model`, `effort`, `permission_mode` and
-`allow_bypass` go to that claude, which must know the flags they need.
+Resume a session there, with the options of [`spawn()`](_autosummary/xa.html.md#xa.SSHHost.spawn).
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -765,6 +764,10 @@ Start `claude` in `cwd`, in a tmux session called `name`, over SSH
 URL detection is left to the caller’s next [`sync()`](_autosummary/xa.html.md#xa.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would
 hold an SSH connection open for up to 2 minutes).
+
+`model`, `effort`, `permission_mode`, `allow_bypass` and
+`auto_remote_control=False` go to that claude, which must know the flags
+they need.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -1465,6 +1468,7 @@ anything.
 | [`supported_cli_flags`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                                                   |
 | [`tmux_session_dedicated_to`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                                                     |
 | [`wait_for_bridge_url`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears or the deadline passes.                                                                                                        |
+| [`without_remote_control`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.without_remote_control)(pid)                        | Whether the claude `pid` was started with [`NO_REMOTE_CONTROL`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.NO_REMOTE_CONTROL).                                                                             |
 
 ### Classes
 
@@ -1759,6 +1763,14 @@ dropped is a gap Claude Code genuinely leaves open.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
+
+### xa.claude_cli.without_remote_control(pid)
+
+Whether the claude `pid` was started with [`NO_REMOTE_CONTROL`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.NO_REMOTE_CONTROL). `False`
+also when its command line cannot be read.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 
 # _autosummary/xa.claude_env.html.md
@@ -2214,25 +2226,26 @@ override. `XA_CLAUDE_HOME` is also how tests point xa at a fixture tree.
 
 ### Functions
 
-| [`account_default_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.account_default_model)(\*[, claude_home])       | The `model` the account's `settings.json` sets, or `None`.                    |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`default_claude_home`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.default_claude_home)([environ])                 | The Claude home xa reads (and launches sessions under) by default.            |
-| [`encode_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.encode_project_slug)(cwd)                       | Encode a cwd into the `~/.claude/projects/` slug form.                        |
-| [`ephemeral_session_alive`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.ephemeral_session_alive)(eph, \*[, proc_root])  | Is the process behind an ephemeral session dict actually alive?               |
-| [`history_iter`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.history_iter)(\*[, claude_home])                | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).    |
-| [`iter_ephemeral_sessions`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_ephemeral_sessions)(\*[, claude_home])     | Yield all live ephemeral session dicts.                                       |
-| [`iter_project_slugs`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_project_slugs)(\*[, claude_home])          | Yield slugs (directory names) under `~/.claude/projects/`.                    |
-| [`iter_transcript_events`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_events)(path)                   | Yield every event from a transcript JSONL.                                    |
-| [`iter_transcript_files`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_files)(\*[, claude_home, ...])  | Yield transcript JSONL paths, optionally restricted to one project.           |
-| [`launch_facts`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.launch_facts)(path)                             | Read one transcript for the cwd, mode, model and name it was launched with.   |
-| [`parse_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.parse_project_slug)(slug)                       | Decode a `~/.claude/projects/` slug back to a cwd.                            |
-| [`process_name`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.process_name)(pid)                              | The name of `pid`'s program, without its folder; '' when that cannot be told. |
-| [`read_ephemeral_session`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.read_ephemeral_session)(pid, \*[, claude_home]) | Read the per-process session file for `pid` if present.                       |
-| [`remote_control_at_startup`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.remote_control_at_startup)(\*[, claude_home])   | Is this host set to auto-connect Remote Control for every session?            |
-| [`resume_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.resume_model)(facts, \*[, claude_home])         | The `--model` that brings `facts` back on its own model, or `None` for none.  |
-| [`transcript_forensics`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_forensics)(path)                     | Extract postmortem-relevant facts from the tail of a transcript.              |
-| [`transcript_metadata`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_metadata)(path)                      | Summarise a transcript without holding it all in memory.                      |
-| [`transcript_path`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_path)(cwd, session_id, \*[, ...])    | Return the transcript path for `(cwd, session_id)` if it exists.              |
+| [`account_default_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.account_default_model)(\*[, claude_home])       | The `model` the account's `settings.json` sets, or `None`.                                  |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`default_claude_home`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.default_claude_home)([environ])                 | The Claude home xa reads (and launches sessions under) by default.                          |
+| [`encode_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.encode_project_slug)(cwd)                       | Encode a cwd into the `~/.claude/projects/` slug form.                                      |
+| [`ephemeral_session_alive`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.ephemeral_session_alive)(eph, \*[, proc_root])  | Is the process behind an ephemeral session dict actually alive?                             |
+| [`history_iter`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.history_iter)(\*[, claude_home])                | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).                  |
+| [`iter_ephemeral_sessions`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_ephemeral_sessions)(\*[, claude_home])     | Yield all live ephemeral session dicts.                                                     |
+| [`iter_project_slugs`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_project_slugs)(\*[, claude_home])          | Yield slugs (directory names) under `~/.claude/projects/`.                                  |
+| [`iter_transcript_events`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_events)(path)                   | Yield every event from a transcript JSONL.                                                  |
+| [`iter_transcript_files`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.iter_transcript_files)(\*[, claude_home, ...])  | Yield transcript JSONL paths, optionally restricted to one project.                         |
+| [`launch_facts`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.launch_facts)(path)                             | Read one transcript for the cwd, mode, model and name it was launched with.                 |
+| [`parse_project_slug`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.parse_project_slug)(slug)                       | Decode a `~/.claude/projects/` slug back to a cwd.                                          |
+| [`process_command`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.process_command)(pid)                           | The command line of `pid`, its arguments with a space between; '' when that cannot be told. |
+| [`process_name`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.process_name)(pid)                              | The name of `pid`'s program, without its folder; '' when that cannot be told.               |
+| [`read_ephemeral_session`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.read_ephemeral_session)(pid, \*[, claude_home]) | Read the per-process session file for `pid` if present.                                     |
+| [`remote_control_at_startup`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.remote_control_at_startup)(\*[, claude_home])   | Is this host set to auto-connect Remote Control for every session?                          |
+| [`resume_model`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.resume_model)(facts, \*[, claude_home])         | The `--model` that brings `facts` back on its own model, or `None` for none.                |
+| [`transcript_forensics`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_forensics)(path)                     | Extract postmortem-relevant facts from the tail of a transcript.                            |
+| [`transcript_metadata`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_metadata)(path)                      | Summarise a transcript without holding it all in memory.                                    |
+| [`transcript_path`](_autosummary/xa.claude_fs.html.md#xa.claude_fs.transcript_path)(cwd, session_id, \*[, ...])    | Return the transcript path for `(cwd, session_id)` if it exists.                            |
 
 ### Classes
 
@@ -2422,6 +2435,14 @@ Decode a `~/.claude/projects/` slug back to a cwd.
 NB: This transform is lossy — a cwd with literal `-` in segment names
 round-trips to a different slug. Claude Code itself has the same
 limitation, so we accept it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### xa.claude_fs.process_command(pid)
+
+The command line of `pid`, its arguments with a space between; ‘’ when that
+cannot be told.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -3232,8 +3253,7 @@ first whether the pid is still that session’s claude. If not, nothing is ended
 
 #### resume(claude_session_id, `*`, cwd, \*\*opts)
 
-Resume a session there; `model`, `effort`, `permission_mode` and
-`allow_bypass` go to that claude, which must know the flags they need.
+Resume a session there, with the options of [`spawn()`](_autosummary/xa.hosts.html.md#xa.hosts.SSHHost.spawn).
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -3246,6 +3266,10 @@ Start `claude` in `cwd`, in a tmux session called `name`, over SSH
 URL detection is left to the caller’s next [`sync()`](_autosummary/xa.hosts.html.md#xa.hosts.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would
 hold an SSH connection open for up to 2 minutes).
+
+`model`, `effort`, `permission_mode`, `allow_bypass` and
+`auto_remote_control=False` go to that claude, which must know the flags
+they need.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -3466,8 +3490,7 @@ first whether the pid is still that session’s claude. If not, nothing is ended
 
 #### resume(claude_session_id, `*`, cwd, \*\*opts)
 
-Resume a session there; `model`, `effort`, `permission_mode` and
-`allow_bypass` go to that claude, which must know the flags they need.
+Resume a session there, with the options of [`spawn()`](_autosummary/xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost.spawn).
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -3480,6 +3503,10 @@ Start `claude` in `cwd`, in a tmux session called `name`, over SSH
 URL detection is left to the caller’s next [`sync()`](_autosummary/xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would
 hold an SSH connection open for up to 2 minutes).
+
+`model`, `effort`, `permission_mode`, `allow_bypass` and
+`auto_remote_control=False` go to that claude, which must know the flags
+they need.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -3979,9 +4006,12 @@ Sessions in `live_ids` (running now) and headless runs are never candidates.
 A tmux session name for `facts`: its own name, sanitised, made unique.
 
 ```pycon
+>>> from dataclasses import replace
 >>> f = LaunchFacts('0123456789', Path('t'), None, '', False, None, None, 'my session', None, 0.0)
 >>> tmux_name_for(f), tmux_name_for(f, taken={'my-session'})
 ('my-session', 'my-session-2')
+>>> tmux_name_for(replace(f, name='api.v1'), taken={'api_v1'})
+'api.v1-2'
 ```
 
 * **Return type:**
@@ -4212,7 +4242,7 @@ has typed.
 * **Type:**
   The TUI’s input line
 
-### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None, proc_start=None)
+### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None, proc_start=None, no_remote_control=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -4220,6 +4250,14 @@ Identity of one candidate pane — everything known *without* reading it.
 
 `target` is a tmux target: a full pane ref (`session:@window.%pane`,
 which is what the ephemeral session file records) or a bare session name.
+
+#### no_remote_control *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+to have
+no link is then as it was asked, and not a drop.
+
+* **Type:**
+  Started with Remote Control turned off (`xa spawn --no-remote-control`)
 
 #### proc_start *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
 
@@ -4443,6 +4481,13 @@ And a healthy, quiet, connected pane is simply left alone:
 
 ```pycon
 >>> classify(Probe(text='just some conversation\n  /rc', ref=live))
+'connected'
+```
+
+What the person typed says nothing of the pane, whatever it quotes:
+
+```pycon
+>>> classify(Probe(text='❯ it told me to run /login\n  /rc', ref=live))
 'connected'
 ```
 
@@ -5249,6 +5294,7 @@ Key gotchas encoded below:
 | [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                                                                                                                                                                   |
 | [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                                                                                                                                                          |
 | [`empty_server_pid`](_autosummary/xa.tmux.html.md#xa.tmux.empty_server_pid)(\*[, binary])                   | The pid of the tmux server that answers and says it has no session, else `None`.                                                                                                                                                                                  |
+| [`find_session`](_autosummary/xa.tmux.html.md#xa.tmux.find_session)(name, \*[, binary])                 | The live session called `name`, or the one this tmux made of that name.                                                                                                                                                                                           |
 | [`kill_pane`](_autosummary/xa.tmux.html.md#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone.                                                                                                                                          |
 | `kill_session`(name, \*[, binary])                                                                |                                                                                                                                                                                                                                                                   |
 | [`known_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none.                                                                  |
@@ -5268,6 +5314,7 @@ Key gotchas encoded below:
 | [`quoted_target`](_autosummary/xa.tmux.html.md#xa.tmux.quoted_target)(name)                              | [`session_target()`](_autosummary/xa.tmux.html.md#xa.tmux.session_target) as a word of a shell command.                                                                                                                                                                   |
 | [`ref_of`](_autosummary/xa.tmux.html.md#xa.tmux.ref_of)(name, session_id)                         | What reaches the live session called `name`: that, or tmux's own id for it when a target cannot say the name (from 3.7a on tmux keeps a `:`, where a window begins).                                                                                              |
 | [`rename_session`](_autosummary/xa.tmux.html.md#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                                                                                                                                                                                                       |
+| [`rewrites_names`](_autosummary/xa.tmux.html.md#xa.tmux.rewrites_names)(\*[, binary])                     | Whether the tmux that answers writes `_` for `.` and `:` in a session's name (up to 3.6 it does): only then is `api_v1` the session that `api.v1` names, and not another one.                                                                                     |
 | [`send_keys`](_autosummary/xa.tmux.html.md#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                                                                                                                                                                                                               |
 | [`session_made`](_autosummary/xa.tmux.html.md#xa.tmux.session_made)(made, \*[, binary])                 | `(answered, ref)` of the session tmux `made` ([`new_session()`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)): whether tmux answers, and what reaches the session now ([`ref_of()`](_autosummary/xa.tmux.html.md#xa.tmux.ref_of)), `None` when it has it no more. |
 | [`session_target`](_autosummary/xa.tmux.html.md#xa.tmux.session_target)(name)                             | Return the canonical target string for the session called `name`, whole.                                                                                                                                                                                          |
@@ -5350,6 +5397,13 @@ without sessions (`exit-empty off`) is the one case this names.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
+### xa.tmux.find_session(name, `*`, binary='tmux')
+
+The live session called `name`, or the one this tmux made of that name.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)]
+
 ### xa.tmux.kill_pane(ref, `*`, binary='tmux')
 
 Close exactly one pane (`session:@window.%pane`), leaving its session and the
@@ -5372,7 +5426,8 @@ the same as there being none.
 Every pane on the server, or `[]` when no server is running.
 
 `target` is the full pane ref, the same shape claude records in its
-ephemeral session file, so the two views join without parsing.
+ephemeral session file, so the two views join without parsing. A session whose name no
+target can say has tmux’s own id there ([`ref_of()`](_autosummary/xa.tmux.html.md#xa.tmux.ref_of)).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxPane`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxPane)]
@@ -5549,6 +5604,15 @@ used elsewhere in `xa`; callers should validate before calling.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### xa.tmux.rewrites_names(`*`, binary='tmux')
+
+Whether the tmux that answers writes `_` for `.` and `:` in a session’s name
+(up to 3.6 it does): only then is `api_v1` the session that `api.v1` names, and not
+another one. `False` when it does not say a version.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### xa.tmux.send_keys(name, \*keys, binary='tmux')
 
 Send one or more keys/strings to the targeted pane.
@@ -5706,16 +5770,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 22:27 UTC** from commit fe598a6 on branch main, for **xa 0.1.55** (from pyproject.toml).
+This documentation was built on **2026-12-25 23:29 UTC** from commit 82ca297 on branch main, for **xa 0.1.56** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.56) is behind the latest release on PyPI (0.1.57): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fe598a6ba1b9769200ebbe59a44064fee51a683d |
+| Commit              | 82ca2972e22c41ea72bb4d855d063e786c0a7386 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5726,9 +5792,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51857156973                                                                   |
+| Run          | 51864162464                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fe598a6ba1b9769200ebbe59a44064fee51a683d (in the history of the built commit) |
+| Event commit | 82ca2972e22c41ea72bb4d855d063e786c0a7386 (in the history of the built commit) |
 
 ## Tools
 
@@ -5753,13 +5819,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.55, the same as the documented version.
+Latest release: 0.1.57, newer than the documented version (0.1.56).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout fe598a6ba1b9769200ebbe59a44064fee51a683d
+git checkout 82ca2972e22c41ea72bb4d855d063e786c0a7386
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

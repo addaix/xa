@@ -454,6 +454,18 @@
 
 
 
+<div class="viewcode-block" id="without_remote_control">
+<a class="viewcode-back" href="../../_autosummary/xa.claude_cli.html#xa.without_remote_control">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">without_remote_control</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the claude ``pid`` was started with :data:`NO_REMOTE_CONTROL`. ``False``</span>
+<span class="sd">    also when its command line cannot be read."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">options</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">process_command</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">" -- "</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># then comes the prompt</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"--settings </span><span class="si">{</span><span class="n">NO_REMOTE_CONTROL</span><span class="si">}</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">options</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_claude_argv</span><span class="p">(</span>
     <span class="n">claude_bin</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
@@ -716,7 +728,11 @@
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">revive</span> <span class="k">as</span> <span class="n">rv</span>  <span class="c1"># local import: revive imports this module</span>
 
     <span class="n">pane</span> <span class="o">=</span> <span class="n">_provider</span><span class="p">(</span><span class="n">panes</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="p">)</span><span class="o">.</span><span class="n">capture</span><span class="p">(</span><span class="n">session_name</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
-    <span class="n">ref</span> <span class="o">=</span> <span class="n">rv</span><span class="o">.</span><span class="n">PaneRef</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">session_name</span><span class="p">,</span> <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">)</span>
+    <span class="n">ref</span> <span class="o">=</span> <span class="n">rv</span><span class="o">.</span><span class="n">PaneRef</span><span class="p">(</span>
+        <span class="n">target</span><span class="o">=</span><span class="n">session_name</span><span class="p">,</span>
+        <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span>
+        <span class="n">no_remote_control</span><span class="o">=</span><span class="n">without_remote_control</span><span class="p">(</span><span class="n">claude_pid</span><span class="p">),</span>
+    <span class="p">)</span>
     <span class="n">verdict</span> <span class="o">=</span> <span class="n">rv</span><span class="o">.</span><span class="n">classify</span><span class="p">(</span><span class="n">rv</span><span class="o">.</span><span class="n">Probe</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">pane</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">verdict</span><span class="p">,</span> <span class="n">rv</span><span class="o">.</span><span class="n">hint_for</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span> <span class="n">tmux_name</span><span class="o">=</span><span class="n">session_name</span><span class="p">)</span></div>
 
@@ -1357,7 +1373,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -340,6 +340,8 @@
     <span class="c1"># send-keys) — a bare session name resolves to the *active* pane,</span>
     <span class="c1"># which may be a different window in a shared workspace.</span>
     <span class="n">tmux_pane</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># (Both hold tmux's id, ``$3``, for a session whose name no target can say, as one</span>
+    <span class="c1"># with a ``:``: see :func:`xa.tmux.ref_of`.)</span>
     <span class="c1"># Provider-neutral address of the session's terminal pane (see</span>
     <span class="c1"># :mod:`xa.panes`): the provider ("tmux", "iterm") and its own reference</span>
     <span class="c1"># (a tmux pane ref, an iTerm session id). ``tmux_name`` / ``tmux_pane`` stay</span>
@@ -880,7 +882,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

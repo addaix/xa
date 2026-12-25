@@ -31,6 +31,7 @@ xa.claude\_cli
       supported_cli_flags
       tmux_session_dedicated_to
       wait_for_bridge_url
+      without_remote_control
    
    .. rubric:: Classes
 

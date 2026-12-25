@@ -25,6 +25,7 @@ xa.claude\_fs
       iter_transcript_files
       launch_facts
       parse_project_slug
+      process_command
       process_name
       read_ephemeral_session
       remote_control_at_startup

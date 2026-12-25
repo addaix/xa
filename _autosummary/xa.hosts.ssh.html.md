@@ -55,8 +55,7 @@ first whether the pid is still that session’s claude. If not, nothing is ended
 
 #### resume(claude_session_id, `*`, cwd, \*\*opts)
 
-Resume a session there; `model`, `effort`, `permission_mode` and
-`allow_bypass` go to that claude, which must know the flags they need.
+Resume a session there, with the options of [`spawn()`](#xa.hosts.ssh.SSHHost.spawn).
 
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -69,6 +68,10 @@ Start `claude` in `cwd`, in a tmux session called `name`, over SSH
 URL detection is left to the caller’s next [`sync()`](#xa.hosts.ssh.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would
 hold an SSH connection open for up to 2 minutes).
+
+`model`, `effort`, `permission_mode`, `allow_bypass` and
+`auto_remote_control=False` go to that claude, which must know the flags
+they need.
 
 * **Return type:**
   [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)

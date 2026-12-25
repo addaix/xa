@@ -32,25 +32,26 @@ override. `XA_CLAUDE_HOME` is also how tests point xa at a fixture tree.
 
 ### Functions
 
-| [`account_default_model`](#xa.claude_fs.account_default_model)(\*[, claude_home])       | The `model` the account's `settings.json` sets, or `None`.                    |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`default_claude_home`](#xa.claude_fs.default_claude_home)([environ])                 | The Claude home xa reads (and launches sessions under) by default.            |
-| [`encode_project_slug`](#xa.claude_fs.encode_project_slug)(cwd)                       | Encode a cwd into the `~/.claude/projects/` slug form.                        |
-| [`ephemeral_session_alive`](#xa.claude_fs.ephemeral_session_alive)(eph, \*[, proc_root])  | Is the process behind an ephemeral session dict actually alive?               |
-| [`history_iter`](#xa.claude_fs.history_iter)(\*[, claude_home])                | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).    |
-| [`iter_ephemeral_sessions`](#xa.claude_fs.iter_ephemeral_sessions)(\*[, claude_home])     | Yield all live ephemeral session dicts.                                       |
-| [`iter_project_slugs`](#xa.claude_fs.iter_project_slugs)(\*[, claude_home])          | Yield slugs (directory names) under `~/.claude/projects/`.                    |
-| [`iter_transcript_events`](#xa.claude_fs.iter_transcript_events)(path)                   | Yield every event from a transcript JSONL.                                    |
-| [`iter_transcript_files`](#xa.claude_fs.iter_transcript_files)(\*[, claude_home, ...])  | Yield transcript JSONL paths, optionally restricted to one project.           |
-| [`launch_facts`](#xa.claude_fs.launch_facts)(path)                             | Read one transcript for the cwd, mode, model and name it was launched with.   |
-| [`parse_project_slug`](#xa.claude_fs.parse_project_slug)(slug)                       | Decode a `~/.claude/projects/` slug back to a cwd.                            |
-| [`process_name`](#xa.claude_fs.process_name)(pid)                              | The name of `pid`'s program, without its folder; '' when that cannot be told. |
-| [`read_ephemeral_session`](#xa.claude_fs.read_ephemeral_session)(pid, \*[, claude_home]) | Read the per-process session file for `pid` if present.                       |
-| [`remote_control_at_startup`](#xa.claude_fs.remote_control_at_startup)(\*[, claude_home])   | Is this host set to auto-connect Remote Control for every session?            |
-| [`resume_model`](#xa.claude_fs.resume_model)(facts, \*[, claude_home])         | The `--model` that brings `facts` back on its own model, or `None` for none.  |
-| [`transcript_forensics`](#xa.claude_fs.transcript_forensics)(path)                     | Extract postmortem-relevant facts from the tail of a transcript.              |
-| [`transcript_metadata`](#xa.claude_fs.transcript_metadata)(path)                      | Summarise a transcript without holding it all in memory.                      |
-| [`transcript_path`](#xa.claude_fs.transcript_path)(cwd, session_id, \*[, ...])    | Return the transcript path for `(cwd, session_id)` if it exists.              |
+| [`account_default_model`](#xa.claude_fs.account_default_model)(\*[, claude_home])       | The `model` the account's `settings.json` sets, or `None`.                                  |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`default_claude_home`](#xa.claude_fs.default_claude_home)([environ])                 | The Claude home xa reads (and launches sessions under) by default.                          |
+| [`encode_project_slug`](#xa.claude_fs.encode_project_slug)(cwd)                       | Encode a cwd into the `~/.claude/projects/` slug form.                                      |
+| [`ephemeral_session_alive`](#xa.claude_fs.ephemeral_session_alive)(eph, \*[, proc_root])  | Is the process behind an ephemeral session dict actually alive?                             |
+| [`history_iter`](#xa.claude_fs.history_iter)(\*[, claude_home])                | Yield entries from `~/.claude/history.jsonl` in file order (oldest first).                  |
+| [`iter_ephemeral_sessions`](#xa.claude_fs.iter_ephemeral_sessions)(\*[, claude_home])     | Yield all live ephemeral session dicts.                                                     |
+| [`iter_project_slugs`](#xa.claude_fs.iter_project_slugs)(\*[, claude_home])          | Yield slugs (directory names) under `~/.claude/projects/`.                                  |
+| [`iter_transcript_events`](#xa.claude_fs.iter_transcript_events)(path)                   | Yield every event from a transcript JSONL.                                                  |
+| [`iter_transcript_files`](#xa.claude_fs.iter_transcript_files)(\*[, claude_home, ...])  | Yield transcript JSONL paths, optionally restricted to one project.                         |
+| [`launch_facts`](#xa.claude_fs.launch_facts)(path)                             | Read one transcript for the cwd, mode, model and name it was launched with.                 |
+| [`parse_project_slug`](#xa.claude_fs.parse_project_slug)(slug)                       | Decode a `~/.claude/projects/` slug back to a cwd.                                          |
+| [`process_command`](#xa.claude_fs.process_command)(pid)                           | The command line of `pid`, its arguments with a space between; '' when that cannot be told. |
+| [`process_name`](#xa.claude_fs.process_name)(pid)                              | The name of `pid`'s program, without its folder; '' when that cannot be told.               |
+| [`read_ephemeral_session`](#xa.claude_fs.read_ephemeral_session)(pid, \*[, claude_home]) | Read the per-process session file for `pid` if present.                                     |
+| [`remote_control_at_startup`](#xa.claude_fs.remote_control_at_startup)(\*[, claude_home])   | Is this host set to auto-connect Remote Control for every session?                          |
+| [`resume_model`](#xa.claude_fs.resume_model)(facts, \*[, claude_home])         | The `--model` that brings `facts` back on its own model, or `None` for none.                |
+| [`transcript_forensics`](#xa.claude_fs.transcript_forensics)(path)                     | Extract postmortem-relevant facts from the tail of a transcript.                            |
+| [`transcript_metadata`](#xa.claude_fs.transcript_metadata)(path)                      | Summarise a transcript without holding it all in memory.                                    |
+| [`transcript_path`](#xa.claude_fs.transcript_path)(cwd, session_id, \*[, ...])    | Return the transcript path for `(cwd, session_id)` if it exists.                            |
 
 ### Classes
 
@@ -240,6 +241,14 @@ Decode a `~/.claude/projects/` slug back to a cwd.
 NB: This transform is lossy — a cwd with literal `-` in segment names
 round-trips to a different slug. Claude Code itself has the same
 limitation, so we accept it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### xa.claude_fs.process_command(pid)
+
+The command line of `pid`, its arguments with a space between; ‘’ when that
+cannot be told.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

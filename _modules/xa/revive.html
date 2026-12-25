@@ -426,7 +426,10 @@
     <span class="c1">#: ``None`` on a claude too old to record one.</span>
     <span class="n">status</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="c1">#: When the recorded process started, as its session file says it (``procStart``).</span>
-    <span class="n">proc_start</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">proc_start</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: Started with Remote Control turned off (``xa spawn --no-remote-control``): to have</span>
+    <span class="c1">#: no link is then as it was asked, and not a drop.</span>
+    <span class="n">no_remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span></div>
 
 
 
@@ -564,9 +567,14 @@
 <span class="sd">    costs the user something: the pill can be missed (a redraw, an unusual</span>
 <span class="sd">    width) and reconnecting a healthy session opens a modal menu in it,</span>
 <span class="sd">    while the session file is written by the session itself and cannot be</span>
-<span class="sd">    read at all for a claude too old to write one.</span>
+<span class="sd">    read at all for a claude too old to write one. A session that was to have no</span>
+<span class="sd">    Remote Control has not dropped; one that then had it says so in words.</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">probe</span><span class="o">.</span><span class="n">ref</span><span class="o">.</span><span class="n">bridge_session_id</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_pill_present</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">probe</span><span class="o">.</span><span class="n">ref</span><span class="o">.</span><span class="n">no_remote_control</span>
+        <span class="ow">and</span> <span class="n">probe</span><span class="o">.</span><span class="n">ref</span><span class="o">.</span><span class="n">bridge_session_id</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_pill_present</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_no_claude</span><span class="p">(</span><span class="n">probe</span><span class="p">:</span> <span class="n">Probe</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -612,6 +620,58 @@
 <span class="p">)</span>
 
 
+<span class="c1">#: A line of the prompt with something in it.</span>
+<span class="n">_PROMPT_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"(?:</span><span class="se">\u276f</span><span class="s2">|&gt;)[</span><span class="se">\u00a0</span><span class="s2"> ].*</span><span class="se">\\</span><span class="s2">S"</span><span class="p">)</span>
+<span class="c1">#: An option of a dialog, ``❯ 1. Yes``.</span>
+<span class="n">_OPTION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"(?:</span><span class="se">\u276f</span><span class="s2">|&gt;)[</span><span class="se">\u00a0</span><span class="s2"> ]</span><span class="se">\\</span><span class="s2">d+</span><span class="se">\\</span><span class="s2">."</span><span class="p">)</span>
+<span class="c1">#: How claude's part begins under a message that was sent: an answer or a tool call, the</span>
+<span class="c1">#: line that says it works, or what it writes right under the message.</span>
+<span class="n">_ANSWER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"[</span><span class="se">\u25cf\u23fa\u273b\u273d\u2736\u2733\u2722\u00b7</span><span class="s2">] | {2,}</span><span class="se">\u23bf</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1">#: A line of the text of the prompt after its first one, and those it cannot be: another</span>
+<span class="c1">#: prompt or option, or the footer's ``/rc``.</span>
+<span class="n">_WRAPPED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"(?m) {2,}(?![</span><span class="se">\u23bf\u276f\\</span><span class="s2">d]|/rc(?: </span><span class="se">\\</span><span class="s2">w+)?</span><span class="se">\\</span><span class="s2">s*$)</span><span class="se">\\</span><span class="s2">S"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_typed_until</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The line after the last one of what was typed at the prompt on line ``start``."""</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="k">while</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">lines</span><span class="p">[</span><span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"  "</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">_ANSWER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">end</span><span class="p">]):</span>
+            <span class="k">break</span>
+        <span class="n">end</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">if</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_ANSWER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span>
+        <span class="n">lines</span><span class="p">[</span><span class="n">end</span><span class="p">]</span>
+    <span class="p">):</span>  <span class="c1"># sent: blank lines, lists and all</span>
+        <span class="k">while</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="n">end</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="n">end</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">end</span>
+    <span class="k">if</span> <span class="n">_OPTION</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">start</span><span class="p">]):</span>
+        <span class="k">return</span> <span class="n">start</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="k">while</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_WRAPPED</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">end</span><span class="p">]):</span>
+        <span class="n">end</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">end</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_said_by_claude</span><span class="p">(</span><span class="n">probe</span><span class="p">:</span> <span class="n">Probe</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Probe</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""``probe`` without what the person typed, which may quote any of the phrases.</span>
+
+<span class="sd">    &gt;&gt;&gt; screen = '❯ why does it say run /login,\n\n  1. or esc to cancel?\n\n● because'</span>
+<span class="sd">    &gt;&gt;&gt; _said_by_claude(Probe(text=screen)).text</span>
+<span class="sd">    '❯\n\n● because'</span>
+<span class="sd">    &gt;&gt;&gt; _said_by_claude(Probe(text='❯ hi\n  ⎿  please run /login')).text</span>
+<span class="sd">    '❯\n  ⎿  please run /login'</span>
+<span class="sd">    &gt;&gt;&gt; _said_by_claude(Probe(text='❯ 1. yes\n  2. no')).text</span>
+<span class="sd">    '❯ 1. yes\n  2. no'</span>
+<span class="sd">    """</span>
+    <span class="n">lines</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">at</span> <span class="o">=</span> <span class="n">probe</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">),</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="n">_typed_until</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span> <span class="k">if</span> <span class="n">_PROMPT_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">at</span><span class="p">])</span> <span class="k">else</span> <span class="n">at</span>
+        <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">at</span><span class="p">]</span> <span class="k">if</span> <span class="n">end</span> <span class="o">==</span> <span class="n">at</span> <span class="k">else</span> <span class="s2">"</span><span class="se">\u276f</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">end</span><span class="p">,</span> <span class="n">at</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">kept</span><span class="p">))</span>
+
+
 <div class="viewcode-block" id="classify">
 <a class="viewcode-back" href="../../_autosummary/xa.revive.html#xa.revive.classify">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">classify</span><span class="p">(</span><span class="n">probe</span><span class="p">:</span> <span class="n">Probe</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">rules</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Rule</span><span class="p">]</span> <span class="o">=</span> <span class="n">DEFAULT_RULES</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -646,9 +706,16 @@
 
 <span class="sd">    &gt;&gt;&gt; classify(Probe(text='just some conversation\n  /rc', ref=live))</span>
 <span class="sd">    'connected'</span>
+
+<span class="sd">    What the person typed says nothing of the pane, whatever it quotes:</span>
+
+<span class="sd">    &gt;&gt;&gt; classify(Probe(text='❯ it told me to run /login\n  /rc', ref=live))</span>
+<span class="sd">    'connected'</span>
 <span class="sd">    """</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">_said_by_claude</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">verdict</span><span class="p">,</span> <span class="n">predicate</span> <span class="ow">in</span> <span class="n">rules</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">predicate</span><span class="p">(</span><span class="n">probe</span><span class="p">):</span>
+        <span class="c1"># the whole screen: a session is left alone too often rather than taken back</span>
+        <span class="k">if</span> <span class="n">predicate</span><span class="p">(</span><span class="n">probe</span> <span class="k">if</span> <span class="n">verdict</span> <span class="o">==</span> <span class="n">HELD_ELSEWHERE</span> <span class="k">else</span> <span class="n">said</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">verdict</span>
     <span class="k">return</span> <span class="n">UNKNOWN</span></div>
 
@@ -721,6 +788,8 @@
 <span class="sd">    &gt;&gt;&gt; evidence_for(Probe(text='/rc failed', ref=ref), 'reconnectable')</span>
 <span class="sd">    '/rc failed'</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">verdict</span> <span class="o">!=</span> <span class="n">HELD_ELSEWHERE</span><span class="p">:</span>  <span class="c1"># as in :func:`classify`</span>
+        <span class="n">probe</span> <span class="o">=</span> <span class="n">_said_by_claude</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">rule_verdict</span><span class="p">,</span> <span class="n">predicate</span> <span class="ow">in</span> <span class="n">rules</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">rule_verdict</span> <span class="o">!=</span> <span class="n">verdict</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">predicate</span><span class="p">(</span><span class="n">probe</span><span class="p">):</span>
             <span class="k">continue</span>
@@ -761,6 +830,7 @@
             <span class="n">name</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
             <span class="n">status</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
             <span class="n">proc_start</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"procStart"</span><span class="p">),</span>
+            <span class="n">no_remote_control</span><span class="o">=</span><span class="n">ccli</span><span class="o">.</span><span class="n">without_remote_control</span><span class="p">(</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">)),</span>
         <span class="p">)</span></div>
 
 
@@ -1425,7 +1495,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -36,6 +36,7 @@ anything.
 | [`supported_cli_flags`](#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                                                   |
 | [`tmux_session_dedicated_to`](#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                                                     |
 | [`wait_for_bridge_url`](#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears or the deadline passes.                                                                                                        |
+| [`without_remote_control`](#xa.claude_cli.without_remote_control)(pid)                        | Whether the claude `pid` was started with [`NO_REMOTE_CONTROL`](#xa.claude_cli.NO_REMOTE_CONTROL).                                                                             |
 
 ### Classes
 
@@ -330,3 +331,11 @@ dropped is a gap Claude Code genuinely leaves open.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'session_file'`, `'pane_capture'`]]]
+
+### xa.claude_cli.without_remote_control(pid)
+
+Whether the claude `pid` was started with [`NO_REMOTE_CONTROL`](#xa.claude_cli.NO_REMOTE_CONTROL). `False`
+also when its command line cannot be read.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

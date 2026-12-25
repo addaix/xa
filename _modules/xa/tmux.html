@@ -316,7 +316,9 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">TmuxPane</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Minimal view of one tmux pane, from ``list-panes -a``."""</span>
 
-    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># "session:@window.%pane"</span>
+    <span class="n">target</span><span class="p">:</span> <span class="p">(</span>
+        <span class="nb">str</span>  <span class="c1"># "session:@window.%pane", the session by its name or tmux's id (ref_of)</span>
+    <span class="p">)</span>
     <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">current_command</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">current_path</span><span class="p">:</span> <span class="nb">str</span></div>
@@ -557,6 +559,30 @@
 
 
 
+<div class="viewcode-block" id="rewrites_names">
+<a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.rewrites_names">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">rewrites_names</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the tmux that answers writes ``_`` for ``.`` and ``:`` in a session's name</span>
+<span class="sd">    (up to 3.6 it does): only then is ``api_v1`` the session that ``api.v1`` names, and not</span>
+<span class="sd">    another one. ``False`` when it does not say a version."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"display-message"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"#</span><span class="si">{version}</span><span class="s2">"</span><span class="p">])</span>
+    <span class="n">version</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d+)\.(\d+)"</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">version</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">version</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">version</span><span class="p">[</span><span class="mi">2</span><span class="p">]))</span> <span class="o">&lt;</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">7</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="find_session">
+<a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.find_session">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_session</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">TmuxSession</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The live session called ``name``, or the one this tmux made of that name."""</span>
+    <span class="n">live</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">list_sessions</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">)}</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">live</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">live</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="n">made</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">live</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names_for</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">live</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">made</span> <span class="k">if</span> <span class="n">made</span> <span class="ow">and</span> <span class="n">rewrites_names</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">kill_session</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"kill-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">session_target</span><span class="p">(</span><span class="n">name</span><span class="p">)])</span>
     <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
@@ -724,10 +750,11 @@
 <span class="w">    </span><span class="sd">"""Every pane on the server, or ``[]`` when no server is running.</span>
 
 <span class="sd">    ``target`` is the full pane ref, the same shape claude records in its</span>
-<span class="sd">    ephemeral session file, so the two views join without parsing.</span>
+<span class="sd">    ephemeral session file, so the two views join without parsing. A session whose name no</span>
+<span class="sd">    target can say has tmux's own id there (:func:`ref_of`).</span>
 <span class="sd">    """</span>
     <span class="n">fmt</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">"#</span><span class="si">{session_name}</span><span class="s2">:#</span><span class="si">{window_id}</span><span class="s2">.#</span><span class="si">{pane_id}</span><span class="s2">|#</span><span class="si">{pane_pid}</span><span class="s2">"</span>
+        <span class="s2">"#</span><span class="si">{session_id}</span><span class="s2">|#</span><span class="si">{session_name}</span><span class="s2">:#</span><span class="si">{window_id}</span><span class="s2">.#</span><span class="si">{pane_id}</span><span class="s2">|#</span><span class="si">{pane_pid}</span><span class="s2">"</span>
         <span class="s2">"|#</span><span class="si">{pane_current_command}</span><span class="s2">|#</span><span class="si">{pane_current_path}</span><span class="s2">"</span>
     <span class="p">)</span>
     <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="o">*</span><span class="n">_UTF8</span><span class="p">,</span> <span class="s2">"list-panes"</span><span class="p">,</span> <span class="s2">"-a"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="n">fmt</span><span class="p">])</span>
@@ -735,14 +762,15 @@
         <span class="k">return</span> <span class="p">[]</span>
     <span class="n">panes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">TmuxPane</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-        <span class="n">parts</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"|"</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">4</span><span class="p">:</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"|"</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">5</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="n">target</span><span class="p">,</span> <span class="n">pid</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">parts</span>
+        <span class="n">session_id</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">pid</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">parts</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">pane</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">panes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">TmuxPane</span><span class="p">(</span>
-                    <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+                    <span class="n">target</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref_of</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">session_id</span><span class="p">)</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">pane</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                     <span class="n">pid</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">pid</span><span class="p">),</span>
                     <span class="n">current_command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span>
                     <span class="n">current_path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
@@ -978,7 +1006,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

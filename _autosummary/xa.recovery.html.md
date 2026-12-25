@@ -153,9 +153,12 @@ Sessions in `live_ids` (running now) and headless runs are never candidates.
 A tmux session name for `facts`: its own name, sanitised, made unique.
 
 ```pycon
+>>> from dataclasses import replace
 >>> f = LaunchFacts('0123456789', Path('t'), None, '', False, None, None, 'my session', None, 0.0)
 >>> tmux_name_for(f), tmux_name_for(f, taken={'my-session'})
 ('my-session', 'my-session-2')
+>>> tmux_name_for(replace(f, name='api.v1'), taken={'api_v1'})
+'api.v1-2'
 ```
 
 * **Return type:**

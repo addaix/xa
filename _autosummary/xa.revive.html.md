@@ -220,7 +220,7 @@ has typed.
 * **Type:**
   The TUI’s input line
 
-### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None, proc_start=None)
+### *class* xa.revive.PaneRef(target, host='local', claude_pid=None, cwd=None, session_id=None, bridge_session_id=None, name=None, status=None, proc_start=None, no_remote_control=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -228,6 +228,14 @@ Identity of one candidate pane — everything known *without* reading it.
 
 `target` is a tmux target: a full pane ref (`session:@window.%pane`,
 which is what the ephemeral session file records) or a bare session name.
+
+#### no_remote_control *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+to have
+no link is then as it was asked, and not a drop.
+
+* **Type:**
+  Started with Remote Control turned off (`xa spawn --no-remote-control`)
 
 #### proc_start *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
 
@@ -451,6 +459,13 @@ And a healthy, quiet, connected pane is simply left alone:
 
 ```pycon
 >>> classify(Probe(text='just some conversation\n  /rc', ref=live))
+'connected'
+```
+
+What the person typed says nothing of the pane, whatever it quotes:
+
+```pycon
+>>> classify(Probe(text='❯ it told me to run /login\n  /rc', ref=live))
 'connected'
 ```
 

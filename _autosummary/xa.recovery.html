@@ -484,9 +484,12 @@ Sessions in <code class="docutils literal notranslate"><span class="pre">live_id
 <dt class="sig sig-object py" id="xa.recovery.tmux_name_for">
 <span class="sig-prename descclassname"><span class="pre">xa.recovery.</span></span><span class="sig-name descname"><span class="pre">tmux_name_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">facts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">taken</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/recovery.html#tmux_name_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.recovery.tmux_name_for" title="Link to this definition">¶</a></dt>
 <dd><p>A tmux session name for <code class="docutils literal notranslate"><span class="pre">facts</span></code>: its own name, sanitised, made unique.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">LaunchFacts</span><span class="p">(</span><span class="s1">'0123456789'</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'t'</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'my session'</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">LaunchFacts</span><span class="p">(</span><span class="s1">'0123456789'</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'t'</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'my session'</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tmux_name_for</span><span class="p">(</span><span class="n">f</span><span class="p">),</span> <span class="n">tmux_name_for</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">taken</span><span class="o">=</span><span class="p">{</span><span class="s1">'my-session'</span><span class="p">})</span>
 <span class="go">('my-session', 'my-session-2')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tmux_name_for</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s1">'api.v1'</span><span class="p">),</span> <span class="n">taken</span><span class="o">=</span><span class="p">{</span><span class="s1">'api_v1'</span><span class="p">})</span>
+<span class="go">'api.v1-2'</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -571,7 +574,7 @@ Sessions in <code class="docutils literal notranslate"><span class="pre">live_id
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=a7cecc57"></script>
+</div><script src="../_static/documentation_options.js?v=877f56bc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
