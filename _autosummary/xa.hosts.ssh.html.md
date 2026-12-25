@@ -33,15 +33,18 @@ Transcripts via rsync; actions via ssh exec.
   * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – SSH hostname / alias. Matches cc-sessions: either an
     `~/.ssh/config` alias (`devbox`) or a raw host (`1.2.3.4`).
   * **user** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Optional SSH user for raw hosts.
-  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Remote path to `~/.claude/`. Defaults to `~/.claude` which
-    resolves relative to the SSH user’s home on the remote side.
+  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The remote account’s home: where [`sync()`](#xa.hosts.ssh.SSHHost.sync) reads, and what the
+    sessions started there run under. Defaults to `~/.claude` which
+    resolves relative to the SSH user’s home on the remote side. To
+    start sessions, a whole path or one that starts with `~/`.
   * **cache_dir** ([`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Where to stage the rsync’d tree locally.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
 #### spawn(name, `*`, cwd, \*\*opts)
 
-Spawn `tmux new-session -d 's <name>' 'cd <cwd> && exec claude'` over SSH.
+Start `claude` in `cwd`, in a tmux session called `name`, over SSH
+(`_start()`).
 
 URL detection is left to the caller’s next [`sync()`](#xa.hosts.ssh.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would

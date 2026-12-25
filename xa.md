@@ -1,4 +1,4 @@
-> built 2026-12-25 07:08 UTC from 5ff7bcb (main) · xa 0.1.45. Details: build_info.json
+> built 2026-12-25 07:33 UTC from 83b4cfb (main) · xa 0.1.47. Details: build_info.json
 
 # index.html.md
 
@@ -333,7 +333,9 @@ xa pick
 
 Every command supports `--help`; every listing supports `--json-out`.
 
-**Accounts.** `spawn` and `resume` take `--home <dir>` for a second Claude Code account (a non-default `CLAUDE_CONFIG_DIR`); without it xa uses `$XA_CLAUDE_HOME`, then `$CLAUDE_CONFIG_DIR`, then `~/.claude`. The pane runs claude under that account whatever the tmux server’s own environment holds: the command unsets every inherited session marker and either states `CLAUDE_CONFIG_DIR` or unsets it for the default home.
+**Accounts.** `spawn` and `resume` take `--home <dir>` for a second Claude Code account (a non-default `CLAUDE_CONFIG_DIR`); without it xa uses `$XA_CLAUDE_HOME`, then `$CLAUDE_CONFIG_DIR`, then `~/.claude`. The pane runs claude under that account, whatever home the tmux server’s own environment names: the command unsets every inherited session marker and `$XA_CLAUDE_HOME`, states `HOME`, and either states `CLAUDE_CONFIG_DIR` or unsets it for the default home. A line for another account than the one xa itself runs under (the one `CLAUDE_CONFIG_DIR` names) also unsets the variables that hold a token, key, profile or request headers for Claude (`CREDENTIAL_VARS` in `xa/claude_env.py`); for the same account they are left as the tmux server has them. `ANTHROPIC_API_KEY` is always unset. What says where requests go stays: `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK` and its like.
+
+An SSH host starts its sessions under its `remote_claude_home`, a whole path or one that starts with `~/`, and unsets the same variables every time. Sign in there once under that home (`claude`, or `CLAUDE_CONFIG_DIR=<home> claude` for one other than the default): a token that only the environment of that machine holds is not used. A key for a gateway or a cloud provider goes in the `env` block of that home’s `settings.json`.
 
 **After a reboot.** `xa resume --since-shutdown` is a dry run: it lists the transcripts whose last write landed at the last shutdown (from `last`), with the model and permission mode each will come back in. `--apply` starts them, all at once, and reports a verdict per session (`connected`, `needs_trust` for a folder the account has not trusted, `needs_login`, …). Sessions already running, or resumed since boot, are never listed, so running it twice starts nothing twice.
 
@@ -713,15 +715,18 @@ Transcripts via rsync; actions via ssh exec.
   * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – SSH hostname / alias. Matches cc-sessions: either an
     `~/.ssh/config` alias (`devbox`) or a raw host (`1.2.3.4`).
   * **user** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Optional SSH user for raw hosts.
-  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Remote path to `~/.claude/`. Defaults to `~/.claude` which
-    resolves relative to the SSH user’s home on the remote side.
+  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The remote account’s home: where [`sync()`](_autosummary/xa.html.md#xa.SSHHost.sync) reads, and what the
+    sessions started there run under. Defaults to `~/.claude` which
+    resolves relative to the SSH user’s home on the remote side. To
+    start sessions, a whole path or one that starts with `~/`.
   * **cache_dir** ([`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Where to stage the rsync’d tree locally.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
 #### spawn(name, `*`, cwd, \*\*opts)
 
-Spawn `tmux new-session -d 's <name>' 'cd <cwd> && exec claude'` over SSH.
+Start `claude` in `cwd`, in a tmux session called `name`, over SSH
+(`_start()`).
 
 URL detection is left to the caller’s next [`sync()`](_autosummary/xa.html.md#xa.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would
@@ -1709,8 +1714,9 @@ derivation notes it keeps; crowsnest is to import it from here.
 | [`HOME_ENV_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.HOME_ENV_VAR)     | Claude Code's account variable, and the home it means when unset.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 |-------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS)     | The variables that select which account a session runs under.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [`XA_HOME_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.XA_HOME_VAR)      | xa's own choice of home, which it reads before [`HOME_ENV_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.HOME_ENV_VAR).                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`DROPPED_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.DROPPED_VARS)     | they would override the account the home selects (an API key that bills elsewhere).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS)  | tokens and keys, the scopes a refresh token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved sign-in aside), and the identity token (or its file) and rule of a workload's federated sign-in (the rule names the account it acts as, and counts once the organization id is set too: [https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)).                                                                                                        |
+| [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS)  | tokens and keys, the scopes a refresh token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved sign-in aside), `ANTHROPIC_CONFIG_DIR` (the folder of those profiles, whose active one may count too), and the identity token (or its file) and rule of a workload's federated sign-in (the rule names the account it acts as, and counts once the organization id is set too: [https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)).                 |
 | [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS)     | The `CLAUDE*` variables that identify *one running session* -- who it is, what started it, how to talk to it -- named so that [`env_prefix()`](_autosummary/xa.claude_env.html.md#xa.claude_env.env_prefix) can unset them whether or not *this* process has them (a tmux server keeps the markers of the session that started it and hands them to every pane it opens afterwards).                                                                                                                                                           |
 | [`PASTE_MARKERS`](_autosummary/xa.claude_env.html.md#xa.claude_env.PASTE_MARKERS)    | every name of [`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS) a shell of theirs can inherit from a session and that would make the resumed one run as another (its identity, sockets and tokens, its parent, the one that launched it, and its notes folder, its attendance, a background job's credentials and permission rules), and `CLAUDE_EFFORT`, which Claude Code only exports to its hooks and tools: a stale echo of the parent's effort (the setting a person exports is `CLAUDE_CODE_EFFORT_LEVEL`). |
 | [`SANDBOX_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.SANDBOX_VAR)      | Under this variable (`"1"`) Claude Code accepts the bypass flag from root.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1745,21 +1751,26 @@ re-derives one from the other, so the two travel together or not at all.
 
 Claude Code’s name for “skip every permission check”, and its aliases.
 
-### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY')*
+### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_AWS_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'ANTHROPIC_CUSTOM_HEADERS')*
 
 tokens and keys, the scopes a refresh
 token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved
-sign-in aside), and the identity token (or its file) and rule of a workload’s federated sign-in (the
-rule names the account it acts as, and counts once the organization id is set too:
-[https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)). Like `CLAUDE_PROFILE`
-they travel only with the account they belong to: a line made from an environment
+sign-in aside), `ANTHROPIC_CONFIG_DIR` (the folder of those profiles, whose active one may
+count too), and the identity token (or its file) and rule of a workload’s federated
+sign-in (the rule names the account it acts as, and counts once the organization id is set
+too: [https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)). `ANTHROPIC_CUSTOM_HEADERS` is one
+of them because it is sent with every request and may hold a gateway’s key. Like
+`CLAUDE_PROFILE` they travel only with the account they belong to: a line made from an environment
 whose home is another than the line’s unsets them, so a token exported for one account
 cannot run a session of another (#50). They are never written on a line (`ps` and
 tmux would show them): kept, they are left to the shell. `ANTHROPIC_BASE_URL`,
 `ANTHROPIC_FOUNDRY_RESOURCE` and the `CLAUDE_CODE_USE_*` switches are not among them:
 they name where requests go, not whose they are. So a line that leaves an account set
 up for Foundry still goes to Foundry, without that account’s key: Claude Code then
-signs in with the machine’s own Azure login, or fails.
+signs in with the machine’s own Azure login, or fails. The same with Bedrock and AWS,
+whose general settings (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`) are left alone: a
+session’s own tools use them. They may use `AWS_BEARER_TOKEN_BEDROCK` too, and lose it
+with the account it belongs to.
 
 * **Type:**
   What picks an account over the home’s own login
@@ -1867,6 +1878,11 @@ opens, seen in a live one (2.1.358). Re-derive this list when Claude Code grows 
 family; `test_session_vars_covers_every_marker_this_live_session_carries` is the
 tripwire. Account variables are deliberately absent: see [`ACCOUNT_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.ACCOUNT_VARS).
 
+### xa.claude_env.XA_HOME_VAR *= 'XA_CLAUDE_HOME'*
+
+xa’s own choice of home, which it reads before [`HOME_ENV_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.HOME_ENV_VAR). A line that xa
+starts a session with unsets it, so an xa run inside finds the session’s own account.
+
 ### xa.claude_env.account_env_tokens(home, `*`, environ=None, markers=('CLAUDECODE', 'CLAUDE_AGENT_SDK_VERSION', 'CLAUDE_BG_AUTH_SNAPSHOT_PATH', 'CLAUDE_BG_AUTO_MEMORY_OFF', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_CARRIED_PROMPTS_SHA256', 'CLAUDE_BG_CLAIM_AUTH', 'CLAUDE_BG_DISPATCHER_RATE_LIMIT_TIER', 'CLAUDE_BG_DISPATCHER_SUBSCRIPTION_TYPE', 'CLAUDE_BG_DISPATCH_ENTRYPOINT', 'CLAUDE_BG_GATEWAY_WITHHELD', 'CLAUDE_BG_ISOLATION', 'CLAUDE_BG_LAUNCH_MODEL_REQUEST', 'CLAUDE_BG_LEAD_JOB_DIR', 'CLAUDE_BG_MEMORY_TOGGLED_OFF', 'CLAUDE_BG_POST_CLEAR_RESPAWN', 'CLAUDE_BG_PTY_AUTH', 'CLAUDE_BG_RELOAD_NETWORK_RULES', 'CLAUDE_BG_RENDEZVOUS_SOCK', 'CLAUDE_BG_RV_AUTH', 'CLAUDE_BG_SESSION_CREDENTIAL', 'CLAUDE_BG_SESSION_PERMISSION_RULES', 'CLAUDE_BG_SOCKET_TOKENS_PATH', 'CLAUDE_BG_SOURCE', 'CLAUDE_BG_STARTUP_WEDGE_MS', 'CLAUDE_BG_TCC_DISCLAIMED', 'CLAUDE_BG_WORKSPACE_TRUSTED', 'CLAUDE_BRIDGE_REATTACH_OWNER_ACCT', 'CLAUDE_BRIDGE_REATTACH_OWNER_ORG', 'CLAUDE_BRIDGE_REATTACH_SEQ', 'CLAUDE_BRIDGE_REATTACH_SESSION', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CCR_WORKER_SOCKET', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CLOUD_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_PERSONS_COREDUMP_FILTER', 'CLAUDE_CODE_RELAUNCH_BYPASS_SWITCH', 'CLAUDE_CODE_RELAUNCH_FOLDERS_LEFT_OUT', 'CLAUDE_CODE_RELAUNCH_HOME_TRUST', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_BASELINE', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_DECIDED', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_EVER_ON', 'CLAUDE_CODE_RELAUNCH_PROACTIVITY_LEVEL', 'CLAUDE_CODE_RELAUNCH_RESUME_HINT_FLAGS', 'CLAUDE_CODE_RELAUNCH_SANDBOX_HOLD', 'CLAUDE_CODE_RELAUNCH_SEAT_LAUNCH', 'CLAUDE_CODE_RELAUNCH_TERMINAL_SIZE', 'CLAUDE_CODE_REMOTE_SESSION_ID', 'CLAUDE_CODE_REMOTE_SESSION_ORIGIN', 'CLAUDE_CODE_REMOTE_SESSION_UUID', 'CLAUDE_CODE_RESUME_FROM_SESSION', 'CLAUDE_CODE_RESUME_REASON', 'CLAUDE_CODE_RESUME_SOURCE_ALIVE', 'CLAUDE_CODE_RESUME_TRANSCRIPT_PATH', 'CLAUDE_CODE_RUNNER_MODEL_SOCKET', 'CLAUDE_CODE_SESSION_ACCESS_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_BEGAN_AS_COPY', 'CLAUDE_CODE_SESSION_CREATED_AT_MS', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SESSION_IDENTITY_TOKEN', 'CLAUDE_CODE_SESSION_KIND', 'CLAUDE_CODE_SESSION_LOG', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_CODE_SESSION_NAMED_BY_PERSON', 'CLAUDE_CODE_SESSION_ORIGIN', 'CLAUDE_CODE_SESSION_OWNER', 'CLAUDE_CODE_SPAWN_TIMESTAMP_MS', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_STARTER_HOLDS_CHAT_TEXT', 'CLAUDE_CODE_STARTER_MAY_HOLD_CONNECTOR_FILE', 'CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS', 'CLAUDE_CODE_STARTER_RETRY_SAVINGS', 'CLAUDE_CODE_STARTER_SAVES_NOTHING', 'CLAUDE_CODE_TMUX_PREFIX', 'CLAUDE_CODE_TMUX_PREFIX_CONFLICTS', 'CLAUDE_CODE_TMUX_SESSION', 'CLAUDE_CODE_TRIGGER_ID', 'CLAUDE_CODE_WORKER_EPOCH', 'CLAUDE_EFFORT', 'CLAUDE_INTERNAL_SESSION_TASK_LIST_ID', 'CLAUDE_JOB_DIR', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR', 'CLAUDE_PROJECT_UUID', 'CLAUDE_RELAUNCH_SESSION_ADD_DIRS', 'CLAUDE_RUNNER_SESSION_ID', 'CLAUDE_RUNNER_SESSION_UUID', 'CLAUDE_SESSION_ID', 'CLAUDE_SESSION_IDENTITY_TOKEN_FILE', 'CLAUDE_SESSION_INGRESS_TOKEN_FILE'), telemetry=None)
 
 The `env` prefix that runs a command under `home`’s account, markers stripped.
@@ -1882,6 +1898,10 @@ the line switches accounts, and a token of the one it leaves must not decide (#5
 Made from no environment (`environ={}`), the line cannot tell whose a token in the
 person’s shell is, so it leaves that to them: a token they exported for this very
 account keeps working.
+
+A line made from an environment also unsets [`XA_HOME_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.XA_HOME_VAR) and states this
+process’s `HOME`, since the shell it runs in may have another: the default home is
+found by it, and so are the Anthropic profiles.
 
 ```pycon
 >>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
@@ -1942,7 +1962,8 @@ and every `CLAUDE*` *setting* (`CLAUDE_CODE_USE_BEDROCK`, …) stay. With
 `home` the child runs under that home instead: `CLAUDE_CONFIG_DIR` set to it,
 or *unset* when it is the default home. The `CLAUDE_PROFILE` label and the
 [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) travel only with the account they belong to: they go when
-`home` is another than `environ`’s. `drop` goes too (pass `()` to keep it).
+`home` is another than `environ`’s. [`XA_HOME_VAR`](_autosummary/xa.claude_env.html.md#xa.claude_env.XA_HOME_VAR) goes, since `home` says
+it. `drop` goes too (pass `()` to keep it).
 
 ```pycon
 >>> child_env({'CLAUDECODE': '1', 'CLAUDE_CONFIG_DIR': '/h/b', 'PATH': '/bin'})
@@ -3074,15 +3095,18 @@ Transcripts via rsync; actions via ssh exec.
   * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – SSH hostname / alias. Matches cc-sessions: either an
     `~/.ssh/config` alias (`devbox`) or a raw host (`1.2.3.4`).
   * **user** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Optional SSH user for raw hosts.
-  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Remote path to `~/.claude/`. Defaults to `~/.claude` which
-    resolves relative to the SSH user’s home on the remote side.
+  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The remote account’s home: where [`sync()`](_autosummary/xa.hosts.html.md#xa.hosts.SSHHost.sync) reads, and what the
+    sessions started there run under. Defaults to `~/.claude` which
+    resolves relative to the SSH user’s home on the remote side. To
+    start sessions, a whole path or one that starts with `~/`.
   * **cache_dir** ([`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Where to stage the rsync’d tree locally.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
 #### spawn(name, `*`, cwd, \*\*opts)
 
-Spawn `tmux new-session -d 's <name>' 'cd <cwd> && exec claude'` over SSH.
+Start `claude` in `cwd`, in a tmux session called `name`, over SSH
+(`_start()`).
 
 URL detection is left to the caller’s next [`sync()`](_autosummary/xa.hosts.html.md#xa.hosts.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would
@@ -3276,15 +3300,18 @@ Transcripts via rsync; actions via ssh exec.
   * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – SSH hostname / alias. Matches cc-sessions: either an
     `~/.ssh/config` alias (`devbox`) or a raw host (`1.2.3.4`).
   * **user** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Optional SSH user for raw hosts.
-  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Remote path to `~/.claude/`. Defaults to `~/.claude` which
-    resolves relative to the SSH user’s home on the remote side.
+  * **remote_claude_home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The remote account’s home: where [`sync()`](_autosummary/xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost.sync) reads, and what the
+    sessions started there run under. Defaults to `~/.claude` which
+    resolves relative to the SSH user’s home on the remote side. To
+    start sessions, a whole path or one that starts with `~/`.
   * **cache_dir** ([`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Where to stage the rsync’d tree locally.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
 #### spawn(name, `*`, cwd, \*\*opts)
 
-Spawn `tmux new-session -d 's <name>' 'cd <cwd> && exec claude'` over SSH.
+Start `claude` in `cwd`, in a tmux session called `name`, over SSH
+(`_start()`).
 
 URL detection is left to the caller’s next [`sync()`](_autosummary/xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost.sync) + listing —
 we don’t round-trip waiting for the bridge URL here (that would
@@ -5447,18 +5474,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 07:08 UTC** from commit 5ff7bcb on branch main, for **xa 0.1.45** (from pyproject.toml).
+This documentation was built on **2026-12-25 07:33 UTC** from commit 83b4cfb on branch main, for **xa 0.1.47** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.47) is ahead of the latest release on PyPI (0.1.46): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5ff7bcbde1c1719c6a255ce4fb59a96463097efa |
+| Commit              | 83b4cfba0505c5ca157e08c9b627ce8dbd949847 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.1.47                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/xa             |
 
@@ -5467,9 +5496,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51744670834                                                                   |
+| Run          | 51747914088                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5ff7bcbde1c1719c6a255ce4fb59a96463097efa (in the history of the built commit) |
+| Event commit | 6a4371a81c0940c480886e268e8c65a2640f9858 (in the history of the built commit) |
 
 ## Tools
 
@@ -5494,13 +5523,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.45, the same as the documented version.
+Latest release: 0.1.46, older than the documented version (0.1.47).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 5ff7bcbde1c1719c6a255ce4fb59a96463097efa
+git checkout 83b4cfba0505c5ca157e08c9b627ce8dbd949847
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

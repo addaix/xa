@@ -610,8 +610,10 @@ twice. The time of the last write stays: for a session that ended, it is when.</
 <li><p><strong>host</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – SSH hostname / alias. Matches cc-sessions: either an
 <code class="docutils literal notranslate"><span class="pre">~/.ssh/config</span></code> alias (<code class="docutils literal notranslate"><span class="pre">devbox</span></code>) or a raw host (<code class="docutils literal notranslate"><span class="pre">1.2.3.4</span></code>).</p></li>
 <li><p><strong>user</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Optional SSH user for raw hosts.</p></li>
-<li><p><strong>remote_claude_home</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Remote path to <code class="docutils literal notranslate"><span class="pre">~/.claude/</span></code>. Defaults to <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code> which
-resolves relative to the SSH user’s home on the remote side.</p></li>
+<li><p><strong>remote_claude_home</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The remote account’s home: where <a class="reference internal" href="#xa.SSHHost.sync" title="xa.SSHHost.sync"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sync()</span></code></a> reads, and what the
+sessions started there run under. Defaults to <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code> which
+resolves relative to the SSH user’s home on the remote side. To
+start sessions, a whole path or one that starts with <code class="docutils literal notranslate"><span class="pre">~/</span></code>.</p></li>
 <li><p><strong>cache_dir</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span>) – Where to stage the rsync’d tree locally.</p></li>
 <li><p><strong>stale_threshold_sec</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – Re-sync when the cached copy is older than this. <code class="docutils literal notranslate"><span class="pre">0</span></code> means
 always sync.</p></li>
@@ -621,7 +623,8 @@ always sync.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="xa.SSHHost.spawn">
 <span class="sig-name descname"><span class="pre">spawn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">opts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/ssh.html#SSHHost.spawn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.SSHHost.spawn" title="Link to this definition">¶</a></dt>
-<dd><p>Spawn <code class="docutils literal notranslate"><span class="pre">tmux</span> <span class="pre">new-session</span> <span class="pre">-d</span> <span class="pre">'s</span> <span class="pre">&lt;name&gt;'</span> <span class="pre">'cd</span> <span class="pre">&lt;cwd&gt;</span> <span class="pre">&amp;&amp;</span> <span class="pre">exec</span> <span class="pre">claude'</span></code> over SSH.</p>
+<dd><p>Start <code class="docutils literal notranslate"><span class="pre">claude</span></code> in <code class="docutils literal notranslate"><span class="pre">cwd</span></code>, in a tmux session called <code class="docutils literal notranslate"><span class="pre">name</span></code>, over SSH
+(<code class="xref py py-meth docutils literal notranslate"><span class="pre">_start()</span></code>).</p>
 <p>URL detection is left to the caller’s next <a class="reference internal" href="#xa.SSHHost.sync" title="xa.SSHHost.sync"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sync()</span></code></a> + listing —
 we don’t round-trip waiting for the bridge URL here (that would
 hold an SSH connection open for up to 2 minutes).</p>
@@ -1367,7 +1370,7 @@ should use <code class="docutils literal notranslate"><span class="pre">iter_tra
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=03b6484e"></script>
+</div><script src="../_static/documentation_options.js?v=8a47a6c3"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

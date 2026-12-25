@@ -1,32 +1,34 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-25T07:08:31Z",
+  "built_at": "2026-12-25T07:33:27Z",
   "package": {
     "name": "xa",
-    "version": "0.1.45",
+    "version": "0.1.47",
     "display_name": "xa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "5ff7bcbde1c1719c6a255ce4fb59a96463097efa",
-    "short_commit": "5ff7bcb",
+    "commit": "83b4cfba0505c5ca157e08c9b627ce8dbd949847",
+    "short_commit": "83b4cfb",
     "branch": "main",
-    "tags": [],
+    "tags": [
+      "0.1.47"
+    ],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/5ff7bcbde1c1719c6a255ce4fb59a96463097efa",
+    "commit_url": "https://github.com/addaix/xa/commit/83b4cfba0505c5ca157e08c9b627ce8dbd949847",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "5ff7bcbde1c1719c6a255ce4fb59a96463097efa",
+    "sha": "6a4371a81c0940c480886e268e8c65a2640f9858",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51744670834",
-    "run_url": "https://github.com/addaix/xa/actions/runs/51744670834",
+    "run_id": "51747914088",
+    "run_url": "https://github.com/addaix/xa/actions/runs/51747914088",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +58,20 @@
   },
   "site": {
     "modules_documented": 23,
-    "objects_documented": 340
+    "objects_documented": 341
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.45",
-    "relation": "same",
+    "latest": "0.1.46",
+    "relation": "ahead",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 5ff7bcbde1c1719c6a255ce4fb59a96463097efa\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 83b4cfba0505c5ca157e08c9b627ce8dbd949847\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.47) is ahead of the latest release on PyPI (0.1.46): these docs describe unreleased code."
+    ]
   }
 }

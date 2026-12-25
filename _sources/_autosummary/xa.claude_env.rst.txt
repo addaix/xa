@@ -10,6 +10,7 @@ xa.claude\_env
    
       HOME_ENV_VAR
       ACCOUNT_VARS
+      XA_HOME_VAR
       DROPPED_VARS
       CREDENTIAL_VARS
       SESSION_VARS

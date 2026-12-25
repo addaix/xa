@@ -286,9 +286,10 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_cli</span> <span class="k">as</span> <span class="n">ccli</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_env</span> <span class="k">as</span> <span class="n">cenv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux</span> <span class="k">as</span> <span class="n">tm</span>
 
@@ -297,6 +298,43 @@
 <span class="n">SYNC_MARKER</span> <span class="o">=</span> <span class="s2">".xa-synced-at"</span>
 
 <span class="n">DEFAULT_CACHE_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".cache"</span> <span class="o">/</span> <span class="s2">"xa"</span> <span class="o">/</span> <span class="s2">"remotes"</span>
+
+
+<span class="c1">#: Runs its arguments with ``CLAUDE_CONFIG_DIR`` as given, or unset when it is the default</span>
+<span class="c1">#: home, by whatever path leads to it.</span>
+<span class="n">_EXEC_UNDER_HOME</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">f</span><span class="s1">'</span><span class="se">{{</span><span class="s1"> [ "$</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">HOME_ENV_VAR</span><span class="si">}</span><span class="s1">" = "$HOME/.claude" ] || '</span>
+    <span class="sa">f</span><span class="s1">'[ "$</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">HOME_ENV_VAR</span><span class="si">}</span><span class="s1">" -ef "$HOME/.claude" ]; </span><span class="se">}}</span><span class="s1"> 2&gt;/dev/null '</span>
+    <span class="sa">f</span><span class="s1">'&amp;&amp; unset </span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">HOME_ENV_VAR</span><span class="si">}</span><span class="s1">; exec "$@"'</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_quoted</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``value`` as one word for the login shell of a remote machine, whichever that is:</span>
+<span class="sd">    fish reads a backslash between quotes in its own way, so there may be none."""</span>
+    <span class="k">if</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">value</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> with a backslash cannot be sent over ssh: </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_remote_path</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The folder ``path`` as one word of a remote command. It is a whole path, or starts</span>
+<span class="sd">    with ``~``, the ``HOME`` there: any other would depend on where the command runs.</span>
+
+<span class="sd">    &gt;&gt;&gt; _remote_path('~/.claude/', what='x'), _remote_path('/h/my home', what='x')</span>
+<span class="sd">    ('"$HOME"/.claude', "'/h/my home'")</span>
+<span class="sd">    &gt;&gt;&gt; _remote_path('.claude', what='remote_claude_home')</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">    ...</span>
+<span class="sd">    ValueError: remote_claude_home must be a whole path or start with ~/, not '.claude'</span>
+<span class="sd">    """</span>
+    <span class="n">head</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">head</span> <span class="o">==</span> <span class="s2">"~"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s1">'"$HOME"/</span><span class="si">{</span><span class="n">_quoted</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span><span class="w"> </span><span class="n">what</span><span class="o">=</span><span class="n">what</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span> <span class="k">if</span> <span class="n">rest</span> <span class="k">else</span> <span class="s1">'"$HOME"'</span>
+    <span class="k">if</span> <span class="n">head</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> must be a whole path or start with ~/, not </span><span class="si">{</span><span class="n">path</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_quoted</span><span class="p">(</span><span class="sa">f</span><span class="s2">"/</span><span class="si">{</span><span class="n">rest</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="n">what</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="SSHHost">
@@ -314,8 +352,10 @@
 <span class="sd">    user:</span>
 <span class="sd">        Optional SSH user for raw hosts.</span>
 <span class="sd">    remote_claude_home:</span>
-<span class="sd">        Remote path to ``~/.claude/``. Defaults to ``~/.claude`` which</span>
-<span class="sd">        resolves relative to the SSH user's home on the remote side.</span>
+<span class="sd">        The remote account's home: where :meth:`sync` reads, and what the</span>
+<span class="sd">        sessions started there run under. Defaults to ``~/.claude`` which</span>
+<span class="sd">        resolves relative to the SSH user's home on the remote side. To</span>
+<span class="sd">        start sessions, a whole path or one that starts with ``~/``.</span>
 <span class="sd">    cache_dir:</span>
 <span class="sd">        Where to stage the rsync'd tree locally.</span>
 <span class="sd">    stale_threshold_sec:</span>
@@ -581,25 +621,57 @@
     <span class="c1"># actions (SSH-dispatched)</span>
     <span class="c1"># ------------------------------------------------------------------ #</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">claude_args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Run claude in ``cwd``, in a new tmux session of the remote machine, under</span>
+<span class="sd">        ``remote_claude_home``'s account.</span>
+
+<span class="sd">        What the session starts with is stated, whatever the environment of the tmux</span>
+<span class="sd">        server there: ``HOME`` is the login's, the account's home is</span>
+<span class="sd">        ``remote_claude_home``, and every session marker and credential variable is unset</span>
+<span class="sd">        (:mod:`xa.claude_env`), so claude has that home's own sign-in. The default</span>
+<span class="sd">        home is reached by leaving ``CLAUDE_CONFIG_DIR`` unset, which only the remote side</span>
+<span class="sd">        can decide.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]{1,48}$"</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"invalid tmux session name"</span><span class="p">)</span>
+        <span class="n">unset</span> <span class="o">=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">env_prefix</span><span class="p">(</span>
+            <span class="p">{},</span>
+            <span class="n">environ</span><span class="o">=</span><span class="p">{},</span>
+            <span class="n">markers</span><span class="o">=</span><span class="p">(</span><span class="o">*</span><span class="n">cenv</span><span class="o">.</span><span class="n">SESSION_VARS</span><span class="p">,</span> <span class="n">cenv</span><span class="o">.</span><span class="n">XA_HOME_VAR</span><span class="p">),</span>
+            <span class="n">credentials</span><span class="o">=</span><span class="n">cenv</span><span class="o">.</span><span class="n">CREDENTIAL_VARS</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">home</span> <span class="o">=</span> <span class="n">_remote_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">remote_claude_home</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"remote_claude_home"</span><span class="p">)</span>
+        <span class="n">claude</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="n">_quoted</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"an argument"</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">,</span> <span class="o">*</span><span class="n">claude_args</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">line</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">_remote_path</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span><span class="w"> </span><span class="n">what</span><span class="o">=</span><span class="s1">'cwd'</span><span class="p">)</span><span class="si">}</span><span class="s2"> &amp;&amp; exec </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unset</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">HOME_ENV_VAR</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2"> sh -c </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">_EXEC_UNDER_HOME</span><span class="p">)</span><span class="si">}</span><span class="s2"> sh </span><span class="si">{</span><span class="n">claude</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="c1"># run by the shell tmux gives its panes, which it names in SHELL: one set in the</span>
+        <span class="c1"># person's tmux.conf may be what knows where claude is</span>
+        <span class="n">remote_cmd</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">)</span><span class="si">}</span><span class="s2"> new-session -d -s </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s1">'env HOME="$HOME" sh -c </span><span class="se">\'</span><span class="s1">exec "$SHELL" -c "$1"</span><span class="se">\'</span><span class="s1"> sh </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span>
+        <span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ssh_cmd</span><span class="p">(</span><span class="n">remote_cmd</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
 <div class="viewcode-block" id="SSHHost.spawn">
 <a class="viewcode-back" href="../../../_autosummary/xa.hosts.ssh.html#xa.SSHHost.spawn">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">spawn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Spawn ``tmux new-session -d 's &lt;name&gt;' 'cd &lt;cwd&gt; &amp;&amp; exec claude'`` over SSH.</span>
+<span class="w">        </span><span class="sd">"""Start ``claude`` in ``cwd``, in a tmux session called ``name``, over SSH</span>
+<span class="sd">        (:meth:`_start`).</span>
 
 <span class="sd">        URL detection is left to the caller's next :meth:`sync` + listing —</span>
 <span class="sd">        we don't round-trip waiting for the bridge URL here (that would</span>
 <span class="sd">        hold an SSH connection open for up to 2 minutes).</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]{1,48}$"</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"invalid tmux session name"</span><span class="p">)</span>
-        <span class="n">remote_cmd</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">)</span><span class="si">}</span><span class="s2"> new-session -d "</span>
-            <span class="sa">f</span><span class="s2">"-s </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="sa">f</span><span class="s1">'cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s1"> &amp;&amp; exec </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-        <span class="p">)</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ssh_cmd</span><span class="p">(</span><span class="n">remote_cmd</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh spawn failed: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh spawn failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">return</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
             <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
@@ -614,16 +686,10 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">resume</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">claude_session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">:</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"resumed-</span><span class="si">{</span><span class="n">claude_session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]{1,48}$"</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"invalid tmux session name"</span><span class="p">)</span>
-        <span class="n">remote_cmd</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">)</span><span class="si">}</span><span class="s2"> new-session -d "</span>
-            <span class="sa">f</span><span class="s2">"-s </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="sa">f</span><span class="s1">'cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span><span class="si">}</span><span class="s1"> &amp;&amp; exec </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">)</span><span class="si">}</span><span class="s1"> --resume </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">claude_session_id</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-        <span class="p">)</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ssh_cmd</span><span class="p">(</span><span class="n">remote_cmd</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh resume failed: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">claude_args</span><span class="o">=</span><span class="p">(</span><span class="s2">"--resume"</span><span class="p">,</span> <span class="n">claude_session_id</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh resume failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">return</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
             <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
@@ -683,7 +749,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=03b6484e"></script>
+</div><script src="../../../_static/documentation_options.js?v=8a47a6c3"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>
