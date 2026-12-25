@@ -33,7 +33,7 @@ anything.
 | [`spawn_session`](#xa.claude_cli.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                                                                                                 |
 | [`supported_cli_flags`](#xa.claude_cli.supported_cli_flags)([claude_bin, ttl_sec])         | Long-form flags advertised by `<claude_bin> --help`, cached per binary.                                                                                                                   |
 | [`tmux_session_dedicated_to`](#xa.claude_cli.tmux_session_dedicated_to)(session_name, ...)       | Is killing this whole tmux session equivalent to killing this claude?                                                                                                                     |
-| [`wait_for_bridge_url`](#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears.                                                                                                                               |
+| [`wait_for_bridge_url`](#xa.claude_cli.wait_for_bridge_url)(session_name, \*, ...[, ...])  | Poll the ephemeral session file until a bridge URL appears or the deadline passes.                                                                                                        |
 
 ### Classes
 
@@ -284,9 +284,12 @@ back to signaling the pid instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.wait_for_bridge_url(session_name, `*`, claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None)
+### xa.claude_cli.wait_for_bridge_url(session_name, `*`, claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None, locate=None)
 
-Poll the ephemeral session file until a bridge URL appears.
+Poll the ephemeral session file until a bridge URL appears or the deadline passes.
+
+`locate` is asked before each look what reaches the pane now (default:
+`session_name` throughout); its `None`, the session is over, ends the wait.
 
 Nothing is typed into the pane. Claude Code connects Remote Control by
 itself — from the `--remote-control` flag `_claude_argv()` passes,

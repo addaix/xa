@@ -286,7 +286,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_env</span> <span class="k">as</span> <span class="n">cenv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
@@ -641,8 +641,12 @@
     <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">poll_sec</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
     <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">locate</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">UrlSource</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Poll the ephemeral session file until a bridge URL appears.</span>
+<span class="w">    </span><span class="sd">"""Poll the ephemeral session file until a bridge URL appears or the deadline passes.</span>
+
+<span class="sd">    ``locate`` is asked before each look what reaches the pane now (default:</span>
+<span class="sd">    ``session_name`` throughout); its ``None``, the session is over, ends the wait.</span>
 
 <span class="sd">    Nothing is typed into the pane. Claude Code connects Remote Control by</span>
 <span class="sd">    itself — from the ``--remote-control`` flag :func:`_claude_argv` passes,</span>
@@ -659,8 +663,11 @@
 <span class="sd">    dropped is a gap Claude Code genuinely leaves open.</span>
 <span class="sd">    """</span>
     <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="n">locate</span><span class="p">()</span> <span class="k">if</span> <span class="n">locate</span> <span class="k">else</span> <span class="n">session_name</span>
+        <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
         <span class="n">url</span><span class="p">,</span> <span class="n">src</span> <span class="o">=</span> <span class="n">resolve_bridge_url</span><span class="p">(</span>
-            <span class="n">session_name</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">)</span>
+            <span class="n">ref</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">url</span><span class="p">,</span> <span class="n">src</span>
@@ -949,14 +956,24 @@
 <span class="sd">    """</span>
     <span class="n">panes</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">panes</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span> <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pending</span><span class="o">.</span><span class="n">name</span>
+
+    <span class="n">ask</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_provider</span><span class="p">(</span><span class="n">panes</span><span class="p">,</span> <span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">),</span> <span class="s2">"locate"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">ask</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">address</span><span class="p">)</span> <span class="k">if</span> <span class="n">ask</span> <span class="ow">and</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ref</span>
+
     <span class="n">url</span><span class="p">,</span> <span class="n">src</span> <span class="o">=</span> <span class="n">wait_for_bridge_url</span><span class="p">(</span>
         <span class="n">ref</span><span class="p">,</span>
         <span class="n">claude_home</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">claude_home</span><span class="p">,</span>
         <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span>
         <span class="n">deadline</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">deadline</span><span class="p">,</span>
+        <span class="n">locate</span><span class="o">=</span><span class="n">locate</span><span class="p">,</span>
         <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">),</span>
     <span class="p">)</span>
-    <span class="n">claude_pid</span> <span class="o">=</span> <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">))</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">locate</span><span class="p">()</span>
+    <span class="n">claude_pid</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">))</span> <span class="k">if</span> <span class="n">now</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
     <span class="n">data</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">cfs</span><span class="o">.</span><span class="n">read_ephemeral_session</span><span class="p">(</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">claude_home</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">claude_pid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -964,10 +981,15 @@
     <span class="p">)</span>
     <span class="n">warnings</span> <span class="o">=</span> <span class="p">[</span><span class="n">pending</span><span class="o">.</span><span class="n">warning</span><span class="p">]</span> <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">warning</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="n">attention</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span> <span class="ow">and</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"The session </span><span class="si">{</span><span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> ended before it had a remote-control URL: "</span>
+            <span class="s2">"run claude in that folder to see what it says."</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="n">url</span><span class="p">:</span>
         <span class="c1"># One capture, once the wait is over — not a scrape every poll.</span>
         <span class="n">attention</span><span class="p">,</span> <span class="n">hint</span> <span class="o">=</span> <span class="n">diagnose_bridgeless</span><span class="p">(</span>
-            <span class="n">ref</span><span class="p">,</span> <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">)</span>
+            <span class="n">now</span><span class="p">,</span> <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">hint</span>

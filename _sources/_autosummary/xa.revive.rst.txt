@@ -43,6 +43,7 @@ xa.revive
       has_live_claude
       hint_for
       local_panes
+      panes_as_named_now
       prompt_is_clear
       refusal_to_type
       restart_server_mode

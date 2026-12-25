@@ -14,6 +14,7 @@ xa.tmux
 
    .. autosummary::
    
+      attach_command
       capture_pane
       descendants
       empty_server_pid
@@ -25,13 +26,16 @@ xa.tmux
       new_session
       pane_count
       pane_current_path
+      pane_finder
       pane_pid
       pane_pids
       pane_target
       pipe_pane_to_file
       proc_comm
+      quoted_target
       rename_session
       send_keys
+      session_made
       session_target
    
    .. rubric:: Classes

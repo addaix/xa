@@ -280,9 +280,10 @@
 cross-platform installs, remote-host bridges).</p>
 <p>Key gotchas encoded below:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">session_target(name)</span></code> returns <code class="docutils literal notranslate"><span class="pre">f&quot;{name}:&quot;</span></code> — the trailing colon is
-essential. A bare session name can be silently resolved as a window or
-pane spec and mis-target a different session.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">session_target(name)</span></code> returns <code class="docutils literal notranslate"><span class="pre">f&quot;={name}:&quot;</span></code> — both ends are essential.
+Without the <code class="docutils literal notranslate"><span class="pre">=</span></code>, tmux takes a session whose name only begins with <code class="docutils literal notranslate"><span class="pre">name</span></code>
+when none has that name; without the colon, a bare session name can be
+silently resolved as a window or pane spec.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">list_sessions</span></code> returns an empty list (not raises) when the tmux
 server isn’t running; tmux exits non-zero in that case and we absorb it.</p></li>
 </ul>
@@ -300,38 +301,44 @@ server isn’t running; tmux exits non-zero in that case and we absorb it.</p></
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.capture_pane" title="xa.tmux.capture_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture_pane</span></code></a>(name, *[, lines, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.attach_command" title="xa.tmux.attach_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">attach_command</span></code></a>(name)</p></td>
+<td><p>The command a person types to open the session called <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.capture_pane" title="xa.tmux.capture_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">capture_pane</span></code></a>(name, *[, lines, binary])</p></td>
 <td><p>Return the last <code class="docutils literal notranslate"><span class="pre">lines</span></code> of the targeted pane, or '' on failure.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.descendants" title="xa.tmux.descendants"><code class="xref py py-obj docutils literal notranslate"><span class="pre">descendants</span></code></a>(pid)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.descendants" title="xa.tmux.descendants"><code class="xref py py-obj docutils literal notranslate"><span class="pre">descendants</span></code></a>(pid)</p></td>
 <td><p>All transitive descendant PIDs of <code class="docutils literal notranslate"><span class="pre">pid</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.empty_server_pid" title="xa.tmux.empty_server_pid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">empty_server_pid</span></code></a>(*[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.empty_server_pid" title="xa.tmux.empty_server_pid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">empty_server_pid</span></code></a>(*[, binary])</p></td>
 <td><p>The pid of the tmux server that answers and says it has no session, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.kill_pane" title="xa.tmux.kill_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_pane</span></code></a>(ref, *[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.kill_pane" title="xa.tmux.kill_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_pane</span></code></a>(ref, *[, binary])</p></td>
 <td><p>Close exactly one pane (<code class="docutils literal notranslate"><span class="pre">session:&#64;window.%pane</span></code>), leaving its session and the other windows of a shared workspace alone.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_session</span></code>(name, *[, binary])</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_session</span></code>(name, *[, binary])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.known_sessions" title="xa.tmux.known_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">known_sessions</span></code></a>(*[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.known_sessions" title="xa.tmux.known_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">known_sessions</span></code></a>(*[, binary])</p></td>
 <td><p>All live tmux sessions, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.list_panes" title="xa.tmux.list_panes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_panes</span></code></a>(*[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.list_panes" title="xa.tmux.list_panes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_panes</span></code></a>(*[, binary])</p></td>
 <td><p>Every pane on the server, or <code class="docutils literal notranslate"><span class="pre">[]</span></code> when no server is running.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.list_sessions" title="xa.tmux.list_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_sessions</span></code></a>(*[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.list_sessions" title="xa.tmux.list_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_sessions</span></code></a>(*[, binary])</p></td>
 <td><p>Return all live tmux sessions; empty list if the server isn't running or did not answer (<a class="reference internal" href="#xa.tmux.known_sessions" title="xa.tmux.known_sessions"><code class="xref py py-func docutils literal notranslate"><span class="pre">known_sessions()</span></code></a> tells the two apart).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.new_session" title="xa.tmux.new_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_session</span></code></a>(name, *, command[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.new_session" title="xa.tmux.new_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_session</span></code></a>(name, *, command[, binary])</p></td>
 <td><p>Create a detached tmux session running <code class="docutils literal notranslate"><span class="pre">command</span></code> as its pane's program.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_count" title="xa.tmux.pane_count"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_count</span></code></a>(name, *[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_count" title="xa.tmux.pane_count"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_count</span></code></a>(name, *[, binary])</p></td>
 <td><p>Number of panes (across all windows) in the session; 0 if gone.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_current_path" title="xa.tmux.pane_current_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_current_path</span></code></a>(name, *[, binary])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_current_path" title="xa.tmux.pane_current_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_current_path</span></code></a>(name, *[, binary])</p></td>
 <td><p>Working directory of the targeted pane's program, or None.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.pane_finder" title="xa.tmux.pane_finder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_finder</span></code></a>(*[, binary])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">find(pid,</span> <span class="pre">recorded)</span></code>: the full ref of the pane the program <code class="docutils literal notranslate"><span class="pre">pid</span></code> runs in now.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.pane_pid" title="xa.tmux.pane_pid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pane_pid</span></code></a>(name, *[, binary])</p></td>
 <td><p>Return the pid of the first pane's program, or None if the session is gone.</p></td>
@@ -348,14 +355,20 @@ server isn’t running; tmux exits non-zero in that case and we absorb it.</p></
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.proc_comm" title="xa.tmux.proc_comm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">proc_comm</span></code></a>(pid)</p></td>
 <td><p>Return the <code class="docutils literal notranslate"><span class="pre">comm</span></code> name of a pid (kernel-level process name), '' if unreadable.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.rename_session" title="xa.tmux.rename_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rename_session</span></code></a>(old_name, new_name, *[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.quoted_target" title="xa.tmux.quoted_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quoted_target</span></code></a>(name)</p></td>
+<td><p><a class="reference internal" href="#xa.tmux.session_target" title="xa.tmux.session_target"><code class="xref py py-func docutils literal notranslate"><span class="pre">session_target()</span></code></a> as a word of a shell command.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.rename_session" title="xa.tmux.rename_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rename_session</span></code></a>(old_name, new_name, *[, binary])</p></td>
 <td><p>Rename a live tmux session.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.send_keys" title="xa.tmux.send_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_keys</span></code></a>(name, *keys[, binary])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.send_keys" title="xa.tmux.send_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_keys</span></code></a>(name, *keys[, binary])</p></td>
 <td><p>Send one or more keys/strings to the targeted pane.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.tmux.session_made" title="xa.tmux.session_made"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_made</span></code></a>(made, *[, binary])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(answered,</span> <span class="pre">name)</span></code> of the session tmux <code class="docutils literal notranslate"><span class="pre">made</span></code> (<a class="reference internal" href="#xa.tmux.new_session" title="xa.tmux.new_session"><code class="xref py py-func docutils literal notranslate"><span class="pre">new_session()</span></code></a>): whether tmux answers, and what it calls the session now, <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has it no more.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.tmux.session_target" title="xa.tmux.session_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_target</span></code></a>(name)</p></td>
-<td><p>Return the canonical target string for a session.</p></td>
+<td><p>Return the canonical target string for the session called <code class="docutils literal notranslate"><span class="pre">name</span></code>, whole.</p></td>
 </tr>
 </tbody>
 </table>
@@ -412,6 +425,21 @@ one server, and that server’s pid. <code class="docutils literal notranslate">
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="xa.tmux.attach_command">
+<span class="sig-prename descclassname"><span class="pre">xa.tmux.</span></span><span class="sig-name descname"><span class="pre">attach_command</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/tmux.html#attach_command"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.tmux.attach_command" title="Link to this definition">¶</a></dt>
+<dd><p>The command a person types to open the session called <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">attach_command</span><span class="p">(</span><span class="s1">'foo'</span><span class="p">))</span>
+<span class="go">tmux attach -t '=foo:'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -512,9 +540,11 @@ answer (<a class="reference internal" href="#xa.tmux.known_sessions" title="xa.t
 <dd><p>Create a detached tmux session running <code class="docutils literal notranslate"><span class="pre">command</span></code> as its pane’s program.</p>
 <p><code class="docutils literal notranslate"><span class="pre">command</span></code> is passed to a shell: the caller is responsible for quoting.
 Use <code class="docutils literal notranslate"><span class="pre">shlex.quote</span></code> for untrusted parts.</p>
+<p>Returns which session tmux made, whatever it is called now or later: the server’s pid
+and tmux’s own id (<a class="reference internal" href="#xa.tmux.TmuxSession" title="xa.tmux.TmuxSession"><code class="xref py py-class docutils literal notranslate"><span class="pre">TmuxSession</span></code></a>), <code class="docutils literal notranslate"><span class="pre">None</span></code> when tmux does not say.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -539,6 +569,23 @@ Use <code class="docutils literal notranslate"><span class="pre">shlex.quote</sp
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="xa.tmux.pane_finder">
+<span class="sig-prename descclassname"><span class="pre">xa.tmux.</span></span><span class="sig-name descname"><span class="pre">pane_finder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">binary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tmux'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/tmux.html#pane_finder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.tmux.pane_finder" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">find(pid,</span> <span class="pre">recorded)</span></code>: the full ref of the pane the program <code class="docutils literal notranslate"><span class="pre">pid</span></code> runs in now.</p>
+<p>A ref <code class="docutils literal notranslate"><span class="pre">recorded</span></code> earlier goes stale when its session is renamed or its pane moved,
+and another tmux server may have a pane of that very ref: so the pane is the one whose
+program is <code class="docutils literal notranslate"><span class="pre">pid</span></code> or started it. When no listed pane is, <code class="docutils literal notranslate"><span class="pre">find</span></code> gives <code class="docutils literal notranslate"><span class="pre">recorded</span></code>
+back, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if that is a listed pane, since it is then taken for another
+program’s. A <code class="docutils literal notranslate"><span class="pre">pid</span></code> the process table does not have tells nothing: <code class="docutils literal notranslate"><span class="pre">recorded</span></code>.</p>
+<p>tmux and the process table are read once, here.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -578,9 +625,9 @@ may not be the claude pane in a multi-window session — pass the full
 ref whenever you have one. Session names in xa match
 <code class="docutils literal notranslate"><span class="pre">[A-Za-z0-9_.-]</span></code> so they can never contain a <code class="docutils literal notranslate"><span class="pre">:</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">pane_target</span><span class="p">(</span><span class="s1">'foo'</span><span class="p">)</span>
-<span class="go">'foo:'</span>
+<span class="go">'=foo:'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">pane_target</span><span class="p">(</span><span class="s1">'foo:@1.%2'</span><span class="p">)</span>
-<span class="go">'foo:@1.%2'</span>
+<span class="go">'=foo:@1.%2'</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -620,6 +667,22 @@ to care which platform answered.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="xa.tmux.quoted_target">
+<span class="sig-prename descclassname"><span class="pre">xa.tmux.</span></span><span class="sig-name descname"><span class="pre">quoted_target</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/tmux.html#quoted_target"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.tmux.quoted_target" title="Link to this definition">¶</a></dt>
+<dd><p><a class="reference internal" href="#xa.tmux.session_target" title="xa.tmux.session_target"><code class="xref py py-func docutils literal notranslate"><span class="pre">session_target()</span></code></a> as a word of a shell command. Always in quotes: zsh reads a
+bare word that starts with <code class="docutils literal notranslate"><span class="pre">=</span></code> as the path of a command.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">quoted_target</span><span class="p">(</span><span class="s1">'foo'</span><span class="p">))</span>
+<span class="go">'=foo:'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="xa.tmux.rename_session">
 <span class="sig-prename descclassname"><span class="pre">xa.tmux.</span></span><span class="sig-name descname"><span class="pre">rename_session</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">old_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new_name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">binary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tmux'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/tmux.html#rename_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.tmux.rename_session" title="Link to this definition">¶</a></dt>
 <dd><p>Rename a live tmux session.</p>
@@ -646,11 +709,23 @@ used elsewhere in <code class="docutils literal notranslate"><span class="pre">x
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="xa.tmux.session_made">
+<span class="sig-prename descclassname"><span class="pre">xa.tmux.</span></span><span class="sig-name descname"><span class="pre">session_made</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">made</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">binary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tmux'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/tmux.html#session_made"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.tmux.session_made" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(answered,</span> <span class="pre">name)</span></code> of the session tmux <code class="docutils literal notranslate"><span class="pre">made</span></code> (<a class="reference internal" href="#xa.tmux.new_session" title="xa.tmux.new_session"><code class="xref py py-func docutils literal notranslate"><span class="pre">new_session()</span></code></a>): whether tmux
+answers, and what it calls the session now, <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has it no more.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="xa.tmux.session_target">
 <span class="sig-prename descclassname"><span class="pre">xa.tmux.</span></span><span class="sig-name descname"><span class="pre">session_target</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/tmux.html#session_target"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.tmux.session_target" title="Link to this definition">¶</a></dt>
-<dd><p>Return the canonical target string for a session.</p>
+<dd><p>Return the canonical target string for the session called <code class="docutils literal notranslate"><span class="pre">name</span></code>, whole.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">session_target</span><span class="p">(</span><span class="s1">'foo'</span><span class="p">)</span>
-<span class="go">'foo:'</span>
+<span class="go">'=foo:'</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -720,6 +795,7 @@ used elsewhere in <code class="docutils literal notranslate"><span class="pre">x
 <li><a class="reference internal" href="#xa.tmux.TmuxSession.server_pid"><code class="docutils literal notranslate"><span class="pre">TmuxSession.server_pid</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#xa.tmux.attach_command"><code class="docutils literal notranslate"><span class="pre">attach_command()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.capture_pane"><code class="docutils literal notranslate"><span class="pre">capture_pane()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.descendants"><code class="docutils literal notranslate"><span class="pre">descendants()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.empty_server_pid"><code class="docutils literal notranslate"><span class="pre">empty_server_pid()</span></code></a></li>
@@ -730,13 +806,16 @@ used elsewhere in <code class="docutils literal notranslate"><span class="pre">x
 <li><a class="reference internal" href="#xa.tmux.new_session"><code class="docutils literal notranslate"><span class="pre">new_session()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.pane_count"><code class="docutils literal notranslate"><span class="pre">pane_count()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.pane_current_path"><code class="docutils literal notranslate"><span class="pre">pane_current_path()</span></code></a></li>
+<li><a class="reference internal" href="#xa.tmux.pane_finder"><code class="docutils literal notranslate"><span class="pre">pane_finder()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.pane_pid"><code class="docutils literal notranslate"><span class="pre">pane_pid()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.pane_pids"><code class="docutils literal notranslate"><span class="pre">pane_pids()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.pane_target"><code class="docutils literal notranslate"><span class="pre">pane_target()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.pipe_pane_to_file"><code class="docutils literal notranslate"><span class="pre">pipe_pane_to_file()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.proc_comm"><code class="docutils literal notranslate"><span class="pre">proc_comm()</span></code></a></li>
+<li><a class="reference internal" href="#xa.tmux.quoted_target"><code class="docutils literal notranslate"><span class="pre">quoted_target()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.rename_session"><code class="docutils literal notranslate"><span class="pre">rename_session()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.send_keys"><code class="docutils literal notranslate"><span class="pre">send_keys()</span></code></a></li>
+<li><a class="reference internal" href="#xa.tmux.session_made"><code class="docutils literal notranslate"><span class="pre">session_made()</span></code></a></li>
 <li><a class="reference internal" href="#xa.tmux.session_target"><code class="docutils literal notranslate"><span class="pre">session_target()</span></code></a></li>
 </ul>
 </li>

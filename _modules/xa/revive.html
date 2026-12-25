@@ -670,7 +670,7 @@
 <span class="sd">    True</span>
 <span class="sd">    """</span>
     <span class="n">attach</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"tmux attach -t </span><span class="si">{</span><span class="n">tmux_name</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">tm</span><span class="o">.</span><span class="n">attach_command</span><span class="p">(</span><span class="n">tmux_name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">tmux_name</span>
         <span class="k">else</span> <span class="s2">"attach the terminal running claude"</span>
     <span class="p">)</span>
@@ -765,6 +765,22 @@
 
 
 
+<div class="viewcode-block" id="panes_as_named_now">
+<a class="viewcode-back" href="../../_autosummary/xa.revive.html#xa.revive.panes_as_named_now">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">panes_as_named_now</span><span class="p">(</span><span class="n">refs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="n">PaneRef</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">PaneRef</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``refs`` (default :func:`local_panes`), each with the target its pane has now</span>
+<span class="sd">    (:func:`xa.tmux.pane_finder`): a session file keeps the one of the start. One whose</span>
+<span class="sd">    target is another program's pane is left out, since nothing may be typed there.</span>
+<span class="sd">    """</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">local_panes</span><span class="p">()</span> <span class="k">if</span> <span class="n">refs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">refs</span><span class="p">)</span>
+    <span class="n">find</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">pane_finder</span><span class="p">()</span> <span class="k">if</span> <span class="n">refs</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">:</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">ref</span><span class="o">.</span><span class="n">target</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">replace</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="has_live_claude">
 <a class="viewcode-back" href="../../_autosummary/xa.revive.html#xa.revive.has_live_claude">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">has_live_claude</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">PaneRef</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -795,7 +811,7 @@
 <span class="sd">    classification path be tested without a tmux server:</span>
 
 <span class="sd">    - ``panes`` — callable returning :class:`PaneRef` objects (default:</span>
-<span class="sd">      :func:`local_panes`);</span>
+<span class="sd">      :func:`local_panes`, by :func:`panes_as_named_now`);</span>
 <span class="sd">    - ``is_relevant`` — per-ref filter (default: :func:`has_live_claude`);</span>
 <span class="sd">    - ``tail`` — callable reading a ref's pane text (default: tmux capture);</span>
 <span class="sd">    - ``rules`` — the classification table (default: :data:`DEFAULT_RULES`).</span>
@@ -820,7 +836,7 @@
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">panes</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">PaneRef</span><span class="p">]]</span> <span class="o">=</span> <span class="n">local_panes</span><span class="p">,</span>
+        <span class="n">panes</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">PaneRef</span><span class="p">]]</span> <span class="o">=</span> <span class="n">panes_as_named_now</span><span class="p">,</span>
         <span class="n">is_relevant</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">PaneRef</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">has_live_claude</span><span class="p">,</span>
         <span class="n">tail</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">PaneRef</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture</span><span class="p">,</span>
         <span class="n">rules</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Rule</span><span class="p">]</span> <span class="o">=</span> <span class="n">DEFAULT_RULES</span><span class="p">,</span>

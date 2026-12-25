@@ -41,7 +41,7 @@ provider-neutral way to name a pane, so `Session` need not carry tmux-shaped fie
 
 | [`ITermPanes`](#xa.panes.ITermPanes)(\*[, profile, run, known_profiles, ps])   | iTerm2 tabs on a Mac.                                                                                                          |
 |-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`PaneAddress`](#xa.panes.PaneAddress)(provider, ref)                           | Provider-neutral name of one pane: which provider, and its own reference.                                                      |
+| [`PaneAddress`](#xa.panes.PaneAddress)(provider, ref[, made])                   | Provider-neutral name of one pane: which provider, and its own reference.                                                      |
 | [`PaneProvider`](#xa.panes.PaneProvider)(\*args, \*\*kwargs)                     | Where panes live.                                                                                                              |
 | [`TmuxPanes`](#xa.panes.TmuxPanes)(\*[, binary])                              | tmux panes, through [`xa.tmux`](xa.tmux.html.md#module-xa.tmux) (`binary` is the tmux executable). |
 
@@ -89,17 +89,25 @@ already did something (a tab opened, then an error) is never repeated.
 
 Provider name -> factory (keyword arguments are the provider’s own options).
 
-### *class* xa.panes.PaneAddress(provider, ref)
+### *class* xa.panes.PaneAddress(provider, ref, made=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Provider-neutral name of one pane: which provider, and its own reference.
+
+#### made *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= None*
+
+Which session tmux made for it ([`xa.tmux.new_session()`](xa.tmux.html.md#xa.tmux.new_session)), whatever its name.
 
 ### *class* xa.panes.PaneProvider(\*args, \*\*kwargs)
 
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
 
 Where panes live. Implementations: [`TmuxPanes`](#xa.panes.TmuxPanes), [`ITermPanes`](#xa.panes.ITermPanes).
+
+One whose refs can go stale may also have `locate(address) -> Optional[str]`: the ref
+that reaches the pane now, `None` when it is known to be over. Without it, a ref is
+good for as long as the pane is.
 
 #### address(ref)
 
@@ -181,6 +189,13 @@ A bare session name closes that session; a pane ref
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### locate(address)
+
+By what `create()` made, so under the name its session has now.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### xa.panes.iterm_profile_names(`*`, plist=PosixPath('~/Library/Preferences/com.googlecode.iterm2.plist'), dynamic_dir=PosixPath('~/Library/Application Support/iTerm2/DynamicProfiles'))
 

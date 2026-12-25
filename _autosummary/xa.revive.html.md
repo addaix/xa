@@ -93,19 +93,20 @@ pane as `"tmux": "session:@window.%pane"`, so the pane refs are exact and
 
 ### Functions
 
-| [`check`](#xa.revive.check)(\*[, panes, store, ticks, actionable])      | Report-only revive check, meant for a timer: **sends nothing, ever.**                                        |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
-| [`classify`](#xa.revive.classify)(probe, \*[, rules])                      | Return the verdict for `probe`.                                                                              |
-| [`evidence_for`](#xa.revive.evidence_for)(probe, verdict, \*[, rules])         | The marker that earned `verdict`, for a report a human has to trust.                                         |
-| [`format_actions`](#xa.revive.format_actions)(actions)                           | One line per pane, most actionable first.                                                                    |
-| [`has_live_claude`](#xa.revive.has_live_claude)(ref)                              | Default relevance test: the recorded pid is a *claude* that still exists.                                    |
-| [`hint_for`](#xa.revive.hint_for)(verdict, \*[, tmux_name])                | Human fix-it line for a verdict, or `None` when there is nothing to say.                                     |
-| [`local_panes`](#xa.revive.local_panes)(\*[, claude_home])                    | Yield one [`PaneRef`](#xa.revive.PaneRef) per live claude that records a tmux pane. |
-| [`prompt_is_clear`](#xa.revive.prompt_is_clear)(tail)                             | True when the pane's input line is empty and safe to type into.                                              |
-| [`refusal_to_type`](#xa.revive.refusal_to_type)(state)                            | Why typing into `state` would be unsafe, or `None` if it is fine.                                            |
-| [`restart_server_mode`](#xa.revive.restart_server_mode)(state, \*[, cwd, apply, ...]) | Restart a died `claude remote-control` server in its own directory.                                          |
-| [`revive`](#xa.revive.revive)(\*[, panes, apply, ...])                   | Reconnect every dropped pane.                                                                                |
-| [`server_mode_command`](#xa.revive.server_mode_command)(cwd)                          | Keystrokes that restart a Remote Control *server* in `cwd`.                                                  |
+| [`check`](#xa.revive.check)(\*[, panes, store, ticks, actionable])      | Report-only revive check, meant for a timer: **sends nothing, ever.**                                                                                                                                                                                           |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`classify`](#xa.revive.classify)(probe, \*[, rules])                      | Return the verdict for `probe`.                                                                                                                                                                                                                                 |
+| [`evidence_for`](#xa.revive.evidence_for)(probe, verdict, \*[, rules])         | The marker that earned `verdict`, for a report a human has to trust.                                                                                                                                                                                            |
+| [`format_actions`](#xa.revive.format_actions)(actions)                           | One line per pane, most actionable first.                                                                                                                                                                                                                       |
+| [`has_live_claude`](#xa.revive.has_live_claude)(ref)                              | Default relevance test: the recorded pid is a *claude* that still exists.                                                                                                                                                                                       |
+| [`hint_for`](#xa.revive.hint_for)(verdict, \*[, tmux_name])                | Human fix-it line for a verdict, or `None` when there is nothing to say.                                                                                                                                                                                        |
+| [`local_panes`](#xa.revive.local_panes)(\*[, claude_home])                    | Yield one [`PaneRef`](#xa.revive.PaneRef) per live claude that records a tmux pane.                                                                                                                                                    |
+| [`panes_as_named_now`](#xa.revive.panes_as_named_now)([refs])                        | `refs` (default [`local_panes()`](#xa.revive.local_panes)), each with the target its pane has now ([`xa.tmux.pane_finder()`](xa.tmux.html.md#xa.tmux.pane_finder)): a session file keeps the one of the start. |
+| [`prompt_is_clear`](#xa.revive.prompt_is_clear)(tail)                             | True when the pane's input line is empty and safe to type into.                                                                                                                                                                                                 |
+| [`refusal_to_type`](#xa.revive.refusal_to_type)(state)                            | Why typing into `state` would be unsafe, or `None` if it is fine.                                                                                                                                                                                               |
+| [`restart_server_mode`](#xa.revive.restart_server_mode)(state, \*[, cwd, apply, ...]) | Restart a died `claude remote-control` server in its own directory.                                                                                                                                                                                             |
+| [`revive`](#xa.revive.revive)(\*[, panes, apply, ...])                   | Reconnect every dropped pane.                                                                                                                                                                                                                                   |
+| [`server_mode_command`](#xa.revive.server_mode_command)(cwd)                          | Keystrokes that restart a Remote Control *server* in `cwd`.                                                                                                                                                                                                     |
 
 ### Classes
 
@@ -324,7 +325,7 @@ True when only `apply=False` stood in the way.
 
 A `claude remote-control` *server* died. See [`restart_server_mode()`](#xa.revive.restart_server_mode).
 
-### *class* xa.revive.SessionPanes(\*, panes=<function local_panes>, is_relevant=<function has_live_claude>, tail=<function \_capture>, rules=(('no_claude', <function \_no_claude>), ('held_elsewhere', <function \_any_of.<locals>._pred>), ('reconnecting', <function \_any_of.<locals>._pred>), ('connected', <function \_pill_present>), ('connected', <function \_any_of.<locals>._pred>), ('needs_login', <function \_any_of.<locals>._pred>), ('needs_trust', <function \_any_of.<locals>._pred>), ('needs_human', <function \_any_of.<locals>._pred>), ('api_stalled', <function \_any_of.<locals>._pred>), ('server_mode', <function \_any_of.<locals>._pred>), ('reconnectable', <function \_any_of.<locals>._pred>), ('reconnectable', <function \_bridge_down>), ('unknown', <function \_always>)))
+### *class* xa.revive.SessionPanes(\*, panes=<function panes_as_named_now>, is_relevant=<function has_live_claude>, tail=<function \_capture>, rules=(('no_claude', <function \_no_claude>), ('held_elsewhere', <function \_any_of.<locals>._pred>), ('reconnecting', <function \_any_of.<locals>._pred>), ('connected', <function \_pill_present>), ('connected', <function \_any_of.<locals>._pred>), ('needs_login', <function \_any_of.<locals>._pred>), ('needs_trust', <function \_any_of.<locals>._pred>), ('needs_human', <function \_any_of.<locals>._pred>), ('api_stalled', <function \_any_of.<locals>._pred>), ('server_mode', <function \_any_of.<locals>._pred>), ('reconnectable', <function \_any_of.<locals>._pred>), ('reconnectable', <function \_bridge_down>), ('unknown', <function \_always>)))
 
 Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
 
@@ -334,7 +335,7 @@ Every source of truth is injected, which is what lets the whole
 classification path be tested without a tmux server:
 
 - `panes` — callable returning [`PaneRef`](#xa.revive.PaneRef) objects (default:
-  [`local_panes()`](#xa.revive.local_panes));
+  [`local_panes()`](#xa.revive.local_panes), by [`panes_as_named_now()`](#xa.revive.panes_as_named_now));
 - `is_relevant` — per-ref filter (default: [`has_live_claude()`](#xa.revive.has_live_claude));
 - `tail` — callable reading a ref’s pane text (default: tmux capture);
 - `rules` — the classification table (default: [`DEFAULT_RULES`](#xa.revive.DEFAULT_RULES)).
@@ -525,6 +526,15 @@ Derived from the ephemeral session files rather than from
 to decide whether a pane holds a claude. A session not under tmux (every
 session on a machine that runs claude in terminal tabs) simply has no
 `tmux` key and is skipped — there is no pane to send keys to.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`PaneRef`](#xa.revive.PaneRef)]
+
+### xa.revive.panes_as_named_now(refs=None)
+
+`refs` (default [`local_panes()`](#xa.revive.local_panes)), each with the target its pane has now
+([`xa.tmux.pane_finder()`](xa.tmux.html.md#xa.tmux.pane_finder)): a session file keeps the one of the start. One whose
+target is another program’s pane is left out, since nothing may be typed there.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`PaneRef`](#xa.revive.PaneRef)]
