@@ -103,15 +103,43 @@ def test_push_prunes_old_transcripts_of_ended_sessions_only(tmp_path, monkeypatc
     assert there() == ["ended-new.jsonl"]
 
 
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync (not on Windows runners)")
+@pytest.mark.parametrize("record", ['{"sessionId": "live-', "", "[]", '{"pid": 111}', '{"sessionId": 5}'])
+def test_nothing_is_pruned_while_a_live_record_does_not_say_its_session(
+    tmp_path, monkeypatch, record
+):
+    from types import SimpleNamespace
+
+    from xa import push as module
+
+    home, run = _home(tmp_path), _hub(tmp_path)
+    listed = module.live_records
+    monkeypatch.setattr(module, "live_records", lambda h: listed(h, is_alive=[111].__contains__))
+    host = SimpleNamespace(_target="hub", rsync_bin="rsync", ssh_bin="ssh")
+    kept = run.projects / "-w" / "live-a.jsonl"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("{}\n")
+    os.utime(kept, (time.time() - 30 * 86400,) * 2)
+    (home / "sessions" / "111.json").write_text(record)
+    sent = module.push(host, as_name="mac", home=home, run=run)
+    assert kept.exists()
+    whole = record.endswith("}")  # one that is no record is not sent, as before
+    there = sorted(p.name for p in (run.projects.parent / "sessions").iterdir())
+    assert (sent, there) == ((1, ["111.json"]) if whole else (0, []))
+    (home / "sessions" / "111.json").unlink()
+    module.push(host, as_name="mac", home=home, run=run)
+    assert not kept.exists()
+
+
 def test_the_prune_names_each_live_transcript_as_one_word(tmp_path):
     home = _home(tmp_path)
-    odd = "a'b $(c)"
+    odd = "a'b $(c)*[d]?"
     (home / "sessions" / "333.json").write_text(json.dumps({"sessionId": odd}))
     records = list(live_records(home, is_alive=lambda pid: pid in (111, 333)))
     *_, (_, _, prune) = push_commands(
-        records, home=home, target="hub", dest="d", staging=tmp_path / "stage"
+        records, home=home, target="hub", dest="d", staging=tmp_path / "stage", keep_days=3
     )
     words = shlex.split(prune.removesuffix(" 2>/dev/null; true"))
-    assert words == ["find", "d/projects", "-name", "*.jsonl", "-mtime", "+7"] + [
-        "!", "-name", f"{odd}.jsonl", "!", "-name", "live-a.jsonl", "-delete"
+    assert words == ["find", "d/projects", "-name", "*.jsonl", "-mtime", "+3"] + [
+        "!", "-name", r"a'b $(c)\*\[d]\?.jsonl", "!", "-name", "live-a.jsonl", "-delete"
     ]  # fmt: skip

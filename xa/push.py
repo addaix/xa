@@ -13,13 +13,17 @@ laptop behind NAT can reach a server but not the reverse, so the server cannot p
 A reader on the hub (crowsnest, a home with ``liveness = "mirror"``) counts every record in
 it as live while the stamp is fresh, so an idle session still shows and a machine that
 stops pushing drops out. Transcripts of ended sessions are pruned on the hub once their
-last write is ``keep_days`` old; a live session's stays, however long it has been idle.
+last write is more than ``keep_days`` full days old; a live session's stays, however long
+it has been idle. While the record of a live process does not say its session, nothing is
+pruned: that transcript could not be left out.
 """
 
 from __future__ import annotations
 
+import glob
 import json
 import os
+import re
 import shlex
 import subprocess
 import tempfile
@@ -38,11 +42,11 @@ DFLT_KEEP_DAYS = 7
 @dataclass(frozen=True)
 class LiveRecord:
     """One registry record whose process is alive here, its transcript (if found) and the
-    id of its session (``""`` when it names none)."""
+    id of its session: ``""`` when it names none, ``None`` when it could not be read."""
 
     record: Path
     transcript: Path | None
-    session_id: str = ""
+    session_id: str | None = ""
 
 
 def _pid_alive(pid: int) -> bool:
@@ -58,7 +62,9 @@ def _pid_alive(pid: int) -> bool:
 def live_records(
     home: str | Path, *, is_alive: Callable[[int], bool] = _pid_alive
 ) -> Iterator[LiveRecord]:
-    """The registry records under ``home`` whose pid is alive, with their transcripts."""
+    """The registry records under ``home`` whose pid is alive, with their transcripts. One
+    that cannot be read, or is no record, is among them, with the ``session_id`` ``None``.
+    """
     root = Path(home).expanduser()
     registry = root / "sessions"
     if not registry.is_dir():
@@ -67,10 +73,18 @@ def live_records(
         if not path.stem.isdigit() or not is_alive(int(path.stem)):
             continue
         try:
-            sid = json.loads(path.read_text(encoding="utf-8")).get("sessionId") or ""
-        except (OSError, ValueError):
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:  # it ended since the folder was listed
             continue
-        hits = sorted((root / "projects").glob(f"*/{sid}.jsonl")) if sid else []
+        except (OSError, ValueError):
+            record = None
+        if not isinstance(record, dict):
+            yield LiveRecord(path, None, None)
+            continue
+        sid = record.get("sessionId")
+        sid = sid if isinstance(sid, str) else ""
+        name = f"{glob.escape(sid)}.jsonl"
+        hits = sorted((root / "projects").glob(f"*/{name}")) if sid else []
         yield LiveRecord(path, hits[0] if hits else None, sid)
 
 
@@ -92,10 +106,13 @@ def push_commands(
     """The commands one push runs, in order. Pure apart from writing into ``staging``.
 
     Transcripts go first and the registry plus stamp last, so a fresh stamp always comes
-    with the transcripts its records name.
+    with the transcripts its records name. A record that could not be read is not sent.
+    There is no prune when one of the ``records`` does not say its session.
     """
     (staging / "sessions").mkdir(parents=True, exist_ok=True)
     for r in records:
+        if r.session_id is None:
+            continue
         (staging / "sessions" / r.record.name).write_bytes(r.record.read_bytes())
     (staging / MIRROR_STAMP).touch()
     files = staging.parent / f"{staging.name}.files"
@@ -105,15 +122,18 @@ def push_commands(
     q = shlex.quote
     # its mtime is the last write here, which may be long ago for a session that runs on
     live = sorted({r.session_id for r in records if r.session_id})
-    keep = "".join(f" ! -name {q(f'{sid}.jsonl')}" for sid in live)
-    prune = f"-name '*.jsonl' -mtime +{int(keep_days)}{keep} -delete"
+    names = [re.sub(r"([\\*?\[])", r"\\\1", f"{sid}.jsonl") for sid in live]  # no patterns
+    keep = "".join(f" ! -name {q(name)}" for name in names)
+    old = f"-name '*.jsonl' -mtime +{int(keep_days)}{keep} -delete"
+    prune = [ssh_bin, target, f"find {q(dest)}/projects {old} 2>/dev/null; true"]
+    all_named = all(r.session_id for r in records)
     return [
         [ssh_bin, target, f"mkdir -p {q(dest)}/sessions {q(dest)}/projects"],
         # Transcripts only grow; --append-verify sends the new tail, checked.
         _rsync(rsync_bin, ssh_bin, "--append-verify", f"--files-from={files}", f"{home}/", f"{target}:{dest}/"),
         # The registry mirrors exactly what is live; projects/ is protected from --delete.
         _rsync(rsync_bin, ssh_bin, "--delete", "--filter=P projects/***", f"{staging}/", f"{target}:{dest}/"),
-        [ssh_bin, target, f"find {q(dest)}/projects {prune} 2>/dev/null; true"],
+        *([prune] if all_named else []),
     ]  # fmt: skip
 
 
@@ -148,4 +168,4 @@ def push(
                 raise RuntimeError(
                     f"{argv[0]} failed ({done.returncode}): {done.stderr.strip()[:300]}"
                 )
-    return len(records)
+    return sum(r.session_id is not None for r in records)
