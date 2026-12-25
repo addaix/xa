@@ -46,26 +46,27 @@ _EXEC_UNDER_HOME = (
 #: Ends the claude of one session: ``$1`` is its account's home, ``$2`` the pid and ``$3`` the
 #: session id. The record that claude keeps there must still name that session, and be the
 #: record of the process that has the pid now: by when it started (as ``/proc``, or ``ps`` on
-#: a Mac, says it), or by its name when the record does not say when.
+#: a Mac, says it), or by its name when the record does not say when. It is asked to stop
+#: (TERM), as a local kill does: the script does not wait until it has.
 _KILL_SESSION = """
 refuse() { echo "$1" >&2; exit 3; };
 record="$1/sessions/$2.json";
 says() { grep -Eq "$1" "$record"; };
-[ -f "$record" ] || refuse "it has ended";
-says '"sessionId": *"'"$3"'"' || refuse "its process has gone on to another session";
-kill -0 "$2" 2>/dev/null || ps -p "$2" >/dev/null 2>&1 || refuse "it has ended";
-if says '"procStart": *"'; then
+[ -f "$record" ] || refuse "the process $2 has ended";
+says '"sessionId": *"'"$3"'"' || refuse "the record of the process $2 does not name this session";
+kill -0 "$2" 2>/dev/null || ps -p "$2" >/dev/null 2>&1 || refuse "the process $2 has ended";
+if says '"procStart": *[^ n]'; then
 same=;
 for start in
 "$(sed "s/.*) //" "/proc/$2/stat" 2>/dev/null | cut -d " " -f 20)"
 "$(LC_ALL=C ps -p "$2" -o lstart= 2>/dev/null | sed "s/ *$//")"
 "$(LC_ALL=C TZ=UTC ps -p "$2" -o lstart= 2>/dev/null | sed "s/ *$//")";
-do [ -n "$start" ] && says '"procStart": *"'"$start"'"' && same=1; done;
-[ "$same" ] || refuse "it has ended: its pid is another process now";
+do [ -n "$start" ] && says '"procStart": *"?'"$start"'(["},]|$)' && same=1; done;
+[ "$same" ] || refuse "nothing shows that the process $2 is still the recorded one";
 else
 name="$(ps -p "$2" -o comm=)";
 case "${name##*/}" in claude|claude.exe) ;;
-*) refuse "nothing shows that its pid is still a claude";; esac;
+*) refuse "nothing shows that the process $2 is still a claude";; esac;
 fi;
 kill "$2"
 """.strip().replace("\n", " ")
@@ -79,6 +80,12 @@ def _quoted(value: str, *, what: str) -> str:
     if "\\" in value:
         raise ValueError(f"{what} with a backslash cannot be sent over ssh: {value!r}")
     return shlex.quote(value)
+
+
+def _started(eph: dict) -> float:
+    """When the claude of the record ``eph`` started; 0 when that is not said."""
+    at = eph.get("startedAt")
+    return at if isinstance(at, (int, float)) else 0
 
 
 def _remote_path(path: str, *, what: str) -> str:
@@ -302,7 +309,8 @@ class SSHHost:
         if include_live:
             for eph in cfs.iter_ephemeral_sessions(claude_home=cached_home):
                 cs = eph.get("sessionId")
-                if cs:
+                # a claude that crashed leaves its record: the later start is the live one
+                if cs and _started(eph) >= _started(live_by_cs_id.get(cs, {})):
                     live_by_cs_id[cs] = eph
             live_tmux_rows = self._remote_tmux_list()
 
@@ -478,20 +486,30 @@ class SSHHost:
 
         The listing comes from a copy that may be an hour old, so the machine is asked
         first whether the pid is still that session's claude. If not, nothing is ended and
-        ``RuntimeError`` says why.
+        ``RuntimeError`` says why. That claude is asked to stop; this does not wait for it.
         """
         pid, sid = session.live_pid, session.id
-        if not (isinstance(pid, int) and pid > 1 and re.match(r"^[0-9A-Za-z-]+$", sid)):
+        if not (
+            isinstance(pid, int) and pid > 1 and re.fullmatch(r"[0-9A-Za-z-]+", sid)
+        ):
             raise ValueError("the session's record names no process that can be ended")
         home = _remote_path(self.remote_claude_home, what="remote_claude_home")
         script = _quoted(_KILL_SESSION, what="the script")
         try:
             result = self._run(self._ssh_cmd(f"sh -c {script} sh {home} {pid} {sid}"))
-        except (OSError, subprocess.TimeoutExpired) as e:
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(
+                f"ssh kill on {self.name}: no answer in {e.timeout:g} s; "
+                "the session may or may not have ended"
+            ) from None
+        except OSError as e:
             raise RuntimeError(f"ssh kill on {self.name} failed: {e}") from None
         why = result.stderr.strip() or f"exit {result.returncode}"
         if result.returncode == _REFUSED:
-            raise RuntimeError(f"nothing was ended on {self.name}: {why}")
+            raise RuntimeError(
+                f"nothing was ended on {self.name}: {why} "
+                "(`xa sync --force` reads its sessions again)"
+            )
         if result.returncode != 0:
             raise RuntimeError(f"ssh kill on {self.name} failed: {why}")
         return f"{self.name} pid:{pid}"

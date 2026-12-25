@@ -6,10 +6,12 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import time
 import uuid
 from dataclasses import replace
+from http.client import BadStatusLine
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -58,7 +60,8 @@ def devbox(tmp_path, monkeypatch):
     user = tmp_path / "the user"
     home = user / ".claude"
     (home / "sessions").mkdir(parents=True)
-    login = {**os.environ, "HOME": str(user)}
+    # its zone is not UTC: a start is read in the zone there, and in UTC
+    login = {**os.environ, "HOME": str(user), "TZ": "America/New_York"}
     monkeypatch.setattr(
         SSHHost,
         "_run",
@@ -114,18 +117,18 @@ def test_an_ssh_kill_ends_that_session_alone(devbox):
 
 
 @needs_sh
-@pytest.mark.parametrize("zone", ["UTC", "Asia/Tokyo"])
+@pytest.mark.parametrize("zone", ["UTC", "America/New_York", "Asia/Tokyo"])
 def test_an_ssh_kill_reads_a_start_as_a_mac_records_it(devbox, zone):
     run = devbox.run()
     lstart = cfs._ps_field(run.process.pid, "lstart", env={"LC_ALL": "C", "TZ": zone})
     row = json.loads(run.record.read_text())
     run.record.write_text(json.dumps({**row, "procStart": lstart}))
     kill = lambda: sess.kill_session(run.session, hosts={"dev": devbox.host})  # noqa: E731
-    if zone == "UTC":
+    if zone != "Asia/Tokyo":
         kill()
         assert _ended(run.process)
-    else:  # neither this shell's zone nor UTC: not shown to be the same start
-        with pytest.raises(RuntimeError, match="another process"):
+    else:  # neither the zone there nor UTC: not shown to be the same start
+        with pytest.raises(RuntimeError, match="still the recorded one"):
             kill()
         assert run.process.poll() is None
 
@@ -134,11 +137,12 @@ def test_an_ssh_kill_reads_a_start_as_a_mac_records_it(devbox, zone):
 @pytest.mark.parametrize(
     "change, why",
     [
-        ({"procStart": "1"}, "its pid is another process now"),
-        ({"procStart": ""}, "its pid is another process now"),
-        ({"sessionId": str(uuid.uuid4())}, "gone on to another session"),
-        ({}, "nothing shows that its pid is still a claude"),  # no start recorded: a sleep
-        (None, "it has ended"),
+        ({"procStart": "1"}, "still the recorded one"),
+        ({"procStart": 1}, "still the recorded one"),
+        ({"procStart": ""}, "still the recorded one"),
+        ({"sessionId": str(uuid.uuid4())}, "does not name this session"),
+        ({}, "is still a claude"),  # no start recorded: a sleep
+        (None, "has ended"),
     ],
 )
 def test_an_ssh_kill_ends_nothing_when_the_pid_is_not_that_sessions(devbox, change, why):
@@ -160,27 +164,89 @@ def test_an_ssh_kill_of_a_process_that_is_gone_says_so(devbox):
     _record_start(run)
     run.process.kill()
     run.process.wait()
-    with pytest.raises(RuntimeError, match="it has ended"):
+    with pytest.raises(RuntimeError, match=f"the process {run.process.pid} has ended"):
         sess.kill_session(run.session, hosts={"dev": devbox.host})
 
 
 @needs_sh
-def test_an_ssh_kill_knows_an_older_claude_by_its_name(devbox, tmp_path):
+@pytest.mark.parametrize("longer", ["sessionId", "procStart"])
+def test_an_ssh_kill_compares_the_whole_id_and_the_whole_start(devbox, longer):
+    run = devbox.run()
+    _record_start(run)
+    row = json.loads(run.record.read_text())
+    run.record.write_text(json.dumps({**row, longer: f"{row[longer]}0"}))
+    with pytest.raises(RuntimeError, match="nothing was ended"):
+        sess.kill_session(run.session, hosts={"dev": devbox.host})
+    assert run.process.poll() is None
+
+
+@needs_sh
+def test_an_ssh_kill_takes_a_start_recorded_as_a_number(devbox):
+    run = devbox.run()
+    start = _start_of(run.process.pid)
+    if not start.isdigit():
+        pytest.skip("a start is not a number here")
+    row = json.loads(run.record.read_text())
+    run.record.write_text(json.dumps({**row, "procStart": int(start)}, indent=2))
+    sess.kill_session(run.session, hosts={"dev": devbox.host})
+    assert _ended(run.process)
+
+
+@needs_sh
+def test_an_ssh_kill_reads_the_records_of_the_configured_account(devbox, tmp_path):
+    run, home = devbox.run(), tmp_path / "another account"
+    _record_start(run)
+    devbox.home.rename(home)
+    host = SSHHost(
+        "dev", host="devbox", cache_dir=tmp_path / "c", remote_claude_home=str(home)
+    )
+    sess.kill_session(run.session, hosts={"dev": host})
+    assert _ended(run.process)
+
+
+@needs_sh
+@pytest.mark.parametrize(
+    "name, is_claude", [("claude", True), ("claude.exe", True), ("claude-helper", False)]
+)
+def test_an_ssh_kill_knows_an_older_claude_by_its_name(devbox, tmp_path, name, is_claude):
     """Its record does not say when it started."""
-    program = tmp_path / "claude"
-    shutil.copy(shutil.which("sleep"), program)
-    program.chmod(0o755)
-    process = subprocess.Popen([str(program), "60"])
+    program = tmp_path / name
+    shutil.copy(os.path.realpath(shutil.which("sh")), program)
+    process = subprocess.Popen([program, "-c", "read x; read y"], stdin=subprocess.PIPE)
     try:
+        time.sleep(0.2)
+        if process.poll() is not None:
+            pytest.skip("a copy of the shell does not run here")
         run = devbox.run(pid=process.pid)
         run.record.rename(run.record.with_name(f"{process.pid}.json"))
         session = replace(run.session, live_pid=process.pid)
-        sess.kill_session(session, hosts={"dev": devbox.host})
-        assert _ended(process)
+        if is_claude:
+            sess.kill_session(session, hosts={"dev": devbox.host})
+            assert process.wait(5) == -signal.SIGTERM
+        else:
+            with pytest.raises(RuntimeError, match="is still a claude"):
+                sess.kill_session(session, hosts={"dev": devbox.host})
+            assert process.poll() is None
         assert run.process.poll() is None
     finally:
         process.kill()
-        process.wait()
+        process.communicate()
+
+
+@needs_sh
+@pytest.mark.parametrize("crashed_first", [True, False])
+def test_an_ssh_session_with_two_records_is_the_one_started_last(
+    devbox, monkeypatch, crashed_first
+):
+    """A claude that crashed leaves its record, and the session was resumed since."""
+    monkeypatch.setattr(SSHHost, "_remote_tmux_list", lambda self: [])
+    run = devbox.run(startedAt=2000)
+    row = json.loads(run.record.read_text())
+    crashed = json.dumps({**row, "pid": 999_999_999, "startedAt": 1000})
+    rows = [json.loads(crashed), row][:: 1 if crashed_first else -1]
+    monkeypatch.setattr(cfs, "iter_ephemeral_sessions", lambda **k: iter(rows))
+    (listed,) = devbox.host.iter_sessions()
+    assert listed.live_pid == run.process.pid
 
 
 @pytest.mark.parametrize("pid, sid", [(None, "a-b"), (0, "a-b"), (1, "a-b"), (77, "a b")])
@@ -214,7 +280,7 @@ def test_an_ssh_kill_that_fails_does_not_say_what_was_ended(devbox, monkeypatch)
         raise subprocess.TimeoutExpired("ssh", 60)
 
     monkeypatch.setattr(SSHHost, "_run", late)
-    with pytest.raises(RuntimeError, match="^ssh kill on dev failed: .*timed out"):
+    with pytest.raises(RuntimeError, match="no answer in 60 s; .* may or may not have"):
         kill()
 
 
@@ -270,6 +336,24 @@ def test_a_server_is_told_which_session_to_end_not_which_tmux_name(monkeypatch):
         ("DELETE", "/sessions/a-b"),
         ("DELETE", "/sessions/..%2Farchive%2Fx"),
     ]
+
+
+def test_a_tmux_name_is_one_part_of_the_address(monkeypatch):
+    asked = []
+    monkeypatch.setattr(HTTPHost, "_request", lambda self, m, p, body=None: asked.append(p))
+    HTTPHost("phone", base_url="https://x.invalid").kill("a/b c")
+    assert asked == ["/sessions/a%2Fb%20c"]
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError, TimeoutError, BadStatusLine])
+def test_a_server_that_breaks_off_is_an_error_that_xa_reports(monkeypatch, error):
+    def cut(*a, **k):
+        raise error("cut")
+
+    monkeypatch.setattr("xa.hosts.http.urlrequest.urlopen", cut)
+    host = HTTPHost("phone", base_url="https://x.invalid")
+    with pytest.raises(RuntimeError, match="DELETE /sessions/a-b → no whole answer"):
+        sess.kill_session(_session("a-b", host="phone", pid=7), hosts={"phone": host})
 
 
 def test_a_server_is_not_asked_for_a_folder_it_cannot_take(monkeypatch):

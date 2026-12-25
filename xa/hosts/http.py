@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import json
+from http.client import HTTPException
 from typing import Any, Iterator, Literal, Optional
 from urllib import request as urlrequest
 from urllib.error import HTTPError, URLError
@@ -85,6 +86,8 @@ class HTTPHost:
             )
         except URLError as e:
             raise RuntimeError(f"{method} {path} → network error: {e.reason}")
+        except (OSError, HTTPException) as e:  # once connected: cut off, or too slow
+            raise RuntimeError(f"{method} {path} → no whole answer: {e!r}")
 
     # ------------------------------------------------------------------ #
     # discovery
