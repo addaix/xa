@@ -51,19 +51,23 @@ def start(tmp_path, stores, monkeypatch):
 
     yield run
     for address in started:
-        name = pn.TmuxPanes().locate(address) if address.made else None
-        if name:
-            tm.kill_session(name)
+        if address.made and pn.TmuxPanes().locate(address):
+            tm.kill_session(address.made[1])
 
 
 @needs_tmux
-@pytest.mark.parametrize("name", ["{} fix: login", "{}.v1", "{}"])
+@pytest.mark.parametrize("name", ["{} fix: login", "{}.v1", "${}", "{}"])
 def test_a_session_has_its_pane_log_and_record_whatever_it_is_called(
     start, stores, name
 ):
     events, panes = stores
     name = name.format(f"xa-test-{uuid.uuid4().hex[:8]}")
-    address = start(name, "sleep 0.5; echo from-the-pane; exec cat")
+    try:
+        address = start(name, "while :; do echo from-the-pane; sleep 0.2; done")
+    except RuntimeError as e:
+        if "." not in name and ":" not in name:
+            raise
+        pytest.skip(f"this tmux takes no such name: {e}")
     log = panes.path_for("id-0")
     deadline = time.time() + 10
     while "from-the-pane" not in (log.read_text() if log.exists() else ""):
@@ -93,7 +97,8 @@ class _Panes(pn.TmuxPanes):
         return pn.PaneAddress("tmux", name, made=(77, "$3"))
 
     def stream_to_file(self, ref, path):
-        raise AssertionError(f"{ref} is another session")
+        self.asked_for = ref
+        raise RuntimeError("no such session")
 
 
 def test_one_that_ends_at_once_is_not_taken_for_one_of_its_rewritten_name(
@@ -103,7 +108,9 @@ def test_one_that_ends_at_once_is_not_taken_for_one_of_its_rewritten_name(
     other = _live("v1_2")
     monkeypatch.setattr(tm, "known_sessions", lambda **k: [other])
     monkeypatch.setattr(tm, "list_sessions", lambda **k: [other])
-    start("v1.2", "true", panes=_Panes())
+    tmux = _Panes()
+    start("v1.2", "true", panes=tmux)
+    assert tmux.asked_for == "$3"
     (event,) = events
     assert (event["tmux_server_pid"], event["tmux_session_id"]) == (77, "$3")
     assert "tmux_created_ts" not in event and "pane_log" not in event
@@ -135,3 +142,12 @@ def test_one_recorded_without_ids_is_found_under_its_rewritten_name(stores, crea
     )
     assert arch.reconcile(events, panes, [_live("fix_ v1_2")]) == []
     assert len(arch.reconcile(events, panes, [_live("fix_ v1_3")])) == 1
+
+
+@pytest.mark.parametrize("name", [None, 7])
+def test_a_damaged_row_does_not_stop_the_others(stores, name):
+    events, panes = stores
+    for id, called in (("bad", name), ("ended", "work")):
+        events.append({"event": "created", "id": id, "name": called, "cwd": "/w"})
+    gone = arch.reconcile(events, panes, [_live("another")])
+    assert "ended" in {event["id"] for event in gone}

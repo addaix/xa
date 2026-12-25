@@ -567,11 +567,10 @@ def prepare_spawn(
     panes = panes or pn.TmuxPanes(binary=tmux_bin)
     address = panes.create(name, command=shell_cmd)
     pane_log = pane_log_path or ctx_pane_log
-    locate = getattr(panes, "locate", None)
-    ref = locate(address) if pane_log and locate else address.ref
-    if ref is None:  # over already: there is nothing to log
-        pane_log = None
+    made = getattr(address, "made", None)
     if pane_log is not None:
+        # by tmux's own id: a name may be written otherwise, or read as another target
+        ref = made[1] if made else address.ref
         try:
             pane_log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             panes.stream_to_file(ref, pane_log)
@@ -588,7 +587,7 @@ def prepare_spawn(
                 pane_log=pane_log,
                 tmux_bin=tmux_bin,
                 claude_home=claude_home,
-                made=getattr(address, "made", None),
+                made=made,
             )
         if pane_store is not None:  # a listing does this too, where there is one
             from xa.archive import limit_pane_logs  # local import to avoid cycle

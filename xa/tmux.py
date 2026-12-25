@@ -232,8 +232,8 @@ def session_made(
 
 
 def names_for(name: str) -> tuple[str, ...]:
-    """What tmux may call a session that was to be called ``name``: that, or, as many a
-    version writes it, with ``_`` for each ``.`` and ``:``.
+    """What tmux may call a session that was to be called ``name``: that, or, as
+    versions 3.2 to 3.6 write it, with ``_`` for each ``.`` and ``:``.
 
     >>> names_for('api.v1'), names_for('api')
     (('api.v1', 'api_v1'), ('api',))
