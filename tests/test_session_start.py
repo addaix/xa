@@ -35,6 +35,7 @@ OTHERS = {
     **{
         name: "value-other"
         for name in (
+            "ANTHROPIC_BASE_URL",
             "ANTHROPIC_CUSTOM_HEADERS",
             "ANTHROPIC_CONFIG_DIR",
             "ANTHROPIC_AWS_API_KEY",

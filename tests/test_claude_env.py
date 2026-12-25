@@ -148,6 +148,10 @@ def test_another_accounts_ant_profile_does_not_follow_a_switch() -> None:
         "ANTHROPIC_IDENTITY_TOKEN",
         "ANTHROPIC_IDENTITY_TOKEN_FILE",
         "ANTHROPIC_FEDERATION_RULE_ID",
+        "ANTHROPIC_AWS_API_KEY",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "ANTHROPIC_BASE_URL",
     ],
 )
 def test_a_name_that_says_whose_a_session_is_goes_on_a_switch_only(name) -> None:
