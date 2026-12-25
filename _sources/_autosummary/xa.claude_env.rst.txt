@@ -32,6 +32,7 @@ xa.claude\_env
       foreign_credentials
       permission_args
       resume_permission
+      same_home
    
    .. rubric:: Classes
 

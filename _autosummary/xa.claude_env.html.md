@@ -51,6 +51,7 @@ derivation notes it keeps; crowsnest is to import it from here.
 | [`foreign_credentials`](#xa.claude_env.foreign_credentials)(home, \*[, environ])           | The names of [`CREDENTIAL_VARS`](#xa.claude_env.CREDENTIAL_VARS) that `environ` (default `os.environ`) holds for another account than `home`'s: none when `environ`'s own home is `home`. |
 | [`permission_args`](#xa.claude_env.permission_args)(mode, \*[, allow_bypass])          | The flags that start claude in permission `mode` (`''`/`None`: none).                                                                                                                                  |
 | [`resume_permission`](#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])    | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.                                                                                                                            |
+| [`same_home`](#xa.claude_env.same_home)(home, other)                             | Whether two paths name the home of one account: one folder, by whatever link, and once it is there, on a disk that does not tell letter case apart, in whatever case.                                  |
 
 ### Classes
 
@@ -395,3 +396,16 @@ would refuse it at startup, invisibly, behind tmux.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.claude_env.same_home(home, other)
+
+Whether two paths name the home of one account: one folder, by whatever link, and
+once it is there, on a disk that does not tell letter case apart, in whatever case.
+
+```pycon
+>>> same_home('/h/a', '/h/b/../a'), same_home('/h/a', '/h/b')
+(True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

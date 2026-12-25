@@ -691,6 +691,31 @@
     <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
 
 
+<span class="c1">#: What Windows gives as the number of a folder that it may not open, or that has none of</span>
+<span class="c1">#: its own (64 and 128 bits): two such folders are not one.</span>
+<span class="n">_NO_INODE</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="o">**</span><span class="mi">64</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="o">**</span><span class="mi">128</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="same_home">
+<a class="viewcode-back" href="../../_autosummary/xa.claude_env.html#xa.claude_env.same_home">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">same_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether two paths name the home of one account: one folder, by whatever link, and</span>
+<span class="sd">    once it is there, on a disk that does not tell letter case apart, in whatever case.</span>
+
+<span class="sd">    &gt;&gt;&gt; same_home('/h/a', '/h/b/../a'), same_home('/h/a', '/h/b')</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    """</span>
+    <span class="n">home</span><span class="p">,</span> <span class="n">other</span> <span class="o">=</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">home</span> <span class="o">==</span> <span class="n">other</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">stat</span><span class="p">(</span><span class="n">home</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">stat</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># one is not there yet</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">a</span><span class="o">.</span><span class="n">st_ino</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_NO_INODE</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">samestat</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="foreign_credentials">
 <a class="viewcode-back" href="../../_autosummary/xa.claude_env.html#xa.claude_env.foreign_credentials">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">foreign_credentials</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -707,7 +732,7 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="n">held</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">same</span> <span class="o">=</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">==</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">)</span>
+        <span class="n">same</span> <span class="o">=</span> <span class="n">same_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>  <span class="c1"># a "~name" nobody has, links in a circle</span>
         <span class="n">same</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">return</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">same</span> <span class="k">else</span> <span class="n">held</span></div>
@@ -748,14 +773,13 @@
     <span class="k">if</span> <span class="n">home</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">env</span>
     <span class="n">env</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">XA_HOME_VAR</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="n">target</span> <span class="o">=</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">target</span> <span class="o">!=</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">same_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">):</span>
         <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_PROFILE_VAR</span><span class="p">,</span> <span class="o">*</span><span class="n">CREDENTIAL_VARS</span><span class="p">):</span>
             <span class="n">env</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">target</span> <span class="o">==</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">DFLT_HOME</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">same_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">DFLT_HOME</span><span class="p">):</span>
         <span class="n">env</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">env</span><span class="p">[</span><span class="n">HOME_ENV_VAR</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
+        <span class="n">env</span><span class="p">[</span><span class="n">HOME_ENV_VAR</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">_resolved</span><span class="p">(</span><span class="n">home</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">env</span></div>
 
 
@@ -943,9 +967,7 @@
 <span class="sd">    ['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']</span>
 <span class="sd">    """</span>
     <span class="n">known</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
-    <span class="n">switch</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">known</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_resolved</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="o">!=</span> <span class="n">_resolved</span><span class="p">(</span>
-        <span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span>
-    <span class="p">)</span>
+    <span class="n">switch</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">known</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">same_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HOME_ENV_VAR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_HOME</span><span class="p">)</span>
     <span class="n">tokens</span> <span class="o">=</span> <span class="n">env_prefix</span><span class="p">(</span>
         <span class="n">child_env</span><span class="p">(</span><span class="n">environ</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">),</span>
         <span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">,</span>
@@ -986,7 +1008,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=8a47a6c3"></script>
+</div><script src="../../_static/documentation_options.js?v=28305784"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

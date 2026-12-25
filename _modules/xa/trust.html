@@ -297,6 +297,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_fs</span> <span class="k">as</span> <span class="n">cfs</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xa.claude_env</span><span class="w"> </span><span class="kn">import</span> <span class="n">same_home</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"claude_config_path"</span><span class="p">,</span> <span class="s2">"preseed_trust"</span><span class="p">,</span> <span class="s2">"TrustConfigError"</span><span class="p">]</span>
 
@@ -309,7 +310,8 @@
 <div class="viewcode-block" id="TrustConfigError">
 <a class="viewcode-back" href="../../_autosummary/xa.trust.html#xa.trust.TrustConfigError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrustConfigError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""The account's config file cannot be edited safely (not a JSON object, unreadable)."""</span></div>
+<span class="w">    </span><span class="sd">"""The account's config file cannot be edited safely (not a JSON object, unreadable), or</span>
+<span class="sd">    cannot be written."""</span></div>
 
 
 
@@ -321,7 +323,10 @@
 <span class="w">    </span><span class="sd">"""Where Claude Code keeps its global config for the account at ``claude_home``.</span>
 
 <span class="sd">    The default account's file is ``~/.claude.json`` (beside ``~/.claude``); any other</span>
-<span class="sd">    ``CLAUDE_CONFIG_DIR`` holds it inside (``&lt;dir&gt;/.claude.json``).</span>
+<span class="sd">    ``CLAUDE_CONFIG_DIR`` holds it inside (``&lt;dir&gt;/.claude.json``). The default home is</span>
+<span class="sd">    the default one by whatever path it is given (:func:`xa.claude_env.same_home`), as it</span>
+<span class="sd">    is for the session that reads the file. Raises ``RuntimeError`` or ``ValueError`` for a</span>
+<span class="sd">    path that names no folder ("~name" nobody has).</span>
 
 <span class="sd">    &gt;&gt;&gt; from pathlib import Path</span>
 <span class="sd">    &gt;&gt;&gt; claude_config_path(Path('/h/.claude'), default_home=Path('/h/.claude'))</span>
@@ -329,9 +334,10 @@
 <span class="sd">    &gt;&gt;&gt; claude_config_path(Path('/h/second'), default_home=Path('/h/.claude'))</span>
 <span class="sd">    PosixPath('/h/second/.claude.json')</span>
 <span class="sd">    """</span>
-    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">)</span> <span class="k">if</span> <span class="n">claude_home</span> <span class="k">else</span> <span class="n">cfs</span><span class="o">.</span><span class="n">default_claude_home</span><span class="p">()</span>
+    <span class="c1"># where links lead, as for the session: the folder may not be there yet</span>
+    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span> <span class="ow">or</span> <span class="n">cfs</span><span class="o">.</span><span class="n">default_claude_home</span><span class="p">())</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
     <span class="n">default</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">default_home</span><span class="p">)</span> <span class="k">if</span> <span class="n">default_home</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".claude"</span>
-    <span class="k">return</span> <span class="n">default</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="n">CONFIG_NAME</span> <span class="k">if</span> <span class="n">home</span> <span class="o">==</span> <span class="n">default</span> <span class="k">else</span> <span class="n">home</span> <span class="o">/</span> <span class="n">CONFIG_NAME</span></div>
+    <span class="k">return</span> <span class="p">(</span><span class="n">default</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="n">same_home</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span> <span class="k">else</span> <span class="n">home</span><span class="p">)</span> <span class="o">/</span> <span class="n">CONFIG_NAME</span></div>
 
 
 
@@ -376,7 +382,10 @@
     <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">TRUST_KEY</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="n">entry</span><span class="p">[</span><span class="n">TRUST_KEY</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">_atomic_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">_atomic_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">TrustConfigError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot write </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
     <span class="k">return</span> <span class="kc">True</span></div>
 
 
@@ -427,7 +436,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=8a47a6c3"></script>
+</div><script src="../../_static/documentation_options.js?v=28305784"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

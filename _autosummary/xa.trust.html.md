@@ -33,21 +33,25 @@ False
 
 ### Exceptions
 
-| [`TrustConfigError`](#xa.trust.TrustConfigError)   | The account's config file cannot be edited safely (not a JSON object, unreadable).   |
-|---------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`TrustConfigError`](#xa.trust.TrustConfigError)   | The account's config file cannot be edited safely (not a JSON object, unreadable), or cannot be written.   |
+|---------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
 
 ### *exception* xa.trust.TrustConfigError
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
-The account’s config file cannot be edited safely (not a JSON object, unreadable).
+The account’s config file cannot be edited safely (not a JSON object, unreadable), or
+cannot be written.
 
 ### xa.trust.claude_config_path(claude_home=None, `*`, default_home=None)
 
 Where Claude Code keeps its global config for the account at `claude_home`.
 
 The default account’s file is `~/.claude.json` (beside `~/.claude`); any other
-`CLAUDE_CONFIG_DIR` holds it inside (`<dir>/.claude.json`).
+`CLAUDE_CONFIG_DIR` holds it inside (`<dir>/.claude.json`). The default home is
+the default one by whatever path it is given ([`xa.claude_env.same_home()`](xa.claude_env.html.md#xa.claude_env.same_home)), as it
+is for the session that reads the file. Raises `RuntimeError` or `ValueError` for a
+path that names no folder (“~name” nobody has).
 
 ```pycon
 >>> from pathlib import Path

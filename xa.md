@@ -1,4 +1,4 @@
-> built 2026-12-25 07:42 UTC from ea10397 (main) · xa 0.1.47. Details: build_info.json
+> built 2026-12-25 08:04 UTC from 972a440 (main) · xa 0.1.48. Details: build_info.json
 
 # index.html.md
 
@@ -1758,6 +1758,7 @@ derivation notes it keeps; crowsnest is to import it from here.
 | [`foreign_credentials`](_autosummary/xa.claude_env.html.md#xa.claude_env.foreign_credentials)(home, \*[, environ])           | The names of [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) that `environ` (default `os.environ`) holds for another account than `home`'s: none when `environ`'s own home is `home`. |
 | [`permission_args`](_autosummary/xa.claude_env.html.md#xa.claude_env.permission_args)(mode, \*[, allow_bypass])          | The flags that start claude in permission `mode` (`''`/`None`: none).                                                                                                                                  |
 | [`resume_permission`](_autosummary/xa.claude_env.html.md#xa.claude_env.resume_permission)(mode, \*, bypass_seen[, ...])    | `(mode, allow_bypass, warning)` for resuming a session last seen in `mode`.                                                                                                                            |
+| [`same_home`](_autosummary/xa.claude_env.html.md#xa.claude_env.same_home)(home, other)                             | Whether two paths name the home of one account: one folder, by whatever link, and once it is there, on a disk that does not tell letter case apart, in whatever case.                                  |
 
 ### Classes
 
@@ -2102,6 +2103,19 @@ would refuse it at startup, invisibly, behind tmux.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.claude_env.same_home(home, other)
+
+Whether two paths name the home of one account: one folder, by whatever link, and
+once it is there, on a disk that does not tell letter case apart, in whatever case.
+
+```pycon
+>>> same_home('/h/a', '/h/b/../a'), same_home('/h/a', '/h/b')
+(True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 
 # _autosummary/xa.claude_fs.html.md
@@ -5416,21 +5430,25 @@ False
 
 ### Exceptions
 
-| [`TrustConfigError`](_autosummary/xa.trust.html.md#xa.trust.TrustConfigError)   | The account's config file cannot be edited safely (not a JSON object, unreadable).   |
-|---------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`TrustConfigError`](_autosummary/xa.trust.html.md#xa.trust.TrustConfigError)   | The account's config file cannot be edited safely (not a JSON object, unreadable), or cannot be written.   |
+|---------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
 
 ### *exception* xa.trust.TrustConfigError
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
-The account’s config file cannot be edited safely (not a JSON object, unreadable).
+The account’s config file cannot be edited safely (not a JSON object, unreadable), or
+cannot be written.
 
 ### xa.trust.claude_config_path(claude_home=None, `*`, default_home=None)
 
 Where Claude Code keeps its global config for the account at `claude_home`.
 
 The default account’s file is `~/.claude.json` (beside `~/.claude`); any other
-`CLAUDE_CONFIG_DIR` holds it inside (`<dir>/.claude.json`).
+`CLAUDE_CONFIG_DIR` holds it inside (`<dir>/.claude.json`). The default home is
+the default one by whatever path it is given ([`xa.claude_env.same_home()`](_autosummary/xa.claude_env.html.md#xa.claude_env.same_home)), as it
+is for the session that reads the file. Raises `RuntimeError` or `ValueError` for a
+path that names no folder (“~name” nobody has).
 
 ```pycon
 >>> from pathlib import Path
@@ -5500,7 +5518,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 07:42 UTC** from commit ea10397 on branch main, for **xa 0.1.47** (from pyproject.toml).
+This documentation was built on **2026-12-25 08:04 UTC** from commit 972a440 on branch main, for **xa 0.1.48** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5509,7 +5527,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ea10397011eeb124e62f03450e5ae2664bf3ad76 |
+| Commit              | 972a440747061f2195c235ac2da9e7d00f0c8ac2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5520,9 +5538,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51749095579                                                                   |
+| Run          | 51751970416                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ea10397011eeb124e62f03450e5ae2664bf3ad76 (in the history of the built commit) |
+| Event commit | 972a440747061f2195c235ac2da9e7d00f0c8ac2 (in the history of the built commit) |
 
 ## Tools
 
@@ -5547,13 +5565,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.47, the same as the documented version.
+Latest release: 0.1.48, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout ea10397011eeb124e62f03450e5ae2664bf3ad76
+git checkout 972a440747061f2195c235ac2da9e7d00f0c8ac2
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

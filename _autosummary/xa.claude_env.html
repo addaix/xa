@@ -362,6 +362,9 @@ derivation notes it keeps; crowsnest is to import it from here.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_env.resume_permission" title="xa.claude_env.resume_permission"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume_permission</span></code></a>(mode, *, bypass_seen[, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(mode,</span> <span class="pre">allow_bypass,</span> <span class="pre">warning)</span></code> for resuming a session last seen in <code class="docutils literal notranslate"><span class="pre">mode</span></code>.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_env.same_home" title="xa.claude_env.same_home"><code class="xref py py-obj docutils literal notranslate"><span class="pre">same_home</span></code></a>(home, other)</p></td>
+<td><p>Whether two paths name the home of one account: one folder, by whatever link, and once it is there, on a disk that does not tell letter case apart, in whatever case.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -757,6 +760,22 @@ would refuse it at startup, invisibly, behind tmux.</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="xa.claude_env.same_home">
+<span class="sig-prename descclassname"><span class="pre">xa.claude_env.</span></span><span class="sig-name descname"><span class="pre">same_home</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">home</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">other</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_env.html#same_home"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.claude_env.same_home" title="Link to this definition">¶</a></dt>
+<dd><p>Whether two paths name the home of one account: one folder, by whatever link, and
+once it is there, on a disk that does not tell letter case apart, in whatever case.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">same_home</span><span class="p">(</span><span class="s1">'/h/a'</span><span class="p">,</span> <span class="s1">'/h/b/../a'</span><span class="p">),</span> <span class="n">same_home</span><span class="p">(</span><span class="s1">'/h/a'</span><span class="p">,</span> <span class="s1">'/h/b'</span><span class="p">)</span>
+<span class="go">(True, False)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article>
@@ -834,6 +853,7 @@ would refuse it at startup, invisibly, behind tmux.</p>
 <li><a class="reference internal" href="#xa.claude_env.foreign_credentials"><code class="docutils literal notranslate"><span class="pre">foreign_credentials()</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_env.permission_args"><code class="docutils literal notranslate"><span class="pre">permission_args()</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_env.resume_permission"><code class="docutils literal notranslate"><span class="pre">resume_permission()</span></code></a></li>
+<li><a class="reference internal" href="#xa.claude_env.same_home"><code class="docutils literal notranslate"><span class="pre">same_home()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -845,7 +865,7 @@ would refuse it at startup, invisibly, behind tmux.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=8a47a6c3"></script>
+</div><script src="../_static/documentation_options.js?v=28305784"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
