@@ -120,8 +120,9 @@ def _find_session(
     tables show is the answer: another machine may take a minute, or be off. A shorter
     start is compared with every host's sessions. With ``live``, one that has ended here
     is looked for on the others. A host that cannot be asked is named on stderr; what is
-    known of it is its last copy, if any. ``LookupError`` when several sessions fit, or when (``live``) one runs on several
-    hosts as different processes.
+    known of it is its last copy, if any. When this machine has none, a live one goes
+    first. ``LookupError`` when several sessions fit, or when (``live``) one runs on
+    several hosts as different processes.
     """
     here = [h for h in hosts.values() if _is_local(h)]
     s = sess.get_session(session_id, hosts=here) if here else None
@@ -129,33 +130,43 @@ def _find_session(
     if s is not None and enough and (s.state == "live" or not live):
         return s
     found = [s] if s is not None else []
+    ambiguous = None
     for host in hosts.values():
         if _is_local(host):
             continue
         try:
             s = sess.get_session(session_id, hosts=[host])
-        except sess.AmbiguousSession:
-            raise
+        except sess.AmbiguousSession as e:  # another host may have one of that very id
+            ambiguous = ambiguous or e
+            continue
         except Exception as e:  # whatever another machine answers
             print(f"warn: host '{host.name}' left out: {e!r}", file=sys.stderr)
             continue
         if (err := getattr(host, "_last_sync_error", None)) is not None:
             print(
-                f"warn: host '{host.name}' could not be read now, so its last copy was "
-                f"used: {err or 'no reason given'}",
+                f"warn: host '{host.name}' could not be read now, only its last copy, "
+                f"if there is one: {err or 'no reason given'}",
                 file=sys.stderr,
             )
         if s is not None:
             found.append(s)
-    if len(found) < 2:
+    if len(found) < 2 and not ambiguous:
         return found[0] if found else None
+    exact = [s for s in found if s.id == session_id]
+    if ambiguous and not exact:
+        raise ambiguous
+    found = exact or found
     if len(ids := {s.id for s in found}) > 1:
         shown = ", ".join(sorted(i[:12] for i in ids))
         raise LookupError(f"Ambiguous session id '{session_id}' matches: {shown}")
-    if not live:
-        return found[0]  # this machine's, however few characters were given
     running = [s for s in found if s.state == "live"]
-    if len({(s.live_pid, s.bridge_session_id) for s in running}) > 1:
+    if not live:  # this machine's, however few characters were given
+        return (
+            found[0] if _is_local(hosts.get(found[0].host)) else [*running, *found][0]
+        )
+    # one process may be seen through two hosts, and one of them not know its link yet
+    links = {s.bridge_session_id for s in running if s.bridge_session_id}
+    if len({s.live_pid for s in running}) > 1 or len(links) > 1:
         where = ", ".join(s.host for s in running)
         raise LookupError(
             f"session '{session_id}' runs on several hosts: {where} "
@@ -359,17 +370,16 @@ def _home_path(home: "Optional[str]") -> Path:
     return Path(home).expanduser() if home else cfs.DEFAULT_CLAUDE_HOME
 
 
-def _refuse_bypass_to_root(mode: "Optional[str]") -> None:
-    """Exit 2 for a bypass that claude would refuse on this machine."""
+def _bypass_refusal(mode: "Optional[str]") -> "Optional[str]":
+    """Why claude would refuse ``mode`` on this machine (a bypass, to root), else ``None``."""
     from xa import claude_env as cenv
 
-    if mode == cenv.BYPASS_MODE and cenv.bypass_refused():
-        print(
-            f"error: Claude Code refuses {cenv.BYPASS_FLAG} to root; set "
-            f"{cenv.SANDBOX_VAR}=1 where the session starts, or pick another mode.",
-            file=sys.stderr,
-        )
-        sys.exit(2)
+    if mode != cenv.BYPASS_MODE or not cenv.bypass_refused():
+        return None
+    return (
+        f"Claude Code refuses {cenv.BYPASS_FLAG} to root; set "
+        f"{cenv.SANDBOX_VAR}=1 where the session starts, or pick another mode."
+    )
 
 
 def _explicit_permission_mode(
@@ -386,8 +396,9 @@ def _explicit_permission_mode(
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
-    if here:
-        _refuse_bypass_to_root(picked)
+    if here and (why := _bypass_refusal(picked)):
+        print(f"error: {why}", file=sys.stderr)
+        sys.exit(2)
     return picked
 
 
@@ -779,8 +790,11 @@ def _resume(session_ids, hosts: "dict", *, json_out: bool = False, **opts) -> No
             print(f"error: no session matching '{session_id}'", file=sys.stderr)
             failed = True
             continue
-        if _is_local(hosts.get(s.host)):
-            _refuse_bypass_to_root(opts.get("permission_mode"))
+        why = _bypass_refusal(opts.get("permission_mode"))
+        if why and _is_local(hosts.get(s.host)):
+            print(f"error: {why}", file=sys.stderr)
+            failed = True
+            continue
         try:
             result = sess.resume(s, hosts=hosts, **_archive_stores(), **opts)
         except (ValueError, FileNotFoundError, RuntimeError) as e:
@@ -788,7 +802,7 @@ def _resume(session_ids, hosts: "dict", *, json_out: bool = False, **opts) -> No
             failed = True
             continue
         if json_out:
-            print(json.dumps(asdict(result), default=str))
+            print(json.dumps({**asdict(result), "host": s.host}, default=str))
             continue
         print(f"name:            {result.name}")
         if not _is_local(hosts.get(s.host)):
@@ -949,8 +963,10 @@ def _kill(session_id: str, hosts: "dict") -> None:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
     if s is None or s.state != "live":
+        copied = any(getattr(h, "kind", None) == "ssh" for h in hosts.values())
+        again = " (`xa sync --force` reads the SSH hosts again)" if copied else ""
         print(
-            f"error: no live session matching '{session_id}'",
+            f"error: no live session matching '{session_id}'{again}",
             file=sys.stderr,
         )
         sys.exit(1)

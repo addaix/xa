@@ -420,12 +420,15 @@ def _not_passed_on(session: Session, opts: Mapping) -> list[str]:
     if path is None or not Path(path).is_file():
         return []
     facts = cfs.launch_facts(Path(path))
-    mode = "bypassPermissions" if facts.bypass_seen else facts.permission_mode
+    mode = facts.permission_mode if facts.permission_mode != "default" else None
     had = {"model": facts.model, "permission_mode": mode}
     lost = [f"{k}={v}" for k, v in had.items() if v and opts.get(k) is None]
-    if lost and lost != ["permission_mode=default"]:
-        return [f"resumed without what its transcript had: {', '.join(lost)}"]
-    return []
+    asked = opts.get("permission_mode") is not None or opts.get("allow_bypass")
+    if facts.bypass_seen and mode != "bypassPermissions" and not asked:
+        lost.append("the bypass mode allowed")
+    if not lost:
+        return []
+    return [f"resumed without what its transcript had: {', '.join(lost)}"]
 
 
 def launch_opts(

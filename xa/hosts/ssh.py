@@ -64,7 +64,7 @@ for start in
 do [ -n "$start" ] && says '"procStart": *"?'"$start"'(["},]|$)' && same=1; done;
 [ "$same" ] || refuse "nothing shows that the process $2 is still the recorded one";
 else
-name="$(ps -p "$2" -o comm=)";
+name="$(ps -p "$2" -o comm= 2>/dev/null)";
 case "${name##*/}" in claude|claude.exe) ;;
 *) refuse "nothing shows that the process $2 is still a claude";; esac;
 fi;

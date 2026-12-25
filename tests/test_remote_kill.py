@@ -205,10 +205,13 @@ def test_an_ssh_kill_reads_the_records_of_the_configured_account(devbox, tmp_pat
 
 
 @needs_sh
+@pytest.mark.parametrize("says", [{}, {"procStart": None}])
 @pytest.mark.parametrize(
     "name, is_claude", [("claude", True), ("claude.exe", True), ("claude-helper", False)]
 )
-def test_an_ssh_kill_knows_an_older_claude_by_its_name(devbox, tmp_path, name, is_claude):
+def test_an_ssh_kill_knows_an_older_claude_by_its_name(
+    devbox, tmp_path, name, is_claude, says
+):
     """Its record does not say when it started."""
     program = tmp_path / name
     shutil.copy(os.path.realpath(shutil.which("sh")), program)
@@ -218,7 +221,8 @@ def test_an_ssh_kill_knows_an_older_claude_by_its_name(devbox, tmp_path, name, i
         if process.poll() is not None:
             pytest.skip("a copy of the shell does not run here")
         run = devbox.run(pid=process.pid)
-        run.record.rename(run.record.with_name(f"{process.pid}.json"))
+        row = {**json.loads(run.record.read_text()), **says}
+        run.record.with_name(f"{process.pid}.json").write_text(json.dumps(row))
         session = replace(run.session, live_pid=process.pid)
         if is_claude:
             sess.kill_session(session, hosts={"dev": devbox.host})
@@ -334,6 +338,20 @@ def test_an_ssh_resume_names_what_it_does_not_bring_back(tmp_path, monkeypatch):
     lost = "its transcript had: model=claude-opus-5-6, permission_mode=bypassPermissions"
     assert lost in resume()
     assert "transcript had" not in resume(model="opus", permission_mode="plan")
+    for last, lost in [("plan", "permission_mode=plan, the bypass"), ("default", "the bypass")]:
+        rows[1]["permissionMode"] = last
+        transcript.write_text("".join(json.dumps(r) + "\n" for r in [*rows, rows[1]]))
+        assert f"had: {lost} mode allowed" in resume(model="opus")
+    assert "transcript had" not in resume(model="opus", allow_bypass=True)
+    transcript.write_text(json.dumps({**rows[1], "permissionMode": "default"}) + "\n")
+    assert "transcript had" not in resume()
+
+
+def test_a_session_without_a_folder_needs_one_except_on_a_server(tmp_path):
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path)
+    session = _session("a-b", host="dev", state="transcript_only", cwd=None)
+    with pytest.raises(ValueError, match="pass cwd="):
+        sess.resume(session, hosts={"dev": host})
 
 
 def test_an_ssh_start_without_an_answer_is_an_error_that_xa_reports(tmp_path, monkeypatch):
@@ -396,6 +414,15 @@ def test_a_server_that_does_not_say_what_it_ended_ended_nothing(monkeypatch, ans
         sess.kill_session(_session("a-b", host="phone", pid=7), hosts={"phone": host})
 
 
+@pytest.mark.parametrize("answer", ["<html>sign in</html>", None, ""])
+def test_a_server_that_does_not_say_what_it_started_is_an_error(monkeypatch, answer):
+    monkeypatch.setattr(HTTPHost, "_request", lambda *a, **k: answer)
+    host = HTTPHost("phone", base_url="https://x.invalid")
+    for start in (host.spawn, host.resume):
+        with pytest.raises(RuntimeError, match="does not say that it started"):
+            start("a-b", cwd="/w")
+
+
 def test_a_start_is_waited_for_longer_than_the_server_waits_for_the_link(monkeypatch):
     waited = []
 
@@ -413,6 +440,9 @@ def test_a_start_is_waited_for_longer_than_the_server_waits_for_the_link(monkeyp
         with pytest.raises(RuntimeError, match="no whole answer"):
             ask()
     assert waited == [("POST", 150), ("POST", 150), ("GET", 5)]
+    with pytest.raises(RuntimeError):
+        HTTPHost("phone", base_url="https://x.invalid", timeout=300).spawn("n", cwd="/w")
+    assert waited[-1] == ("POST", 300)
 
 
 def test_a_server_resumes_a_session_whose_folder_it_did_not_say(monkeypatch):
@@ -545,10 +575,18 @@ def test_resume_passes_every_option_on_and_names_the_host(configured, capsys, mo
     passed = dict(name="n", cwd="/other", url_timeout_sec=5.0, model="opus", effort="high")
     bypass = dict(permission_mode="bypassPermissions", allow_bypass=False)
     assert dev.opts == passed | bypass
+    dev.resumed.clear()
     with pytest.raises(SystemExit) as e:  # which claude refuses to root on this machine
-        cli.resume_cmd(B, permission_mode="bypass")
-    assert e.value.code == 2 and here.resumed == []
+        cli.resume_cmd(B, A, permission_mode="bypass")
+    assert e.value.code == 1 and here.resumed == [] and dev.resumed == [A]
+    with pytest.raises(SystemExit) as e:
+        cli.resume_cmd(since_shutdown=True, permission_mode="bypass")
+    assert e.value.code == 2
+    capsys.readouterr()
+    cli.resume_cmd(A, json_out=True)
+    assert json.loads(capsys.readouterr().out)["host"] == "dev"
     cli.resume_cmd(B, permission_mode="plan", telemetry="t")
+    assert "host:" not in capsys.readouterr().out
     assert here.opts["permission_mode"] == "plan" and here.opts["telemetry"] is profile
 
 
@@ -604,6 +642,11 @@ def test_an_ssh_host_that_is_off_is_named(configured, capsys, monkeypatch, tmp_p
         cli.info_cmd(A)
     said = capsys.readouterr().err
     assert "host 'dev' could not be read now" in said and "no route to host" in said
+    monkeypatch.setattr(off, "returncode", 0)
+    with pytest.raises(SystemExit):
+        cli.kill_cmd(A)
+    said = capsys.readouterr().err
+    assert "could not be read" not in said and "`xa sync --force`" in said
 
 
 def test_one_host_with_two_sessions_of_that_start_is_no_reason_to_go_on(configured):
@@ -639,6 +682,29 @@ def test_resume_with_a_home_keeps_the_programs_of_the_config(monkeypatch, tmp_pa
     host = hosts["mine"]
     assert (host.claude_bin, host.tmux_bin) == ("my-claude", "my-tmux")
     assert host.claude_home == tmp_path != mine.claude_home
+
+
+def test_one_process_whose_link_one_host_does_not_know_yet_is_one(configured):
+    rows = _session(A, pid=7), replace(_session(A, pid=7), bridge_session_id="x")
+    dev, phone = configured(_Host("dev", rows[0]), _Host("phone", rows[1]))
+    cli.kill_cmd(A)
+    assert (dev.ended, phone.ended) == ([A], [])
+
+
+def test_the_very_id_goes_before_longer_ones(configured):
+    box, dev = configured(
+        _Host("box", _session("abc-1", pid=7), _session("abc-2", pid=8)),
+        _Host("dev", _session("abc", pid=9)),
+    )
+    cli.kill_cmd("abc")
+    assert (box.ended, dev.ended) == ([], ["abc"])
+
+
+def test_a_live_copy_goes_first_when_this_machine_has_none(configured, capsys):
+    ended = _Host("dev", _session(A, state="transcript_only"))
+    configured(ended, _Host("box", _session(A, pid=7)))
+    cli.info_cmd(A)
+    assert "host:            box" in capsys.readouterr().out
 
 
 def test_two_machines_that_gave_the_same_pid_are_two_processes(configured, capsys):

@@ -172,6 +172,10 @@ class HTTPHost:
     # actions
     # ------------------------------------------------------------------ #
 
+    def _check_started(self, body: Any) -> None:
+        if not isinstance(body, dict):
+            raise RuntimeError(f"{self.name} does not say that it started the session")
+
     def spawn(self, name: str, *, cwd: str, **opts) -> SpawnResult:
         # ``wait: true`` keeps the synchronous contract this method
         # promises (URL in the return value) now that the server defaults
@@ -188,6 +192,7 @@ class HTTPHost:
             },
             at_least=_START_TIMEOUT,
         )
+        self._check_started(body)
         return SpawnResult(
             name=body.get("name", name),
             cwd=body.get("cwd", cwd),
@@ -217,6 +222,7 @@ class HTTPHost:
             },
             at_least=_START_TIMEOUT,
         )
+        self._check_started(body)
         return SpawnResult(
             name=body.get("name", ""),
             cwd=body.get("cwd", cwd),
