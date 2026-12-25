@@ -65,7 +65,7 @@ def test_a_session_has_its_pane_log_and_record_whatever_it_is_called(
     try:
         address = start(name, "while :; do echo from-the-pane; sleep 0.2; done")
     except RuntimeError as e:
-        if "." not in name and ":" not in name:
+        if "invalid session name" not in str(e) and "bad session name" not in str(e):
             raise
         pytest.skip(f"this tmux takes no such name: {e}")
     log = panes.path_for("id-0")
