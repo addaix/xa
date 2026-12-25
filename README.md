@@ -333,7 +333,7 @@ xa pick
 
 Every command supports `--help`; every listing supports `--json-out`.
 
-**Accounts.** `spawn` and `resume` take `--home <dir>` for a second Claude Code account (a non-default `CLAUDE_CONFIG_DIR`); without it xa uses `$XA_CLAUDE_HOME`, then `$CLAUDE_CONFIG_DIR`, then `~/.claude`. The pane runs claude under that account whatever the tmux server's own environment holds: the command unsets every inherited session marker and either states `CLAUDE_CONFIG_DIR` or unsets it for the default home.
+**Accounts.** `spawn` and `resume` take `--home <dir>` for a second Claude Code account (a non-default `CLAUDE_CONFIG_DIR`); without it xa uses `$XA_CLAUDE_HOME`, then `$CLAUDE_CONFIG_DIR`, then `~/.claude`. The pane runs claude under that account whatever the tmux server's own environment holds: the command unsets every inherited session marker and `$XA_CLAUDE_HOME`, and either states `CLAUDE_CONFIG_DIR` or, for the default home, unsets it and states `HOME`. An SSH host does the same with its `remote_claude_home`, and leaves no token or key of the remote tmux server's environment to the session: it signs in as that home does.
 
 **After a reboot.** `xa resume --since-shutdown` is a dry run: it lists the transcripts whose last write landed at the last shutdown (from `last`), with the model and permission mode each will come back in. `--apply` starts them, all at once, and reports a verdict per session (`connected`, `needs_trust` for a folder the account has not trusted, `needs_login`, ...). Sessions already running, or resumed since boot, are never listed, so running it twice starts nothing twice.
 
