@@ -13,6 +13,7 @@ anything.
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import secrets
 import shlex
@@ -78,8 +79,17 @@ ALL_FLAGS = frozenset(
         "--model",
         "--effort",
         "--remote-control",
+        "--settings",
     }
 )
+
+#: What a session is started with that is to have no remote-control link: it stands above
+#: the user's own settings, for this one session, and below an organisation's managed ones.
+NO_REMOTE_CONTROL = json.dumps({"remoteControlAtStartup": False})
+
+#: How long, once claude has said which session it is, one that is to have no link is
+#: watched for one.
+UNASKED_LINK_SEC = 5.0
 
 
 def supported_cli_flags(
@@ -177,13 +187,16 @@ def _claude_argv(
     permission_mode: Optional[str] = None,
     allow_bypass: bool = False,
     remote_control: bool = False,
+    no_remote_control: bool = False,
     prompt: Optional[str] = None,
 ) -> tuple[list[str], list[str]]:
     """Compose the claude invocation from what the binary supports.
 
     Returns ``(argv, skipped)`` where ``skipped`` lists requested flags the
     binary does not advertise. ``--remote-control`` goes last and bare so
-    its optional value can never swallow a following argument.
+    its optional value can never swallow a following argument. ``no_remote_control``
+    turns it off for this session (:data:`NO_REMOTE_CONTROL`); with neither, the host's
+    own setting decides.
 
     ``permission_mode`` / ``allow_bypass`` become
     :func:`xa.claude_env.permission_args` (``'bypassPermissions'`` is
@@ -230,6 +243,11 @@ def _claude_argv(
             argv.append("--remote-control")
         else:
             skipped.append("--remote-control")
+    elif no_remote_control:
+        if "--settings" in supported:
+            argv += ["--settings", NO_REMOTE_CONTROL]
+        else:
+            skipped.append("--settings")
     if prompt:
         argv += ["--", prompt]
     return argv, skipped
@@ -350,11 +368,13 @@ def wait_for_bridge_url(
     poll_sec: float = 0.5,
     panes: Optional["pn.PaneProvider"] = None,
     locate: Optional[Callable[[], Optional[str]]] = None,
+    give_up: Optional[Callable[[], bool]] = None,
 ) -> tuple[Optional[str], Optional[UrlSource]]:
     """Poll the ephemeral session file until a bridge URL appears or the deadline passes.
 
     ``locate`` is asked before each look what reaches the pane now (default:
     ``session_name`` throughout); its ``None``, the session is over, ends the wait.
+    ``give_up`` is asked after each look that found no URL; ``True`` ends the wait too.
 
     Nothing is typed into the pane. Claude Code connects Remote Control by
     itself — from the ``--remote-control`` flag :func:`_claude_argv` passes,
@@ -379,7 +399,7 @@ def wait_for_bridge_url(
         )
         if url:
             return url, src
-        if time.time() >= deadline:
+        if time.time() >= deadline or (give_up and give_up()):
             return None, None
         time.sleep(poll_sec)
 
@@ -435,6 +455,9 @@ class PendingSpawn:
     # The provider that made the pane, so the handshake reads it the same way
     # (``None``: tmux).
     panes: Optional["pn.PaneProvider"] = None
+    # Whether a link is asked for. ``False``: Remote Control is off for this session, so
+    # there is little to wait for; ``None``: none is asked for, but one may come.
+    remote_control: Optional[bool] = True
 
 
 def launch_command(
@@ -522,7 +545,10 @@ def prepare_spawn(
     asks for Remote Control now — a documented CLI flag, not a keystroke
     sent at a TUI. On a claude too old to advertise it, the host's
     ``remoteControlAtStartup`` setting is the remaining path, so the
-    warning says so rather than falling back to typing.
+    warning says so rather than falling back to typing. ``False`` turns Remote
+    Control off for this session, whatever the user's settings say
+    (:data:`NO_REMOTE_CONTROL`). Whether a resumed session that had a link then stays
+    without one is not in Claude Code's docs.
 
     ``claude_home`` is also the session's *account*: the pane runs claude
     under it (:func:`account_env_tokens`), whatever the tmux server's own
@@ -552,6 +578,7 @@ def prepare_spawn(
         permission_mode=permission_mode,
         allow_bypass=allow_bypass,
         remote_control=auto_remote_control,
+        no_remote_control=not auto_remote_control,
         prompt=prompt,
     )
     shell_cmd = launch_command(
@@ -628,6 +655,20 @@ def prepare_spawn(
                 "~/.claude/settings.json — the session will not be reachable "
                 "from claude.ai. Update claude, or turn that setting on."
             )
+    remote_control: Optional[bool] = auto_remote_control
+    if "--settings" in skipped:
+        at_startup = cfs.remote_control_at_startup(claude_home=claude_home)
+        if at_startup is not False:
+            remote_control = None
+            warnings.append(
+                "Installed claude is not seen to take --settings, so xa cannot turn Remote "
+                "Control off for this session: "
+                + (
+                    'this host\'s "remoteControlAtStartup" setting turns it on.'
+                    if at_startup
+                    else "it gets a link if this host turns it on at startup."
+                )
+            )
     warning = " ".join(warnings) if warnings else None
     return PendingSpawn(
         name=name,
@@ -639,6 +680,7 @@ def prepare_spawn(
         archive_ctx=ctx,
         address=address,
         panes=explicit_panes,
+        remote_control=remote_control,
     )
 
 
@@ -652,6 +694,10 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     The URL wait, the pid walk and the failure diagnosis read the pane through the
     provider that made it (``pending.panes``; tmux when absent), by the address's own
     reference: a tmux session name, an iTerm session id.
+
+    A session that is to have no link is waited for until claude has said which session
+    it is, and :data:`UNASKED_LINK_SEC` more. What shows by then is reported: a link all
+    the same, a prompt it is stuck at, its end. What comes later is not seen.
     """
     panes = pending.panes
     ref = pending.address.ref if pending.address is not None else pending.name
@@ -661,39 +707,78 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     def locate() -> Optional[str]:
         return ask(pending.address) if ask and pending.address is not None else ref
 
+    def look() -> tuple[Optional[str], Optional[int], dict]:
+        now = locate()
+        pid = (
+            find_claude_pid(now, tmux_bin=pending.tmux_bin, **_with(panes))
+            if now
+            else None
+        )
+        data = (
+            cfs.read_ephemeral_session(pid, claude_home=pending.claude_home)
+            if pid is not None
+            else None
+        )
+        return now, pid, data or {}
+
+    seen: dict = {}
+    until: Optional[float] = None
+
+    def no_link_to_expect() -> bool:
+        nonlocal seen, until
+        if until is None:
+            _, _, seen = look()
+            if seen.get("sessionId"):
+                until = time.time() + UNASKED_LINK_SEC
+        return until is not None and time.time() >= until
+
+    asked = bool(pending.remote_control)
     url, src = wait_for_bridge_url(
         ref,
         claude_home=pending.claude_home,
         tmux_bin=pending.tmux_bin,
         deadline=pending.deadline,
         locate=locate,
+        **({"give_up": no_link_to_expect} if pending.remote_control is False else {}),
         **_with(panes),
     )
-    now = locate()
-    claude_pid = (
-        find_claude_pid(now, tmux_bin=pending.tmux_bin, **_with(panes)) if now else None
-    )
-    data = (
-        cfs.read_ephemeral_session(claude_pid, claude_home=pending.claude_home)
-        if claude_pid is not None
-        else None
-    )
+    now, claude_pid, data = look()
+    data = data or seen
+    running = bool(data.get("sessionId"))
     warnings = [pending.warning] if pending.warning else []
     attention: Optional[str] = None
-    if not url and now is None:
+    if url and not asked:
+        if pending.remote_control is False:  # else the first warning says it
+            warnings.append(
+                "There is a remote-control URL though none was asked for: the settings of "
+                "this host may turn Remote Control on (managed ones outrank what xa passes)."
+            )
+    elif not url and now is None:
+        before = "remote-control URL" if asked else None if running else "session id"
         warnings.append(
-            f"The session {pending.name!r} ended before it had a remote-control URL: "
-            "run claude in that folder to see what it says."
+            f"The session {pending.name!r} ended"
+            + (f" before it had a {before}" if before else "")
+            + ": run claude in that folder to see what it says."
         )
     elif not url:
+        from xa import revive as rv  # local import: revive imports this module
+
         # One capture, once the wait is over — not a scrape every poll.
         attention, hint = diagnose_bridgeless(
             now, claude_pid=claude_pid, tmux_bin=pending.tmux_bin, **_with(panes)
         )
-        warnings.append(
-            hint
-            or "Session created but no remote-control URL detected yet — try refreshing."
-        )
+        # a first message may quote what the other verdicts go by
+        if asked or attention in rv.BLOCKED_ON_HUMAN | {rv.NO_CLAUDE}:
+            warnings.append(
+                hint
+                or "Session created but no remote-control URL detected yet — try refreshing."
+            )
+        else:  # only that it has no link, as was asked
+            attention = None
+            if not running:
+                warnings.append(
+                    "Session created, but claude has not said yet which session it is."
+                )
     result = SpawnResult(
         name=pending.name,
         cwd=pending.cwd,
