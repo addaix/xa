@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import time
@@ -46,3 +47,71 @@ def test_push_mirrors_live_sessions_and_drops_ended_ones(tmp_path):
     assert (hub / "projects" / "-w" / "live-a.jsonl").read_text() == '{"x": 1}\n'
     assert not (hub / "projects" / "-w" / "dead-b.jsonl").exists()
     assert time.time() - os.stat(hub / MIRROR_STAMP).st_mtime < 60
+
+
+def _hub(tmp_path):
+    """``run`` for :func:`xa.push.push`, with a folder here as the hub's home; it keeps the
+    commands in ``run.sent``."""
+    home = tmp_path / "hub home"
+    home.mkdir()
+
+    def run(argv, **_):
+        run.sent.append(argv)
+        if argv[0] == "ssh":
+            argv = ["sh", "-c", argv[-1]]
+        else:
+            argv = [a.replace("hub:", "") for a in argv if a not in ("-e", "ssh")]
+        return subprocess.run(argv, cwd=home, capture_output=True, text=True)
+
+    run.sent, run.projects = [], home / ".cache/xa/remotes/mac/projects"
+    return run
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync (not on Windows runners)")
+def test_push_prunes_old_transcripts_of_ended_sessions_only(tmp_path, monkeypatch):
+    """Real rsync and find: a live session keeps its transcript, however long it was idle."""
+    from types import SimpleNamespace
+
+    from xa import push as module
+
+    home = _home(tmp_path)
+    alive = {111}
+    listed = module.live_records
+    monkeypatch.setattr(module, "live_records", lambda h: listed(h, is_alive=alive.__contains__))
+    old = time.time() - 30 * 86400
+    idle = home / "projects" / "-w" / "live-a.jsonl"
+    os.utime(idle, (old, old))
+    run = _hub(tmp_path)
+    host = SimpleNamespace(_target="hub", rsync_bin="rsync", ssh_bin="ssh")
+    push = lambda: module.push(host, as_name="mac", home=home, run=run)
+    there = lambda: sorted(p.name for p in run.projects.rglob("*.jsonl"))
+
+    ended = run.projects / "-w"
+    ended.mkdir(parents=True)
+    for name, age in [("ended-old", 30), ("ended-new", 2)]:
+        (ended / f"{name}.jsonl").write_text("{}\n")
+        os.utime(ended / f"{name}.jsonl", (time.time() - age * 86400,) * 2)
+    push()
+    assert there() == ["ended-new.jsonl", "live-a.jsonl"]
+
+    idle.rename(home / "elsewhere.jsonl")  # not found here for now: it is live all the same
+    push()
+    assert there() == ["ended-new.jsonl", "live-a.jsonl"]
+
+    alive.clear()
+    push()
+    assert there() == ["ended-new.jsonl"]
+
+
+def test_the_prune_names_each_live_transcript_as_one_word(tmp_path):
+    home = _home(tmp_path)
+    odd = "a'b $(c)"
+    (home / "sessions" / "333.json").write_text(json.dumps({"sessionId": odd}))
+    records = list(live_records(home, is_alive=lambda pid: pid in (111, 333)))
+    *_, (_, _, prune) = push_commands(
+        records, home=home, target="hub", dest="d", staging=tmp_path / "stage"
+    )
+    words = shlex.split(prune.removesuffix(" 2>/dev/null; true"))
+    assert words == ["find", "d/projects", "-name", "*.jsonl", "-mtime", "+7"] + [
+        "!", "-name", f"{odd}.jsonl", "!", "-name", "live-a.jsonl", "-delete"
+    ]  # fmt: skip

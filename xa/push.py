@@ -12,8 +12,8 @@ laptop behind NAT can reach a server but not the reverse, so the server cannot p
 
 A reader on the hub (crowsnest, a home with ``liveness = "mirror"``) counts every record in
 it as live while the stamp is fresh, so an idle session still shows and a machine that
-stops pushing drops out. Transcripts of ended sessions are pruned on the hub after
-``keep_days``.
+stops pushing drops out. Transcripts of ended sessions are pruned on the hub once their
+last write is ``keep_days`` old; a live session's stays, however long it has been idle.
 """
 
 from __future__ import annotations
@@ -37,10 +37,12 @@ DFLT_KEEP_DAYS = 7
 
 @dataclass(frozen=True)
 class LiveRecord:
-    """One registry record whose process is alive here, and its transcript (if found)."""
+    """One registry record whose process is alive here, its transcript (if found) and the
+    id of its session (``""`` when it names none)."""
 
     record: Path
     transcript: Path | None
+    session_id: str
 
 
 def _pid_alive(pid: int) -> bool:
@@ -69,7 +71,7 @@ def live_records(
         except (OSError, ValueError):
             continue
         hits = sorted((root / "projects").glob(f"*/{sid}.jsonl")) if sid else []
-        yield LiveRecord(path, hits[0] if hits else None)
+        yield LiveRecord(path, hits[0] if hits else None, sid)
 
 
 def _rsync(rsync_bin: str, ssh_bin: str, *args: str) -> list[str]:
@@ -101,14 +103,17 @@ def push_commands(
         "".join(f"{r.transcript.relative_to(home)}\n" for r in records if r.transcript)
     )
     q = shlex.quote
+    # its mtime is the last write here, which may be long ago for a session that runs on
+    live = sorted({r.session_id for r in records if r.session_id})
+    keep = "".join(f" ! -name {q(f'{sid}.jsonl')}" for sid in live)
+    prune = f"-name '*.jsonl' -mtime +{int(keep_days)}{keep} -delete"
     return [
         [ssh_bin, target, f"mkdir -p {q(dest)}/sessions {q(dest)}/projects"],
         # Transcripts only grow; --append-verify sends the new tail, checked.
         _rsync(rsync_bin, ssh_bin, "--append-verify", f"--files-from={files}", f"{home}/", f"{target}:{dest}/"),
         # The registry mirrors exactly what is live; projects/ is protected from --delete.
         _rsync(rsync_bin, ssh_bin, "--delete", "--filter=P projects/***", f"{staging}/", f"{target}:{dest}/"),
-        [ssh_bin, target,
-         f"find {q(dest)}/projects -name '*.jsonl' -mtime +{int(keep_days)} -delete 2>/dev/null; true"],
+        [ssh_bin, target, f"find {q(dest)}/projects {prune} 2>/dev/null; true"],
     ]  # fmt: skip
 
 
