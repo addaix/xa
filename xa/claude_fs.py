@@ -835,10 +835,9 @@ def _model_family(model: Optional[str]) -> Optional[str]:
 def account_default_model(*, claude_home: Path = DEFAULT_CLAUDE_HOME) -> Optional[str]:
     """The ``model`` the account's ``settings.json`` sets, or ``None``."""
     try:
-        value = json.loads((Path(claude_home) / "settings.json").read_text()).get(
-            "model"
-        )
-    except (OSError, ValueError, AttributeError):
+        settings = Path(claude_home).expanduser() / "settings.json"
+        value = json.loads(settings.read_text()).get("model")
+    except (OSError, ValueError, AttributeError, RuntimeError):
         return None
     return value if isinstance(value, str) and value else None
 
