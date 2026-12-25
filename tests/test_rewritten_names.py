@@ -55,6 +55,26 @@ def start(tmp_path, stores, monkeypatch):
             tm.kill_session(address.made[1])
 
 
+@pytest.fixture
+def own_tmux(tmp_path, monkeypatch):
+    """A tmux server of the test's own, so that it can end."""
+    binary = tmp_path / "tmux-of-its-own"
+    binary.write_text(f'#!/bin/sh\nexec tmux -L xa-test-{uuid.uuid4().hex[:8]} "$@"\n')
+    binary.chmod(0o755)
+    yield str(binary)
+    tm._run([str(binary), "kill-server"])
+
+
+def _logged(log, text):
+    deadline = time.time() + 10
+    while text not in (log.read_text() if log.exists() else ""):
+        assert time.time() < deadline, "nothing was logged"
+        time.sleep(0.05)
+
+
+_SAYS = "while :; do echo from-the-pane; sleep 0.1; done"
+
+
 @needs_tmux
 @pytest.mark.parametrize("name", ["{} fix: login", "{}.v1", "${}", "{}"])
 def test_a_session_has_its_pane_log_and_record_whatever_it_is_called(
@@ -96,8 +116,8 @@ class _Panes(pn.TmuxPanes):
     def create(self, name, *, command, cwd=None):
         return pn.PaneAddress("tmux", name, made=(77, "$3"))
 
-    def stream_to_file(self, ref, path):
-        self.asked_for = ref
+    def stream_made(self, made, path):
+        self.asked_for = made
         raise RuntimeError("no such session")
 
 
@@ -110,7 +130,7 @@ def test_one_that_ends_at_once_is_not_taken_for_one_of_its_rewritten_name(
     monkeypatch.setattr(tm, "list_sessions", lambda **k: [other])
     tmux = _Panes()
     start("v1.2", "true", panes=tmux)
-    assert tmux.asked_for == "$3"
+    assert tmux.asked_for == (77, "$3")
     (event,) = events
     assert (event["tmux_server_pid"], event["tmux_session_id"]) == (77, "$3")
     assert "tmux_created_ts" not in event and "pane_log" not in event
@@ -151,3 +171,107 @@ def test_a_damaged_row_does_not_stop_the_others(stores, name):
         events.append({"event": "created", "id": id, "name": called, "cwd": "/w"})
     gone = arch.reconcile(events, panes, [_live("another")])
     assert "ended" in {event["id"] for event in gone}
+
+
+@needs_tmux
+@pytest.mark.parametrize("folder", ["it's $HOME; x", "#{pid} #S", "100%Y %1c"])
+@pytest.mark.parametrize("by_id", [True, False])
+def test_a_pane_is_logged_in_a_folder_of_any_name(own_tmux, tmp_path, folder, by_id):
+    made = tm.new_session("work", command=_SAYS, binary=own_tmux)
+    log = tmp_path / folder / "a.log"
+    log.parent.mkdir()
+    if by_id:
+        tm.pipe_made_to_file(made, path=log, binary=own_tmux)
+    else:
+        tm.pipe_pane_to_file("work", path=log, binary=own_tmux)
+    _logged(log, "from-the-pane")
+
+
+@needs_tmux
+def test_a_later_server_with_the_same_ids_is_left_alone(own_tmux, tmp_path):
+    ended = tm.new_session("work", command=_SAYS, binary=own_tmux)
+    tm._run([own_tmux, "kill-server"])
+    with pytest.raises(RuntimeError):
+        tm.pipe_made_to_file(ended, path=tmp_path / "none.log", binary=own_tmux)
+    other = tm.new_session("other", command=_SAYS, binary=own_tmux)
+    assert other[1] == ended[1] and other[0] != ended[0]
+    tm.pipe_made_to_file(other, path=tmp_path / "other.log", binary=own_tmux)
+    with pytest.raises(RuntimeError, match="ended"):
+        tm.pipe_made_to_file(ended, path=tmp_path / "ended.log", binary=own_tmux)
+    size = (tmp_path / "other.log").stat().st_size
+    _logged(tmp_path / "other.log", "from-the-pane")
+    time.sleep(0.3)
+    assert (tmp_path / "other.log").stat().st_size > size  # it goes on
+    assert (tmp_path / "ended.log").read_text() == ""
+
+
+@pytest.mark.parametrize(
+    "name, ref", [("fix: login", "$7"), ("$0", "$7"), ("api.v1", "api.v1")]
+)
+def test_a_session_is_reached_by_id_where_a_target_cannot_say_its_name(
+    monkeypatch, name, ref
+):
+    """As from tmux 3.7a on, which keeps the ``:``."""
+    monkeypatch.setattr(tm, "known_sessions", lambda **k: [_live(name)])
+    tmux = pn.TmuxPanes()
+    assert tmux.locate(pn.PaneAddress("tmux", name, made=(77, "$7"))) == ref
+    assert tmux.locate(pn.PaneAddress("tmux", name, made=(78, "$7"))) is None
+
+
+def test_the_record_is_of_the_server_that_made_the_session(stores, monkeypatch):
+    events, _ = stores
+    others = [_live("other", id="$3")]
+    monkeypatch.setattr(tm, "list_sessions", lambda **k: others)
+    ccli._ArchiveCtx(events, "a").emit_created(
+        name="work", cwd="/w", pane_log=None, tmux_bin="tmux", made=(78, "$3")
+    )
+    (event,) = events
+    assert event["tmux_server_pid"] == 78 and "tmux_created_ts" not in event
+
+
+def _created(events, id, name, **known):
+    arch.append_created(events, id=id, name=name, cwd="/w", claude_bin="c", **known)
+
+
+def test_a_record_of_a_name_alone_is_not_a_session_another_record_is(stores):
+    events, panes = stores
+    _created(events, "old", "v1.2")
+    ids = dict(tmux_server_pid=77, tmux_session_id="$7", tmux_created_ts=1000)
+    _created(events, "new", "v1_2", **ids)
+    assert arch.ids_of_live(events, _live("v1_2")) == ["new"]
+    gone = arch.reconcile(events, panes, [_live("v1_2")])
+    assert [event["id"] for event in gone] == ["old"]
+
+
+def test_an_old_name_is_found_as_tmux_wrote_it(stores):
+    """A rename that is written, and not made yet."""
+    events, panes = stores
+    _created(events, "a", "v1.2", tmux_created_ts=1000)
+    arch.append_renamed(events, id="a", old_name="v1.2", name="v2.0")
+    assert arch.reconcile(events, panes, [_live("v1_2")]) == []
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"name": ["x"]},
+        {"tmux_created_ts": "x"},
+        {"tmux_created_ts": float("nan")},
+        {"tmux_created_ts": {}},
+    ],
+)
+def test_other_damage_does_not_stop_the_others_either(stores, damage):
+    events, panes = stores
+    row = {"event": "created", "id": "bad", "name": "another", "cwd": "/w"}
+    events.append({**row, **damage})
+    events.append({"event": "renamed", "id": "bad", "name": ["y"]})
+    events.append({**row, "id": "ended", "name": "work"})
+    gone = arch.reconcile(events, panes, [_live("another")])
+    assert "ended" in {event["id"] for event in gone}
+    assert arch.ids_of_live(events, _live("work")) == []
+
+
+def test_the_table_shows_a_name_that_is_a_number():
+    from xa import cli
+
+    assert cli._truncate(7, 10) == "7"

@@ -31,11 +31,12 @@ Death-reason taxonomy (most specific wins):
 from __future__ import annotations
 
 import contextlib
+import math
 import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Literal, Optional, Union
+from typing import Callable, Container, Iterable, Literal, Optional, Union
 
 from xa import claude_fs as cfs
 from xa import store as st
@@ -407,6 +408,10 @@ def _index_alive(
     return alive
 
 
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and math.isfinite(value)
+
+
 def _fold_alive(alive: dict[str, dict], ev: dict) -> None:
     """Bring ``alive`` (:func:`_index_alive`) up to date with the next event."""
     sid = ev.get("id")
@@ -414,11 +419,12 @@ def _fold_alive(alive: dict[str, dict], ev: dict) -> None:
         return
     kind = ev.get("event")
     if kind == "created":
-        alive[sid] = {
-            "name": ev.get("name"),
+        name, created = ev.get("name"), ev.get("tmux_created_ts")
+        alive[sid] = {  # a damaged row says nothing, rather than stop the others
+            "name": name if isinstance(name, str) else "",
             "old_names": (),
             "cwd": ev.get("cwd"),
-            "tmux_created_ts": ev.get("tmux_created_ts"),
+            "tmux_created_ts": created if _is_number(created) else None,
             "tmux_server_pid": ev.get("tmux_server_pid"),
             "tmux_session_id": ev.get("tmux_session_id"),
             "tmux_program": ev.get("tmux_program"),
@@ -428,7 +434,7 @@ def _fold_alive(alive: dict[str, dict], ev: dict) -> None:
         if sid in alive and ev.get("claude_session_id"):
             alive[sid]["claude_session_id"] = ev["claude_session_id"]
     elif kind == "renamed":
-        if sid in alive and ev.get("name"):
+        if sid in alive and ev.get("name") and isinstance(ev["name"], str):
             was = alive[sid]
             was["old_names"] = (*was["old_names"], was["name"])
             was["name"] = ev["name"]
@@ -452,10 +458,21 @@ def _same(meta: dict, live: tm.TmuxSession) -> bool:
             live.server_pid,
             live.session_id,
         ) and created in (None, live.created)
-    name = meta["name"]  # anything, in a damaged row
-    if live.name in (tm.names_for(name) if isinstance(name, str) else ()):
+    if live.name in tm.names_for(meta["name"]):
         return created is None or abs(int(live.created) - int(created)) <= 2
-    return live.name in meta["old_names"] and created in (None, live.created)
+    old_names = (n for old in meta["old_names"] for n in tm.names_for(old))
+    return live.name in old_names and created in (None, live.created)
+
+
+def _held(alive: Iterable[dict], live: Iterable[tm.TmuxSession]) -> set:
+    """Those of the ``live`` sessions that an archived one is by tmux's own ids: one that
+    has only a name is another."""
+    known = [m for m in alive if m["tmux_session_id"]]
+    return {s for s in live if s.session_id and any(_same(m, s) for m in known)}
+
+
+def _by_name_alone(meta: dict) -> bool:
+    return not meta["tmux_session_id"] and meta["tmux_created_ts"] is None
 
 
 def _server_runs(pid: int, *, program: str = "tmux") -> bool:
@@ -472,10 +489,19 @@ def _server_runs(pid: int, *, program: str = "tmux") -> bool:
     return not name or "tmux" in name or name == program
 
 
-def _is_over(meta: dict, live: list[tm.TmuxSession], *, asked: set[int]) -> bool:
+def _is_over(
+    meta: dict,
+    live: list[tm.TmuxSession],
+    *,
+    asked: set[int],
+    held: Container[tm.TmuxSession] = (),
+) -> bool:
     """Whether the archived session ``meta`` has ended, given the ``live`` ones of the tmux
     server that was ``asked`` (its pid; empty when that is not known). A session of another
-    server ends with that server: this one cannot say anything of it."""
+    server ends with that server: this one cannot say anything of it. One with nothing but
+    a name is none of those ``held`` (:func:`_held`)."""
+    if _by_name_alone(meta):
+        live = [s for s in live if s not in held]
     if any(_same(meta, s) for s in live):
         return False
     server = meta["tmux_server_pid"]
@@ -487,7 +513,13 @@ def _is_over(meta: dict, live: list[tm.TmuxSession], *, asked: set[int]) -> bool
 
 def ids_of_live(events: st.JsonLinesStore, session: tm.TmuxSession) -> list[str]:
     """Archive ids of the live tmux ``session`` (none when xa did not start it)."""
-    return [sid for sid, m in _index_alive(events).items() if _same(m, session)]
+    alive = _index_alive(events)
+    held = _held(alive.values(), [session])
+    return [
+        sid
+        for sid, m in alive.items()
+        if _same(m, session) and not (held and _by_name_alone(m))
+    ]
 
 
 def limit_pane_logs(
@@ -545,15 +577,19 @@ def reconcile(
         asked = {empty_server_pid()} - {None}
     emitted: list[dict] = []
 
+    held = _held(alive_by_id.values(), live)
     suspects = {
-        sid: m for sid, m in alive_by_id.items() if _is_over(m, live, asked=asked)
+        sid: m
+        for sid, m in alive_by_id.items()
+        if _is_over(m, live, asked=asked, held=held)
     }
     if suspects:  # one may have been renamed, or written off, while tmux answered
         now = _index_alive(events)
+        held = _held(now.values(), live)
         suspects = {
             sid: now[sid]
             for sid in suspects
-            if sid in now and _is_over(now[sid], live, asked=asked)
+            if sid in now and _is_over(now[sid], live, asked=asked, held=held)
         }
 
     for sid, meta in suspects.items():

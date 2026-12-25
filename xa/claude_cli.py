@@ -596,11 +596,14 @@ def prepare_spawn(
     pane_log = pane_log_path or ctx_pane_log
     made = getattr(address, "made", None)
     if pane_log is not None:
-        # by tmux's own id: a name may be written otherwise, or read as another target
-        ref = made[1] if made else address.ref
+        # what was made, not its name: that may be written otherwise, or be another target
+        stream_made = getattr(panes, "stream_made", None) if made else None
         try:
             pane_log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            panes.stream_to_file(ref, pane_log)
+            if stream_made:
+                stream_made(made, pane_log)
+            else:
+                panes.stream_to_file(address.ref, pane_log)
         except (pn.PaneUnsupported, OSError, RuntimeError):
             # the provider cannot stream, the folder cannot be made, or the pane is
             # gone or did not answer: the session was started all the same
@@ -794,7 +797,7 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
         warning="; ".join(warnings) if warnings else None,
         attention=attention,
     )
-    if pending.archive_ctx is not None and url:
+    if pending.archive_ctx is not None and (url or result.claude_session_id):
         with contextlib.suppress(OSError):
             pending.archive_ctx.emit_url_acquired(
                 name=pending.name,
@@ -855,7 +858,7 @@ class _ArchiveCtx:
         )
 
     def emit_url_acquired(
-        self, *, name: str, url: str, claude_session_id, claude_pid
+        self, *, name: str, url: Optional[str], claude_session_id, claude_pid
     ) -> None:
         from xa import archive as arch
 

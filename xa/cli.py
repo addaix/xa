@@ -54,7 +54,7 @@ def _short_id(session_id: str) -> str:
 def _truncate(text: Optional[str], width: int) -> str:
     if not text:
         return ""
-    text = text.replace("\n", " ").replace("\r", " ").strip()
+    text = str(text).replace("\n", " ").replace("\r", " ").strip()
     if len(text) <= width:
         return text
     return text[: width - 1] + "…"
