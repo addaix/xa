@@ -731,7 +731,26 @@ def test_what_claude_shows_beside_a_message_is_still_read(screen, verdict):
     assert rv.classify(probe(screen)) == verdict
 
 
-@pytest.mark.parametrize("sign", ["\u273b Working\u2026", "\u23fa Ok.", "  \u23bf  Ok."])
+def test_a_session_held_elsewhere_is_left_alone_wherever_the_screen_says_so():
+    held = "ended or archived from another device"
+    ref = rv.PaneRef(target="w:@1.%1", claude_pid=1)
+    for screen in (
+        f"\u276f hi\n\n  this session was {held}\n\n\u25cf Done.\n\n\u276f ",
+        f"\u276f why was it {held}?\n\n\u25cf Because.\n\n\u276f ",
+    ):
+        asked = rv.Probe(text=screen, ref=ref)
+        assert rv.classify(asked) == rv.HELD_ELSEWHERE
+        assert rv.evidence_for(asked, rv.HELD_ELSEWHERE) == held
+
+
+def test_the_evidence_is_what_claude_shows():
+    asked = probe("\u276f is it /rc failed?\n\n\u25cf remote control disconnected")
+    assert rv.evidence_for(asked, rv.RECONNECTABLE) == "remote control disconnected"
+
+
+@pytest.mark.parametrize(
+    "sign", [f"{c} Working\u2026" for c in "\u273b\u273d\u2736\u2733\u2722\u00b7\u23fa"] + ["  \u23bf  Ok."]
+)
 def test_a_message_ends_where_claude_begins(sign):
     said = "Please run /login"
     screen = f"\u276f a\n\n  1. run /login\n{sign}\n"

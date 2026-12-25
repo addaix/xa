@@ -435,9 +435,10 @@ def classify(probe: Probe, *, rules: Sequence[Rule] = DEFAULT_RULES) -> str:
     >>> classify(Probe(text='❯ it told me to run /login\n  /rc', ref=live))
     'connected'
     """
-    probe = _said_by_claude(probe)
+    said = _said_by_claude(probe)
     for verdict, predicate in rules:
-        if predicate(probe):
+        # the whole screen: a session is left alone too often rather than taken back
+        if predicate(probe if verdict == HELD_ELSEWHERE else said):
             return verdict
     return UNKNOWN
 
@@ -504,7 +505,8 @@ def evidence_for(
     >>> evidence_for(Probe(text='/rc failed', ref=ref), 'reconnectable')
     '/rc failed'
     """
-    probe = _said_by_claude(probe)
+    if verdict != HELD_ELSEWHERE:  # as in :func:`classify`
+        probe = _said_by_claude(probe)
     for rule_verdict, predicate in rules:
         if rule_verdict != verdict or not predicate(probe):
             continue
