@@ -275,15 +275,12 @@ def build_api(
             return None
         return sess.get_session(cs_id, claude_home=claude_home)
 
-    def _archive_id(key: str) -> str:
-        """The archive record with the id ``key``, or the last one of that tmux name."""
+    def _archive_ids(key: str) -> tuple[Optional[str], Optional[str]]:
+        """The archive record with the id ``key``, and the last one of that tmux name."""
         recs = arch.records(events, panes)  # the last one first
         by_id = (r.id for r in recs if key in (r.id, r.claude_session_id))
         by_name = (r.id for r in recs if r.name and key in tm.names_for(r.name))
-        found = next(by_id, None) or next(by_name, None)
-        if found is None:
-            raise HTTPException(404, f"No session matching '{key}'")
-        return found
+        return next(by_id, None), next(by_name, None)
 
     def _generate_name() -> str:
         existing = {t.name for t in tm.list_sessions()}
@@ -692,21 +689,25 @@ def build_api(
                 400, f"Label must match [A-Za-z0-9_.-]{{1,{tm.NAME_MAX_CHARS}}}"
             )
 
-        # A tmux name goes first: it may be the start of another's session id. A live one
-        # that no listed session has yet is labeled as it is.
+        # A whole tmux name goes first: it may be the start of another's session id. A live
+        # one that no listed session has yet is labeled as it is.
         named = tm.find_session(id)
-        names = {id, tm.ref_of(named.name, named.session_id)} if named else {id}
+        ref = tm.ref_of(named.name, named.session_id) if named else id
         rows = sess.list_sessions(state="live", limit=None, claude_home=claude_home)
-        s = next((r for r in rows if r.tmux_name in names), None)
+        s = next((r for r in rows if r.tmux_name == ref), None)
+        by_id, by_name = _archive_ids(id)
         try:
-            s = s or (None if named else _resolve_session(id))
+            is_name = named or (by_name and not by_id)
+            s = s or (None if is_name else _resolve_session(id))
         except LookupError as e:
             raise HTTPException(400, str(e))
+        if not (s or named or by_id or by_name):
+            raise HTTPException(404, f"No session matching '{id}'")
 
         # Under its own ids: its tmux name may be another session's later.
         keys_to_label: list[str] = []
         if s is None:
-            keys_to_label = [named.name if named else _archive_id(id)]
+            keys_to_label = [named.name if named else by_id or by_name]
         if s is not None:
             if s.state == "live" and s.tmux_name and label:
                 # Written first: a reconcile that ran between the two would find the new
@@ -714,7 +715,7 @@ def build_api(
                 known = tm.known_sessions()
                 if known is None:
                     raise HTTPException(503, "tmux did not answer; nothing was renamed")
-                is_it = lambda t: s.tmux_name in (t.name, t.session_id)  # noqa: E731
+                is_it = lambda t: s.tmux_name == tm.ref_of(t.name, t.session_id)  # noqa: E731
                 live = next(filter(is_it, known), None)
                 old = live.name if live else s.tmux_name
                 archive_ids = arch.ids_of_live(events, live) if live else []

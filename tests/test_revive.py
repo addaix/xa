@@ -9,6 +9,7 @@ passing on the author's machine and hanging on someone else's.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -703,6 +704,9 @@ def test_a_session_that_was_to_have_no_link_has_not_dropped(tmp_path, monkeypatc
         "why does it say run /login?",
         "it says\n  Esc to cancel\n  and then stops",
         "do you trust the files in this folder?",
+        "Look at this:\n\n  it says run /login and stops",
+        "Do these:\n  1. explain run /login\n\n  2. and Esc to cancel",
+        "1. explain run /login",
     ],
 )
 def test_what_the_person_typed_is_no_state_of_the_pane(typed):
@@ -725,3 +729,30 @@ def test_what_the_person_typed_is_no_state_of_the_pane(typed):
 )
 def test_what_claude_shows_beside_a_message_is_still_read(screen, verdict):
     assert rv.classify(probe(screen)) == verdict
+
+
+@pytest.mark.parametrize("sign", ["\u273b Working\u2026", "\u23fa Ok.", "  \u23bf  Ok."])
+def test_a_message_ends_where_claude_begins(sign):
+    said = "Please run /login"
+    screen = f"\u276f a\n\n  1. run /login\n{sign}\n"
+    assert rv.classify(probe(screen)) == rv.UNKNOWN
+    assert rv.classify(probe(f"{screen}\u25cf {said}")) == rv.NEEDS_LOGIN
+
+
+def test_a_long_screen_is_read_in_time():
+    for screen in ("\u276f a\n" * 50_000, "\u276f a\n" + "  b\n\n" * 50_000, "\u276f " + "a " * 200_000):
+        begun = time.monotonic()
+        rv.classify(probe(screen))
+        assert time.monotonic() - begun < 5
+
+
+def test_a_prompt_that_speaks_of_the_setting_is_not_the_setting(monkeypatch):
+    off = ["--settings", ccli.NO_REMOTE_CONTROL]
+    for argv, told in (
+        (["claude", *off, "--", "hi"], True),
+        (["claude", "--", f"why does xa pass {' '.join(off)}?"], False),
+        ([], False),
+    ):
+        _command_of(monkeypatch, *argv)
+        assert ccli.without_remote_control(42) is told
+    assert ccli.without_remote_control(None) is False

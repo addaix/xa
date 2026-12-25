@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from xa import archive as arch
+from xa import claude_cli as ccli
 from xa import cli
 from xa import recovery as rec
 from xa import sessions as sess
@@ -113,6 +114,35 @@ def test_recovery_takes_no_name_that_tmux_would_write_as_one_in_use():
 # --- a name that no target can say --------------------------------------------------------
 
 
+def test_the_command_line_kills_a_session_that_has_a_colon(tmux, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_configured_hosts", lambda: {"local": LocalHost()})
+    tmux.version, tmux.live = "3.7a", [_live("fix: login")]
+    cli.kill_cmd("fix: login")
+    assert tmux.killed == ["$3"] and "fix: login" in capsys.readouterr().out
+
+
+def test_a_listing_gives_what_reaches_it_and_no_warning_without_a_link(
+    tmux, monkeypatch, tmp_path
+):
+    home = tmp_path / ".claude"
+    (home / "sessions").mkdir(parents=True)
+    (home / "projects").mkdir()
+    (home / "sessions" / "42.json").write_text('{"pid": 42, "sessionId": "s"}')
+    tmux.live = [_live("fix: login")]
+    walked = []
+    monkeypatch.setattr(
+        ccli, "find_claude_pid", lambda ref, **k: walked.append(ref) or 42
+    )
+    monkeypatch.setattr(tm, "pane_finder", lambda **k: None)
+    monkeypatch.setattr(tm, "capture_pane", lambda target, **k: "all quiet")
+    for off, says in ((True, "unknown"), (False, "reconnectable")):
+        monkeypatch.setattr(ccli, "without_remote_control", lambda pid, off=off: off)
+        host = LocalHost(claude_home=home, alive_predicate=lambda eph: True)
+        (row,) = host.iter_sessions()
+        assert (row.tmux_name, row.attention) == ("$3", says)
+    assert set(walked) == {"$3"}
+
+
 def test_a_pane_is_listed_by_what_reaches_it(monkeypatch):
     lines = "$3|fix: login:@1.%4|42|claude|/w|x\n$5|plain:@2.%6|43|zsh|/w\n"
     done = SimpleNamespace(returncode=0, stdout=lines, stderr="")
@@ -172,6 +202,25 @@ def test_a_label_by_a_live_name_is_never_the_start_of_an_id(api, tmux):
     tmux.live = [_live("abc")]
     reply = api.client.patch("/sessions/abc/label", json={"label": "mine"})
     assert reply.status_code == 200 and api.labels() == ["abc"] and not tmux.renamed
+
+
+def test_a_label_by_an_ended_name_is_never_the_start_of_an_id(api):
+    arch.append_created(api.events, id="aaaaaa01", name="cafe", cwd="/w", claude_bin="c")
+    arch.append_gone(api.events, id="aaaaaa01", name="cafe", reason="missing")
+    reply = api.client.patch("/sessions/cafe/label", json={"label": "mine"})
+    assert reply.status_code == 200 and api.labels() == ["aaaaaa01"]
+
+
+@pytest.mark.parametrize("asked, own", [("$1", "$0"), ("$0", "$1")])
+def test_a_label_reaches_a_session_named_like_the_id_of_another(api, tmux, asked, own):
+    tmux.live = [_live("$1", id="$0"), _live("$0", id="$1")]
+    for id in ("$0", "$1"):
+        api.rows.append(
+            SimpleNamespace(id=f"sid{id}", state="live", tmux_name=id, claude_session_id=None)
+        )
+    reply = api.client.patch(f"/sessions/{asked}/label", json={"label": "mine"})
+    assert reply.status_code == 200 and tmux.renamed == [(own, "mine")]
+    assert api.labels() == [f"sid{own}"]
 
 
 def test_a_label_by_the_name_of_an_ended_session_is_that_of_the_last_one(

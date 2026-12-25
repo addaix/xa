@@ -123,7 +123,9 @@ class LocalHost:
             pane = tm.capture_pane(target, lines=60, binary=self.tmux_bin)
             pid = eph.get("pid")
             ref = rv.PaneRef(
-                target=target, claude_pid=pid if isinstance(pid, int) else None
+                target=target,
+                claude_pid=pid if isinstance(pid, int) else None,
+                no_remote_control=ccli.without_remote_control(pid),
             )
             verdict = rv.classify(rv.Probe(text=pane.lower(), ref=ref))
             return verdict, rv.hint_for(verdict, tmux_name=tmux_name)

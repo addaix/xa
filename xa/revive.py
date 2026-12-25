@@ -345,25 +345,56 @@ DEFAULT_RULES: tuple[Rule, ...] = (
 )
 
 
-#: What the person typed: the line of the prompt glyph, when it is not empty, and those its
-#: text wraps to. Not an option of a dialog (``❯ 1. Yes``), nor what claude writes under a
-#: message (``⎿``), nor the ``/rc`` of the footer.
-_TYPED = re.compile(
-    "(?m)^(?:\u276f|>)[\u00a0 ](?!\\d+\\.)[^\\n]*\\S[^\\n]*"
-    "(?:\\n {2,}(?![\u23bf\u276f\\d]|/rc(?: \\w+)?\\s*$)\\S[^\\n]*)*"
-)
+#: A line of the prompt with something in it.
+_PROMPT_LINE = re.compile("(?:\u276f|>)[\u00a0 ].*\\S")
+#: An option of a dialog, ``❯ 1. Yes``.
+_OPTION = re.compile("(?:\u276f|>)[\u00a0 ]\\d+\\.")
+#: How claude's part begins under a message that was sent: an answer or a tool call, the
+#: line that says it works, or what it writes right under the message.
+_ANSWER = re.compile("[\u25cf\u23fa\u273b\u273d\u2736\u2733\u2722\u00b7] | {2,}\u23bf")
+#: A line of the text of the prompt after its first one, and those it cannot be: another
+#: prompt or option, or the footer's ``/rc``.
+_WRAPPED = re.compile("(?m) {2,}(?![\u23bf\u276f\\d]|/rc(?: \\w+)?\\s*$)\\S")
+
+
+def _typed_until(lines: Sequence[str], start: int) -> int:
+    """The line after the last one of what was typed at the prompt on line ``start``."""
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end].startswith("  ")):
+        if _ANSWER.match(lines[end]):
+            break
+        end += 1
+    if end < len(lines) and _ANSWER.match(
+        lines[end]
+    ):  # sent: blank lines, lists and all
+        while not lines[end - 1].strip():
+            end -= 1
+        return end
+    if _OPTION.match(lines[start]):
+        return start
+    end = start + 1
+    while end < len(lines) and _WRAPPED.match(lines[end]):
+        end += 1
+    return end
 
 
 def _said_by_claude(probe: Probe) -> Probe:
     r"""``probe`` without what the person typed, which may quote any of the phrases.
 
-    >>> screen = '❯ why does it say run /login,\n  or esc to cancel?\n\n● because'
+    >>> screen = '❯ why does it say run /login,\n\n  1. or esc to cancel?\n\n● because'
     >>> _said_by_claude(Probe(text=screen)).text
     '❯\n\n● because'
     >>> _said_by_claude(Probe(text='❯ hi\n  ⎿  please run /login')).text
     '❯\n  ⎿  please run /login'
+    >>> _said_by_claude(Probe(text='❯ 1. yes\n  2. no')).text
+    '❯ 1. yes\n  2. no'
     """
-    return replace(probe, text=_TYPED.sub("\u276f", probe.text))
+    lines, kept, at = probe.text.split("\n"), [], 0
+    while at < len(lines):
+        end = _typed_until(lines, at) if _PROMPT_LINE.match(lines[at]) else at
+        kept.append(lines[at] if end == at else "\u276f")
+        at = max(end, at + 1)
+    return replace(probe, text="\n".join(kept))
 
 
 def classify(probe: Probe, *, rules: Sequence[Rule] = DEFAULT_RULES) -> str:
