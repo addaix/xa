@@ -289,6 +289,12 @@ anything.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_cli.ALL_FLAGS" title="xa.claude_cli.ALL_FLAGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ALL_FLAGS</span></code></a></p></td>
 <td><p>Every flag <code class="xref py py-func docutils literal notranslate"><span class="pre">_claude_argv()</span></code> can write, for a command composed without probing a binary.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#xa.claude_cli.NO_REMOTE_CONTROL" title="xa.claude_cli.NO_REMOTE_CONTROL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NO_REMOTE_CONTROL</span></code></a></p></td>
+<td><p>it stands above the user's own settings, for this one session, and below an organisation's managed ones.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.claude_cli.UNASKED_LINK_SEC" title="xa.claude_cli.UNASKED_LINK_SEC"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNASKED_LINK_SEC</span></code></a></p></td>
+<td><p>How long, once claude has said which session it is, one that is to have no link is watched for one.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -359,13 +365,25 @@ anything.</p>
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="xa.claude_cli.ALL_FLAGS">
-<span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">ALL_FLAGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'--allow-dangerously-skip-permissions',</span> <span class="pre">'--dangerously-skip-permissions',</span> <span class="pre">'--effort',</span> <span class="pre">'--model',</span> <span class="pre">'--name',</span> <span class="pre">'--permission-mode',</span> <span class="pre">'--remote-control'})</span></span><a class="headerlink" href="#xa.claude_cli.ALL_FLAGS" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">ALL_FLAGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'--allow-dangerously-skip-permissions',</span> <span class="pre">'--dangerously-skip-permissions',</span> <span class="pre">'--effort',</span> <span class="pre">'--model',</span> <span class="pre">'--name',</span> <span class="pre">'--permission-mode',</span> <span class="pre">'--remote-control',</span> <span class="pre">'--settings'})</span></span><a class="headerlink" href="#xa.claude_cli.ALL_FLAGS" title="Link to this definition">¶</a></dt>
 <dd><p>Every flag <code class="xref py py-func docutils literal notranslate"><span class="pre">_claude_argv()</span></code> can write, for a command composed without probing a binary.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="xa.claude_cli.NO_REMOTE_CONTROL">
+<span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">NO_REMOTE_CONTROL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'{&quot;remoteControlAtStartup&quot;:</span> <span class="pre">false}'</span></span><a class="headerlink" href="#xa.claude_cli.NO_REMOTE_CONTROL" title="Link to this definition">¶</a></dt>
+<dd><p>it stands above
+the user’s own settings, for this one session, and below an organisation’s managed ones.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What a session is started with that is to have no remote-control link</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="xa.claude_cli.PendingSpawn">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">PendingSpawn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_bin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deadline</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">warning</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive_ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">address</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">panes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_cli.html#PendingSpawn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.claude_cli.PendingSpawn" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">PendingSpawn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_bin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deadline</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">warning</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive_ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">address</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">panes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_cli.html#PendingSpawn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.claude_cli.PendingSpawn" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>A launched tmux session whose bridge-URL handshake hasn’t finished.</p>
 <p>Returned by <a class="reference internal" href="#xa.claude_cli.prepare_spawn" title="xa.claude_cli.prepare_spawn"><code class="xref py py-func docutils literal notranslate"><span class="pre">prepare_spawn()</span></code></a> — the fast, synchronous part (tmux
@@ -384,6 +402,13 @@ the caller gets an immediate acknowledgment.</p>
 <p>What <code class="docutils literal notranslate"><span class="pre">spawn_session</span></code> / <code class="docutils literal notranslate"><span class="pre">resume_session</span></code> return to the caller.</p>
 <dl class="field-list simple">
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="xa.claude_cli.UNASKED_LINK_SEC">
+<span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">UNASKED_LINK_SEC</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5.0</span></span><a class="headerlink" href="#xa.claude_cli.UNASKED_LINK_SEC" title="Link to this definition">¶</a></dt>
+<dd><p>How long, once claude has said which session it is, one that is to have no link is
+watched for one.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -408,6 +433,9 @@ machine-wide, not per-process.</p>
 <p>The URL wait, the pid walk and the failure diagnosis read the pane through the
 provider that made it (<code class="docutils literal notranslate"><span class="pre">pending.panes</span></code>; tmux when absent), by the address’s own
 reference: a tmux session name, an iTerm session id.</p>
+<p>A session that is to have no link is waited for until claude has said which session
+it is, and <a class="reference internal" href="#xa.claude_cli.UNASKED_LINK_SEC" title="xa.claude_cli.UNASKED_LINK_SEC"><code class="xref py py-data docutils literal notranslate"><span class="pre">UNASKED_LINK_SEC</span></code></a> more. What shows by then is reported: a link all
+the same, a prompt it is stuck at, its end. What comes later is not seen.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#xa.claude_cli.SpawnResult" title="xa.claude_cli.SpawnResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SpawnResult</span></code></a></span></p>
@@ -519,7 +547,10 @@ supports them; requested-but-unsupported flags are reported in
 asks for Remote Control now — a documented CLI flag, not a keystroke
 sent at a TUI. On a claude too old to advertise it, the host’s
 <code class="docutils literal notranslate"><span class="pre">remoteControlAtStartup</span></code> setting is the remaining path, so the
-warning says so rather than falling back to typing.</p>
+warning says so rather than falling back to typing. <code class="docutils literal notranslate"><span class="pre">False</span></code> turns Remote
+Control off for this session, whatever the user’s settings say
+(<a class="reference internal" href="#xa.claude_cli.NO_REMOTE_CONTROL" title="xa.claude_cli.NO_REMOTE_CONTROL"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_REMOTE_CONTROL</span></code></a>). Whether a resumed session that had a link then stays
+without one is not in Claude Code’s docs.</p>
 <p><code class="docutils literal notranslate"><span class="pre">claude_home</span></code> is also the session’s <em>account</em>: the pane runs claude
 under it (<code class="xref py py-func docutils literal notranslate"><span class="pre">account_env_tokens()</span></code>), whatever the tmux server’s own
 environment says. <code class="docutils literal notranslate"><span class="pre">permission_mode</span></code> / <code class="docutils literal notranslate"><span class="pre">allow_bypass</span></code> are passed to
@@ -642,10 +673,11 @@ back to signaling the pid instead.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.claude_cli.wait_for_bridge_url">
-<span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">wait_for_bridge_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session_name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_bin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deadline</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">poll_sec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">panes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">locate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_cli.html#wait_for_bridge_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.claude_cli.wait_for_bridge_url" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">xa.claude_cli.</span></span><span class="sig-name descname"><span class="pre">wait_for_bridge_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session_name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmux_bin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deadline</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">poll_sec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">panes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">locate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">give_up</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/claude_cli.html#wait_for_bridge_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.claude_cli.wait_for_bridge_url" title="Link to this definition">¶</a></dt>
 <dd><p>Poll the ephemeral session file until a bridge URL appears or the deadline passes.</p>
 <p><code class="docutils literal notranslate"><span class="pre">locate</span></code> is asked before each look what reaches the pane now (default:
-<code class="docutils literal notranslate"><span class="pre">session_name</span></code> throughout); its <code class="docutils literal notranslate"><span class="pre">None</span></code>, the session is over, ends the wait.</p>
+<code class="docutils literal notranslate"><span class="pre">session_name</span></code> throughout); its <code class="docutils literal notranslate"><span class="pre">None</span></code>, the session is over, ends the wait.
+<code class="docutils literal notranslate"><span class="pre">give_up</span></code> is asked after each look that found no URL; <code class="docutils literal notranslate"><span class="pre">True</span></code> ends the wait too.</p>
 <p>Nothing is typed into the pane. Claude Code connects Remote Control by
 itself — from the <code class="docutils literal notranslate"><span class="pre">--remote-control</span></code> flag <code class="xref py py-func docutils literal notranslate"><span class="pre">_claude_argv()</span></code> passes,
 or from the host’s <code class="docutils literal notranslate"><span class="pre">remoteControlAtStartup</span></code> setting — and records the
@@ -720,8 +752,10 @@ dropped is a gap Claude Code genuinely leaves open.</p>
             <ul>
 <li><a class="reference internal" href="#">xa.claude_cli</a><ul>
 <li><a class="reference internal" href="#xa.claude_cli.ALL_FLAGS"><code class="docutils literal notranslate"><span class="pre">ALL_FLAGS</span></code></a></li>
+<li><a class="reference internal" href="#xa.claude_cli.NO_REMOTE_CONTROL"><code class="docutils literal notranslate"><span class="pre">NO_REMOTE_CONTROL</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_cli.PendingSpawn"><code class="docutils literal notranslate"><span class="pre">PendingSpawn</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_cli.SpawnResult"><code class="docutils literal notranslate"><span class="pre">SpawnResult</span></code></a></li>
+<li><a class="reference internal" href="#xa.claude_cli.UNASKED_LINK_SEC"><code class="docutils literal notranslate"><span class="pre">UNASKED_LINK_SEC</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_cli.cli_subcommands"><code class="docutils literal notranslate"><span class="pre">cli_subcommands()</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_cli.complete_spawn"><code class="docutils literal notranslate"><span class="pre">complete_spawn()</span></code></a></li>
 <li><a class="reference internal" href="#xa.claude_cli.diagnose_bridgeless"><code class="docutils literal notranslate"><span class="pre">diagnose_bridgeless()</span></code></a></li>
@@ -748,7 +782,7 @@ dropped is a gap Claude Code genuinely leaves open.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=28305784"></script>
+</div><script src="../_static/documentation_options.js?v=c61c636a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

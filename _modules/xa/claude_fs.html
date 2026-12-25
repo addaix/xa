@@ -517,7 +517,8 @@
 <span class="sd">    the key in project, local and managed settings, and a project-level</span>
 <span class="sd">    ``false`` outranks a user-level ``true`` — so a ``True`` here is</span>
 <span class="sd">    "configured on for this user", not a guarantee about a given session.</span>
-<span class="sd">    xa uses it to explain a missing URL, never to decide behavior.</span>
+<span class="sd">    xa uses it to explain a missing URL, and to tell whether one may come to a session</span>
+<span class="sd">    that is to have none, where the claude cannot be told so.</span>
 <span class="sd">    """</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"settings.json"</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1276,7 +1277,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=28305784"></script>
+</div><script src="../../_static/documentation_options.js?v=c61c636a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

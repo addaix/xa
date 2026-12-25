@@ -1,4 +1,4 @@
-> built 2026-12-25 08:04 UTC from 972a440 (main) · xa 0.1.48. Details: build_info.json
+> built 2026-12-25 08:13 UTC from a5a0006 (main) · xa 0.1.50. Details: build_info.json
 
 # index.html.md
 
@@ -1407,8 +1407,10 @@ anything.
 
 ### Module Attributes
 
-| [`ALL_FLAGS`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.ALL_FLAGS)   | Every flag `_claude_argv()` can write, for a command composed without probing a binary.   |
-|--------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`ALL_FLAGS`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.ALL_FLAGS)         | Every flag `_claude_argv()` can write, for a command composed without probing a binary.                  |
+|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`NO_REMOTE_CONTROL`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.NO_REMOTE_CONTROL) | it stands above the user's own settings, for this one session, and below an organisation's managed ones. |
+| [`UNASKED_LINK_SEC`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.UNASKED_LINK_SEC)  | How long, once claude has said which session it is, one that is to have no link is watched for one.      |
 
 ### Functions
 
@@ -1435,11 +1437,19 @@ anything.
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)(name, cwd, claude_pid, ...[, ...])     | What `spawn_session` / `resume_session` return to the caller.         |
 
-### xa.claude_cli.ALL_FLAGS *= frozenset({'--allow-dangerously-skip-permissions', '--dangerously-skip-permissions', '--effort', '--model', '--name', '--permission-mode', '--remote-control'})*
+### xa.claude_cli.ALL_FLAGS *= frozenset({'--allow-dangerously-skip-permissions', '--dangerously-skip-permissions', '--effort', '--model', '--name', '--permission-mode', '--remote-control', '--settings'})*
 
 Every flag `_claude_argv()` can write, for a command composed without probing a binary.
 
-### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None, panes=None)
+### xa.claude_cli.NO_REMOTE_CONTROL *= '{"remoteControlAtStartup": false}'*
+
+it stands above
+the user’s own settings, for this one session, and below an organisation’s managed ones.
+
+* **Type:**
+  What a session is started with that is to have no remote-control link
+
+### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None, panes=None, remote_control=True)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1456,6 +1466,11 @@ the caller gets an immediate acknowledgment.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What `spawn_session` / `resume_session` return to the caller.
+
+### xa.claude_cli.UNASKED_LINK_SEC *= 5.0*
+
+How long, once claude has said which session it is, one that is to have no link is
+watched for one.
 
 ### xa.claude_cli.cli_subcommands(claude_bin='claude', `*`, ttl_sec=900.0)
 
@@ -1476,6 +1491,10 @@ machine-wide, not per-process.
 The URL wait, the pid walk and the failure diagnosis read the pane through the
 provider that made it (`pending.panes`; tmux when absent), by the address’s own
 reference: a tmux session name, an iTerm session id.
+
+A session that is to have no link is waited for until claude has said which session
+it is, and [`UNASKED_LINK_SEC`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.UNASKED_LINK_SEC) more. What shows by then is reported: a link all
+the same, a prompt it is stuck at, its end. What comes later is not seen.
 
 * **Return type:**
   [`SpawnResult`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
@@ -1574,7 +1593,10 @@ supports them; requested-but-unsupported flags are reported in
 asks for Remote Control now — a documented CLI flag, not a keystroke
 sent at a TUI. On a claude too old to advertise it, the host’s
 `remoteControlAtStartup` setting is the remaining path, so the
-warning says so rather than falling back to typing.
+warning says so rather than falling back to typing. `False` turns Remote
+Control off for this session, whatever the user’s settings say
+([`NO_REMOTE_CONTROL`](_autosummary/xa.claude_cli.html.md#xa.claude_cli.NO_REMOTE_CONTROL)). Whether a resumed session that had a link then stays
+without one is not in Claude Code’s docs.
 
 `claude_home` is also the session’s *account*: the pane runs claude
 under it (`account_env_tokens()`), whatever the tmux server’s own
@@ -1678,12 +1700,13 @@ back to signaling the pid instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.wait_for_bridge_url(session_name, `*`, claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None, locate=None)
+### xa.claude_cli.wait_for_bridge_url(session_name, `*`, claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None, locate=None, give_up=None)
 
 Poll the ephemeral session file until a bridge URL appears or the deadline passes.
 
 `locate` is asked before each look what reaches the pane now (default:
 `session_name` throughout); its `None`, the session is over, ends the wait.
+`give_up` is asked after each look that found no URL; `True` ends the wait too.
 
 Nothing is typed into the pane. Claude Code connects Remote Control by
 itself — from the `--remote-control` flag `_claude_argv()` passes,
@@ -2393,7 +2416,8 @@ Deliberately only the *user* settings file. Claude Code also honors
 the key in project, local and managed settings, and a project-level
 `false` outranks a user-level `true` — so a `True` here is
 “configured on for this user”, not a guarantee about a given session.
-xa uses it to explain a missing URL, never to decide behavior.
+xa uses it to explain a missing URL, and to tell whether one may come to a session
+that is to have none, where the claude cannot be told so.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
@@ -2543,7 +2567,7 @@ source; it never copies the transcript. Sessions start on this machine, as with
   * **cwd** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Working directory for groups that name none (default: the source’s).
   * **prefix** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Session names are `<prefix>-<group>` (default: the source’s name).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for each bridge URL.
-  * **no_remote_control** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Spawn without passing `--remote-control`.
+  * **no_remote_control** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Turn Remote Control off for each session, as `xa spawn` does.
   * **model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Per-session `claude --model` (omitted → claude’s default).
   * **effort** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Per-session `claude --effort` (omitted → claude’s default).
   * **home** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
@@ -2748,7 +2772,7 @@ Spawn a claude session (detached tmux, or an iTerm tab) and print its remote URL
   * **cwd** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Working directory to start claude in.
   * **name** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Session name — tmux session and claude display name (auto if omitted).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to wait for the bridge URL.
-  * **no_remote_control** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Spawn without passing `--remote-control`.
+  * **no_remote_control** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Turn Remote Control off for this session, also where the user’s settings turn it on at startup. Managed settings may turn it on all the same: a link that shows within seconds is reported.
   * **model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Per-session `claude --model` (omitted → claude’s default).
   * **effort** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Per-session `claude --effort` (omitted → claude’s default).
   * **home** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
@@ -5518,7 +5542,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 08:04 UTC** from commit 972a440 on branch main, for **xa 0.1.48** (from pyproject.toml).
+This documentation was built on **2026-12-25 08:13 UTC** from commit a5a0006 on branch main, for **xa 0.1.50** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5527,9 +5551,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 972a440747061f2195c235ac2da9e7d00f0c8ac2 |
+| Commit              | a5a00068b89804a07ff902b6f2d30fa3bdf2f7f3 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.1.50                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/xa             |
 
@@ -5538,9 +5562,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51751970416                                                                   |
+| Run          | 51753182279                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 972a440747061f2195c235ac2da9e7d00f0c8ac2 (in the history of the built commit) |
+| Event commit | fa988c0e61e84772a11e2dff3047da1b928cad8a (in the history of the built commit) |
 
 ## Tools
 
@@ -5565,13 +5589,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.48, the same as the documented version.
+Latest release: 0.1.50, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 972a440747061f2195c235ac2da9e7d00f0c8ac2
+git checkout a5a00068b89804a07ff902b6f2d30fa3bdf2f7f3
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

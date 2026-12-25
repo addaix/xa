@@ -13,8 +13,10 @@ anything.
 
 ### Module Attributes
 
-| [`ALL_FLAGS`](#xa.claude_cli.ALL_FLAGS)   | Every flag `_claude_argv()` can write, for a command composed without probing a binary.   |
-|--------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`ALL_FLAGS`](#xa.claude_cli.ALL_FLAGS)         | Every flag `_claude_argv()` can write, for a command composed without probing a binary.                  |
+|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`NO_REMOTE_CONTROL`](#xa.claude_cli.NO_REMOTE_CONTROL) | it stands above the user's own settings, for this one session, and below an organisation's managed ones. |
+| [`UNASKED_LINK_SEC`](#xa.claude_cli.UNASKED_LINK_SEC)  | How long, once claude has said which session it is, one that is to have no link is watched for one.      |
 
 ### Functions
 
@@ -41,11 +43,19 @@ anything.
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | [`SpawnResult`](#xa.claude_cli.SpawnResult)(name, cwd, claude_pid, ...[, ...])     | What `spawn_session` / `resume_session` return to the caller.         |
 
-### xa.claude_cli.ALL_FLAGS *= frozenset({'--allow-dangerously-skip-permissions', '--dangerously-skip-permissions', '--effort', '--model', '--name', '--permission-mode', '--remote-control'})*
+### xa.claude_cli.ALL_FLAGS *= frozenset({'--allow-dangerously-skip-permissions', '--dangerously-skip-permissions', '--effort', '--model', '--name', '--permission-mode', '--remote-control', '--settings'})*
 
 Every flag `_claude_argv()` can write, for a command composed without probing a binary.
 
-### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None, panes=None)
+### xa.claude_cli.NO_REMOTE_CONTROL *= '{"remoteControlAtStartup": false}'*
+
+it stands above
+the user’s own settings, for this one session, and below an organisation’s managed ones.
+
+* **Type:**
+  What a session is started with that is to have no remote-control link
+
+### *class* xa.claude_cli.PendingSpawn(name, cwd, claude_home, tmux_bin, deadline, warning, archive_ctx, address=None, panes=None, remote_control=True)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -62,6 +72,11 @@ the caller gets an immediate acknowledgment.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What `spawn_session` / `resume_session` return to the caller.
+
+### xa.claude_cli.UNASKED_LINK_SEC *= 5.0*
+
+How long, once claude has said which session it is, one that is to have no link is
+watched for one.
 
 ### xa.claude_cli.cli_subcommands(claude_bin='claude', `*`, ttl_sec=900.0)
 
@@ -82,6 +97,10 @@ machine-wide, not per-process.
 The URL wait, the pid walk and the failure diagnosis read the pane through the
 provider that made it (`pending.panes`; tmux when absent), by the address’s own
 reference: a tmux session name, an iTerm session id.
+
+A session that is to have no link is waited for until claude has said which session
+it is, and [`UNASKED_LINK_SEC`](#xa.claude_cli.UNASKED_LINK_SEC) more. What shows by then is reported: a link all
+the same, a prompt it is stuck at, its end. What comes later is not seen.
 
 * **Return type:**
   [`SpawnResult`](#xa.claude_cli.SpawnResult)
@@ -180,7 +199,10 @@ supports them; requested-but-unsupported flags are reported in
 asks for Remote Control now — a documented CLI flag, not a keystroke
 sent at a TUI. On a claude too old to advertise it, the host’s
 `remoteControlAtStartup` setting is the remaining path, so the
-warning says so rather than falling back to typing.
+warning says so rather than falling back to typing. `False` turns Remote
+Control off for this session, whatever the user’s settings say
+([`NO_REMOTE_CONTROL`](#xa.claude_cli.NO_REMOTE_CONTROL)). Whether a resumed session that had a link then stays
+without one is not in Claude Code’s docs.
 
 `claude_home` is also the session’s *account*: the pane runs claude
 under it (`account_env_tokens()`), whatever the tmux server’s own
@@ -284,12 +306,13 @@ back to signaling the pid instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### xa.claude_cli.wait_for_bridge_url(session_name, `*`, claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None, locate=None)
+### xa.claude_cli.wait_for_bridge_url(session_name, `*`, claude_home, tmux_bin, deadline, poll_sec=0.5, panes=None, locate=None, give_up=None)
 
 Poll the ephemeral session file until a bridge URL appears or the deadline passes.
 
 `locate` is asked before each look what reaches the pane now (default:
 `session_name` throughout); its `None`, the session is over, ends the wait.
+`give_up` is asked after each look that found no URL; `True` ends the wait too.
 
 Nothing is typed into the pane. Claude Code connects Remote Control by
 itself — from the `--remote-control` flag `_claude_argv()` passes,

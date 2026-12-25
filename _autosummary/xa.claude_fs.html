@@ -653,7 +653,8 @@ get to observe).</p>
 the key in project, local and managed settings, and a project-level
 <code class="docutils literal notranslate"><span class="pre">false</span></code> outranks a user-level <code class="docutils literal notranslate"><span class="pre">true</span></code> — so a <code class="docutils literal notranslate"><span class="pre">True</span></code> here is
 “configured on for this user”, not a guarantee about a given session.
-xa uses it to explain a missing URL, never to decide behavior.</p>
+xa uses it to explain a missing URL, and to tell whether one may come to a session
+that is to have none, where the claude cannot be told so.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
@@ -827,7 +828,7 @@ should use <code class="docutils literal notranslate"><span class="pre">iter_tra
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=28305784"></script>
+</div><script src="../_static/documentation_options.js?v=c61c636a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

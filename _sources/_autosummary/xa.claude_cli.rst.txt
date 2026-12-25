@@ -9,6 +9,8 @@ xa.claude\_cli
    .. autosummary::
    
       ALL_FLAGS
+      NO_REMOTE_CONTROL
+      UNASKED_LINK_SEC
    
    .. rubric:: Functions
 

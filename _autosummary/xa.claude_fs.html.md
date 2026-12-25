@@ -271,7 +271,8 @@ Deliberately only the *user* settings file. Claude Code also honors
 the key in project, local and managed settings, and a project-level
 `false` outranks a user-level `true` — so a `True` here is
 “configured on for this user”, not a guarantee about a given session.
-xa uses it to explain a missing URL, never to decide behavior.
+xa uses it to explain a missing URL, and to tell whether one may come to a session
+that is to have none, where the claude cannot be told so.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]

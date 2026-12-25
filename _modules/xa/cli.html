@@ -652,7 +652,7 @@
 <span class="sd">    :param cwd: Working directory to start claude in.</span>
 <span class="sd">    :param name: Session name — tmux session and claude display name (auto if omitted).</span>
 <span class="sd">    :param timeout: Seconds to wait for the bridge URL.</span>
-<span class="sd">    :param no_remote_control: Spawn without passing ``--remote-control``.</span>
+<span class="sd">    :param no_remote_control: Turn Remote Control off for this session, also where the user's settings turn it on at startup. Managed settings may turn it on all the same: a link that shows within seconds is reported.</span>
 <span class="sd">    :param model: Per-session ``claude --model`` (omitted → claude's default).</span>
 <span class="sd">    :param effort: Per-session ``claude --effort`` (omitted → claude's default).</span>
 <span class="sd">    :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).</span>
@@ -745,7 +745,7 @@
 <span class="sd">    :param cwd: Working directory for groups that name none (default: the source's).</span>
 <span class="sd">    :param prefix: Session names are ``&lt;prefix&gt;-&lt;group&gt;`` (default: the source's name).</span>
 <span class="sd">    :param timeout: Seconds to wait for each bridge URL.</span>
-<span class="sd">    :param no_remote_control: Spawn without passing ``--remote-control``.</span>
+<span class="sd">    :param no_remote_control: Turn Remote Control off for each session, as ``xa spawn`` does.</span>
 <span class="sd">    :param model: Per-session ``claude --model`` (omitted → claude's default).</span>
 <span class="sd">    :param effort: Per-session ``claude --effort`` (omitted → claude's default).</span>
 <span class="sd">    :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).</span>
@@ -811,7 +811,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">show</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># as each starts: a later failure must not hide it</span>
         <span class="n">started</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="p">)</span>
         <span class="n">url</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="si">:</span><span class="s2">&lt;24</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">cwd</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">url</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(no URL yet)'</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">none</span> <span class="o">=</span> <span class="s2">"(no URL)"</span> <span class="k">if</span> <span class="n">no_remote_control</span> <span class="k">else</span> <span class="s2">"(no URL yet)"</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">session_name</span><span class="si">:</span><span class="s2">&lt;24</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">cwd</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">url</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">none</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  warning: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">warning</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
@@ -1787,7 +1788,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=28305784"></script>
+</div><script src="../../_static/documentation_options.js?v=c61c636a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

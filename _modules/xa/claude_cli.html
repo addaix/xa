@@ -279,6 +279,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
@@ -347,8 +348,17 @@
         <span class="s2">"--model"</span><span class="p">,</span>
         <span class="s2">"--effort"</span><span class="p">,</span>
         <span class="s2">"--remote-control"</span><span class="p">,</span>
+        <span class="s2">"--settings"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
+
+<span class="c1">#: What a session is started with that is to have no remote-control link: it stands above</span>
+<span class="c1">#: the user's own settings, for this one session, and below an organisation's managed ones.</span>
+<span class="n">NO_REMOTE_CONTROL</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"remoteControlAtStartup"</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+
+<span class="c1">#: How long, once claude has said which session it is, one that is to have no link is</span>
+<span class="c1">#: watched for one.</span>
+<span class="n">UNASKED_LINK_SEC</span> <span class="o">=</span> <span class="mf">5.0</span>
 
 
 <div class="viewcode-block" id="supported_cli_flags">
@@ -455,13 +465,16 @@
     <span class="n">permission_mode</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">allow_bypass</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">no_remote_control</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">prompt</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Compose the claude invocation from what the binary supports.</span>
 
 <span class="sd">    Returns ``(argv, skipped)`` where ``skipped`` lists requested flags the</span>
 <span class="sd">    binary does not advertise. ``--remote-control`` goes last and bare so</span>
-<span class="sd">    its optional value can never swallow a following argument.</span>
+<span class="sd">    its optional value can never swallow a following argument. ``no_remote_control``</span>
+<span class="sd">    turns it off for this session (:data:`NO_REMOTE_CONTROL`); with neither, the host's</span>
+<span class="sd">    own setting decides.</span>
 
 <span class="sd">    ``permission_mode`` / ``allow_bypass`` become</span>
 <span class="sd">    :func:`xa.claude_env.permission_args` (``'bypassPermissions'`` is</span>
@@ -508,6 +521,11 @@
             <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--remote-control"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">skipped</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--remote-control"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">no_remote_control</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s2">"--settings"</span> <span class="ow">in</span> <span class="n">supported</span><span class="p">:</span>
+            <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--settings"</span><span class="p">,</span> <span class="n">NO_REMOTE_CONTROL</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">skipped</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--settings"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">prompt</span><span class="p">:</span>
         <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">prompt</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">argv</span><span class="p">,</span> <span class="n">skipped</span>
@@ -642,11 +660,13 @@
     <span class="n">poll_sec</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
     <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">locate</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">give_up</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">UrlSource</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Poll the ephemeral session file until a bridge URL appears or the deadline passes.</span>
 
 <span class="sd">    ``locate`` is asked before each look what reaches the pane now (default:</span>
 <span class="sd">    ``session_name`` throughout); its ``None``, the session is over, ends the wait.</span>
+<span class="sd">    ``give_up`` is asked after each look that found no URL; ``True`` ends the wait too.</span>
 
 <span class="sd">    Nothing is typed into the pane. Claude Code connects Remote Control by</span>
 <span class="sd">    itself — from the ``--remote-control`` flag :func:`_claude_argv` passes,</span>
@@ -671,7 +691,7 @@
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">url</span><span class="p">,</span> <span class="n">src</span>
-        <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span> <span class="ow">or</span> <span class="p">(</span><span class="n">give_up</span> <span class="ow">and</span> <span class="n">give_up</span><span class="p">()):</span>
             <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
         <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">poll_sec</span><span class="p">)</span></div>
 
@@ -732,7 +752,10 @@
     <span class="n">address</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">pn</span><span class="o">.</span><span class="n">PaneAddress</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="c1"># The provider that made the pane, so the handshake reads it the same way</span>
     <span class="c1"># (``None``: tmux).</span>
-    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">panes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"pn.PaneProvider"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># Whether a link is asked for. ``False``: Remote Control is off for this session, so</span>
+    <span class="c1"># there is little to wait for; ``None``: none is asked for, but one may come.</span>
+    <span class="n">remote_control</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span></div>
 
 
 
@@ -826,7 +849,10 @@
 <span class="sd">    asks for Remote Control now — a documented CLI flag, not a keystroke</span>
 <span class="sd">    sent at a TUI. On a claude too old to advertise it, the host's</span>
 <span class="sd">    ``remoteControlAtStartup`` setting is the remaining path, so the</span>
-<span class="sd">    warning says so rather than falling back to typing.</span>
+<span class="sd">    warning says so rather than falling back to typing. ``False`` turns Remote</span>
+<span class="sd">    Control off for this session, whatever the user's settings say</span>
+<span class="sd">    (:data:`NO_REMOTE_CONTROL`). Whether a resumed session that had a link then stays</span>
+<span class="sd">    without one is not in Claude Code's docs.</span>
 
 <span class="sd">    ``claude_home`` is also the session's *account*: the pane runs claude</span>
 <span class="sd">    under it (:func:`account_env_tokens`), whatever the tmux server's own</span>
@@ -856,6 +882,7 @@
         <span class="n">permission_mode</span><span class="o">=</span><span class="n">permission_mode</span><span class="p">,</span>
         <span class="n">allow_bypass</span><span class="o">=</span><span class="n">allow_bypass</span><span class="p">,</span>
         <span class="n">remote_control</span><span class="o">=</span><span class="n">auto_remote_control</span><span class="p">,</span>
+        <span class="n">no_remote_control</span><span class="o">=</span><span class="ow">not</span> <span class="n">auto_remote_control</span><span class="p">,</span>
         <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">shell_cmd</span> <span class="o">=</span> <span class="n">launch_command</span><span class="p">(</span>
@@ -932,6 +959,20 @@
                 <span class="s2">"~/.claude/settings.json — the session will not be reachable "</span>
                 <span class="s2">"from claude.ai. Update claude, or turn that setting on."</span>
             <span class="p">)</span>
+    <span class="n">remote_control</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">auto_remote_control</span>
+    <span class="k">if</span> <span class="s2">"--settings"</span> <span class="ow">in</span> <span class="n">skipped</span><span class="p">:</span>
+        <span class="n">at_startup</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">remote_control_at_startup</span><span class="p">(</span><span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">at_startup</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="n">remote_control</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="s2">"Installed claude is not seen to take --settings, so xa cannot turn Remote "</span>
+                <span class="s2">"Control off for this session: "</span>
+                <span class="o">+</span> <span class="p">(</span>
+                    <span class="s1">'this host</span><span class="se">\'</span><span class="s1">s "remoteControlAtStartup" setting turns it on.'</span>
+                    <span class="k">if</span> <span class="n">at_startup</span>
+                    <span class="k">else</span> <span class="s2">"it gets a link if this host turns it on at startup."</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
     <span class="n">warning</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">warnings</span><span class="p">)</span> <span class="k">if</span> <span class="n">warnings</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="n">PendingSpawn</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
@@ -943,6 +984,7 @@
         <span class="n">archive_ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span>
         <span class="n">address</span><span class="o">=</span><span class="n">address</span><span class="p">,</span>
         <span class="n">panes</span><span class="o">=</span><span class="n">explicit_panes</span><span class="p">,</span>
+        <span class="n">remote_control</span><span class="o">=</span><span class="n">remote_control</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -959,6 +1001,10 @@
 <span class="sd">    The URL wait, the pid walk and the failure diagnosis read the pane through the</span>
 <span class="sd">    provider that made it (``pending.panes``; tmux when absent), by the address's own</span>
 <span class="sd">    reference: a tmux session name, an iTerm session id.</span>
+
+<span class="sd">    A session that is to have no link is waited for until claude has said which session</span>
+<span class="sd">    it is, and :data:`UNASKED_LINK_SEC` more. What shows by then is reported: a link all</span>
+<span class="sd">    the same, a prompt it is stuck at, its end. What comes later is not seen.</span>
 <span class="sd">    """</span>
     <span class="n">panes</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">panes</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span><span class="o">.</span><span class="n">ref</span> <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pending</span><span class="o">.</span><span class="n">name</span>
@@ -968,39 +1014,78 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
         <span class="k">return</span> <span class="n">ask</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">address</span><span class="p">)</span> <span class="k">if</span> <span class="n">ask</span> <span class="ow">and</span> <span class="n">pending</span><span class="o">.</span><span class="n">address</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ref</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">look</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">dict</span><span class="p">]:</span>
+        <span class="n">now</span> <span class="o">=</span> <span class="n">locate</span><span class="p">()</span>
+        <span class="n">pid</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">now</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">cfs</span><span class="o">.</span><span class="n">read_ephemeral_session</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">claude_home</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">pid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">now</span><span class="p">,</span> <span class="n">pid</span><span class="p">,</span> <span class="n">data</span> <span class="ow">or</span> <span class="p">{}</span>
+
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">until</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">no_link_to_expect</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">nonlocal</span> <span class="n">seen</span><span class="p">,</span> <span class="n">until</span>
+        <span class="k">if</span> <span class="n">until</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">seen</span> <span class="o">=</span> <span class="n">look</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessionId"</span><span class="p">):</span>
+                <span class="n">until</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">+</span> <span class="n">UNASKED_LINK_SEC</span>
+        <span class="k">return</span> <span class="n">until</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">until</span>
+
+    <span class="n">asked</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">remote_control</span><span class="p">)</span>
     <span class="n">url</span><span class="p">,</span> <span class="n">src</span> <span class="o">=</span> <span class="n">wait_for_bridge_url</span><span class="p">(</span>
         <span class="n">ref</span><span class="p">,</span>
         <span class="n">claude_home</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">claude_home</span><span class="p">,</span>
         <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span>
         <span class="n">deadline</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">deadline</span><span class="p">,</span>
         <span class="n">locate</span><span class="o">=</span><span class="n">locate</span><span class="p">,</span>
+        <span class="o">**</span><span class="p">({</span><span class="s2">"give_up"</span><span class="p">:</span> <span class="n">no_link_to_expect</span><span class="p">}</span> <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">remote_control</span> <span class="ow">is</span> <span class="kc">False</span> <span class="k">else</span> <span class="p">{}),</span>
         <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">),</span>
     <span class="p">)</span>
-    <span class="n">now</span> <span class="o">=</span> <span class="n">locate</span><span class="p">()</span>
-    <span class="n">claude_pid</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">find_claude_pid</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">))</span> <span class="k">if</span> <span class="n">now</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="p">)</span>
-    <span class="n">data</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">cfs</span><span class="o">.</span><span class="n">read_ephemeral_session</span><span class="p">(</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">claude_home</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">claude_pid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">else</span> <span class="kc">None</span>
-    <span class="p">)</span>
+    <span class="n">now</span><span class="p">,</span> <span class="n">claude_pid</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">look</span><span class="p">()</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span> <span class="ow">or</span> <span class="n">seen</span>
+    <span class="n">running</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessionId"</span><span class="p">))</span>
     <span class="n">warnings</span> <span class="o">=</span> <span class="p">[</span><span class="n">pending</span><span class="o">.</span><span class="n">warning</span><span class="p">]</span> <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">warning</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="n">attention</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span> <span class="ow">and</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">url</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">asked</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">pending</span><span class="o">.</span><span class="n">remote_control</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>  <span class="c1"># else the first warning says it</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="s2">"There is a remote-control URL though none was asked for: the settings of "</span>
+                <span class="s2">"this host may turn Remote Control on (managed ones outrank what xa passes)."</span>
+            <span class="p">)</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="n">url</span> <span class="ow">and</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="s2">"remote-control URL"</span> <span class="k">if</span> <span class="n">asked</span> <span class="k">else</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">running</span> <span class="k">else</span> <span class="s2">"session id"</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"The session </span><span class="si">{</span><span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> ended before it had a remote-control URL: "</span>
-            <span class="s2">"run claude in that folder to see what it says."</span>
+            <span class="sa">f</span><span class="s2">"The session </span><span class="si">{</span><span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> ended"</span>
+            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" before it had a </span><span class="si">{</span><span class="n">before</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">before</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="o">+</span> <span class="s2">": run claude in that folder to see what it says."</span>
         <span class="p">)</span>
     <span class="k">elif</span> <span class="ow">not</span> <span class="n">url</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">revive</span> <span class="k">as</span> <span class="n">rv</span>  <span class="c1"># local import: revive imports this module</span>
+
         <span class="c1"># One capture, once the wait is over — not a scrape every poll.</span>
         <span class="n">attention</span><span class="p">,</span> <span class="n">hint</span> <span class="o">=</span> <span class="n">diagnose_bridgeless</span><span class="p">(</span>
             <span class="n">now</span><span class="p">,</span> <span class="n">claude_pid</span><span class="o">=</span><span class="n">claude_pid</span><span class="p">,</span> <span class="n">tmux_bin</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">,</span> <span class="o">**</span><span class="n">_with</span><span class="p">(</span><span class="n">panes</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="n">hint</span>
-            <span class="ow">or</span> <span class="s2">"Session created but no remote-control URL detected yet — try refreshing."</span>
-        <span class="p">)</span>
+        <span class="c1"># a first message may quote what the other verdicts go by</span>
+        <span class="k">if</span> <span class="n">asked</span> <span class="ow">or</span> <span class="n">attention</span> <span class="ow">in</span> <span class="n">rv</span><span class="o">.</span><span class="n">BLOCKED_ON_HUMAN</span> <span class="o">|</span> <span class="p">{</span><span class="n">rv</span><span class="o">.</span><span class="n">NO_CLAUDE</span><span class="p">}:</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">hint</span>
+                <span class="ow">or</span> <span class="s2">"Session created but no remote-control URL detected yet — try refreshing."</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>  <span class="c1"># only that it has no link, as was asked</span>
+            <span class="n">attention</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">running</span><span class="p">:</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="s2">"Session created, but claude has not said yet which session it is."</span>
+                <span class="p">)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">SpawnResult</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
         <span class="n">cwd</span><span class="o">=</span><span class="n">pending</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span>
@@ -1257,7 +1342,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=28305784"></script>
+</div><script src="../../_static/documentation_options.js?v=c61c636a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
