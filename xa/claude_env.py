@@ -68,7 +68,8 @@ DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 #: up for Foundry still goes to Foundry, without that account's key: Claude Code then
 #: signs in with the machine's own Azure login, or fails. The same with Bedrock and AWS,
 #: whose general settings (``AWS_PROFILE``, ``AWS_ACCESS_KEY_ID``) are left alone: a
-#: session's own tools use them too.
+#: session's own tools use them. They may use ``AWS_BEARER_TOKEN_BEDROCK`` too, and lose it
+#: with the account it belongs to.
 CREDENTIAL_VARS = (
     "CLAUDE_CODE_OAUTH_TOKEN",
     "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",

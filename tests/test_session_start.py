@@ -24,6 +24,9 @@ needs_tmux = pytest.mark.skipif(
     shutil.which("tmux") is None, reason="tmux not installed"
 )
 
+#: Not "claude": a test that looks it up by name must never find a real one.
+FAKE = "xa-test-claude"
+
 #: What the tmux server of another account's session holds. The names after the two
 #: homes are given here once more, so that one missing from a list of xa's shows.
 OTHERS = {
@@ -60,7 +63,7 @@ def server(tmp_path, monkeypatch):
 
     done = shlex.quote(str(out))
     claude = script(
-        "claude",
+        FAKE,
         '[ "$1" = --help ] && exit 0\n'
         f'{{ pwd; echo "$*"; env; }} > {done}.part\nmv {done}.part {done}\nsleep 30\n',
     )
@@ -134,7 +137,7 @@ def host(tmp_path, monkeypatch):
         ),
     )
 
-    def make(home="~/.claude", claude="claude") -> SSHHost:
+    def make(home="~/.claude", claude=FAKE) -> SSHHost:
         return SSHHost(
             "dev",
             host="devbox",

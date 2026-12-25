@@ -35,7 +35,7 @@ DEFAULT_CACHE_DIR = Path.home() / ".cache" / "xa" / "remotes"
 
 
 #: Runs its arguments with ``CLAUDE_CONFIG_DIR`` as given, or unset when it is the default
-#: home, by whatever path.
+#: home, by whatever path leads to it.
 _EXEC_UNDER_HOME = (
     f'{{ [ "${cenv.HOME_ENV_VAR}" = "$HOME/.claude" ] || '
     f'[ "${cenv.HOME_ENV_VAR}" -ef "$HOME/.claude" ]; }} 2>/dev/null '
@@ -357,7 +357,7 @@ class SSHHost:
         What the session starts with is stated, whatever the environment of the tmux
         server there: ``HOME`` is the login's, the account's home is
         ``remote_claude_home``, and every session marker and credential variable is unset
-        (:mod:`xa.claude_env`), so claude signs in as that home does. The default
+        (:mod:`xa.claude_env`), so claude has that home's own sign-in. The default
         home is reached by leaving ``CLAUDE_CONFIG_DIR`` unset, which only the remote side
         can decide.
         """
