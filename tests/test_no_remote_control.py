@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from xa import archive as arch
 from xa import claude_cli as ccli
 from xa import store as st
 from xa.panes import PaneAddress
@@ -106,7 +107,8 @@ def spawn(tmp_path, monkeypatch):
             args=args,
             settings=settings and json.loads(settings),
             took=clock.time() - pane.start,
-            linked=[e["url"] for e in events if e["event"] == "url_acquired"],
+            linked=[e["url"] for e in events if e.get("url")],
+            record=arch.records(events, st.FileStore(tmp_path / "panes"))[0],
         )
 
     return run
@@ -119,6 +121,11 @@ def test_it_is_turned_off_for_this_session(spawn):
     assert (run.result.url, run.result.warning) == (None, None)
     assert run.result.claude_session_id == "s1"
     assert run.took < 10  # not the two minutes a link is waited for
+
+
+def test_its_claude_session_is_in_the_archive_without_a_link(spawn):
+    for run in (spawn(), spawn(asked=True)):
+        assert (run.record.claude_session_id, run.record.url) == ("s1", None)
 
 
 def test_a_link_the_host_gives_all_the_same_is_reported(spawn):

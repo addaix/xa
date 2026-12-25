@@ -35,7 +35,7 @@ import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Literal, Optional, Union
+from typing import Callable, Container, Iterable, Iterator, Literal, Optional, Union
 
 from xa import claude_fs as cfs
 from xa import store as st
@@ -61,6 +61,43 @@ _CLEAN_EXIT_MARKER = "Resume this session with:"
 # allocators raise MemoryError before the kill; we match that too in case
 # the host had enough headroom to surface it.
 _OOM_PANE_MARKERS = ("Killed", "Out of memory", "MemoryError")
+
+
+# --------------------------------------------------------------------------- #
+# reading events
+# --------------------------------------------------------------------------- #
+
+
+def _is_text(value) -> bool:
+    return isinstance(value, str)
+
+
+def _is_number(value) -> bool:
+    """One that a time or a pid can be: not NaN, nor beyond any date."""
+    return isinstance(value, (int, float)) and abs(value) < 1e11
+
+
+#: What each field that is read must be. Of a damaged row, what is not so is left out.
+_FIELDS: dict[str, Callable[[object], bool]] = {
+    **dict.fromkeys(("id", "event", "name", "cwd", "claude_home", "url"), _is_text),
+    **dict.fromkeys(("claude_session_id", "label", "reason"), _is_text),
+    **dict.fromkeys(("tmux_session_id", "tmux_program"), _is_text),
+    **dict.fromkeys(
+        ("ts", "death_ts", "tmux_created_ts", "tmux_server_pid"), _is_number
+    ),
+    "forensics": lambda value: isinstance(value, dict),
+}
+
+
+def _rows(events: Iterable[dict]) -> Iterator[dict]:
+    """The ``events``, each with the fields that can be used: a damaged one must not stop
+    what is said of the others.
+
+    >>> list(_rows([{'id': 'a', 'name': ['x'], 'ts': 1.5}]))
+    [{'id': 'a', 'ts': 1.5}]
+    """
+    for ev in events:
+        yield {k: v for k, v in ev.items() if k not in _FIELDS or _FIELDS[k](v)}
 
 
 # --------------------------------------------------------------------------- #
@@ -402,7 +439,7 @@ def _index_alive(
     sessions that have a ``created`` event but no ``gone`` event yet.
     """
     alive: dict[str, dict] = {}
-    for ev in events:
+    for ev in _rows(events):
         _fold_alive(alive, ev)
     return alive
 
@@ -415,12 +452,16 @@ def _fold_alive(alive: dict[str, dict], ev: dict) -> None:
     kind = ev.get("event")
     if kind == "created":
         alive[sid] = {
-            "name": ev.get("name"),
+            "name": ev.get("name") or "",
             "old_names": (),
             "cwd": ev.get("cwd"),
             "tmux_created_ts": ev.get("tmux_created_ts"),
             "tmux_server_pid": ev.get("tmux_server_pid"),
-            "tmux_session_id": ev.get("tmux_session_id"),
+            # one server's id says nothing without that server; xa writes both or neither
+            "tmux_session_id": ev.get("tmux_server_pid") and ev.get("tmux_session_id"),
+            "server_lost": bool(
+                ev.get("tmux_session_id") and not ev.get("tmux_server_pid")
+            ),
             "tmux_program": ev.get("tmux_program"),
             "claude_home": ev.get("claude_home"),
         }
@@ -452,10 +493,23 @@ def _same(meta: dict, live: tm.TmuxSession) -> bool:
             live.server_pid,
             live.session_id,
         ) and created in (None, live.created)
-    name = meta["name"]  # anything, in a damaged row
-    if live.name in (tm.names_for(name) if isinstance(name, str) else ()):
+    if live.name in tm.names_for(meta["name"]):
         return created is None or abs(int(live.created) - int(created)) <= 2
-    return live.name in meta["old_names"] and created in (None, live.created)
+    old_names = (n for old in meta["old_names"] for n in tm.names_for(old))
+    return live.name in old_names and created in (None, live.created)
+
+
+def _held(alive: Iterable[dict], live: Iterable[tm.TmuxSession]) -> set:
+    """Those of the ``live`` sessions that an archived one is by tmux's own ids: one that
+    has only a name is another. Its time must be known too, since after a reboot the ids of
+    a record without one may be those of another session. A record of a name alone does not
+    say its server: beside a holder of that name on the one asked, it counts as over."""
+    known = [m for m in alive if m["tmux_session_id"] and m["tmux_created_ts"]]
+    return {s for s in live if s.session_id and any(_same(m, s) for m in known)}
+
+
+def _by_name_alone(meta: dict) -> bool:
+    return not meta["tmux_session_id"] and meta["tmux_created_ts"] is None
 
 
 def _server_runs(pid: int, *, program: str = "tmux") -> bool:
@@ -472,13 +526,24 @@ def _server_runs(pid: int, *, program: str = "tmux") -> bool:
     return not name or "tmux" in name or name == program
 
 
-def _is_over(meta: dict, live: list[tm.TmuxSession], *, asked: set[int]) -> bool:
+def _is_over(
+    meta: dict,
+    live: list[tm.TmuxSession],
+    *,
+    asked: set[int],
+    held: Container[tm.TmuxSession] = (),
+) -> bool:
     """Whether the archived session ``meta`` has ended, given the ``live`` ones of the tmux
     server that was ``asked`` (its pid; empty when that is not known). A session of another
-    server ends with that server: this one cannot say anything of it."""
+    server ends with that server: this one cannot say anything of it. One with nothing but
+    a name is none of those ``held`` (:func:`_held`)."""
+    if _by_name_alone(meta):
+        live = [s for s in live if s not in held]
     if any(_same(meta, s) for s in live):
         return False
     server = meta["tmux_server_pid"]
+    if meta["server_lost"]:  # it may live on another server than the one asked
+        return False
     if not server or server in asked:
         return True
     recorded = {"program": meta["tmux_program"]} if meta["tmux_program"] else {}
@@ -487,7 +552,13 @@ def _is_over(meta: dict, live: list[tm.TmuxSession], *, asked: set[int]) -> bool
 
 def ids_of_live(events: st.JsonLinesStore, session: tm.TmuxSession) -> list[str]:
     """Archive ids of the live tmux ``session`` (none when xa did not start it)."""
-    return [sid for sid, m in _index_alive(events).items() if _same(m, session)]
+    alive = _index_alive(events)
+    held = _held(alive.values(), [session])
+    return [
+        sid
+        for sid, m in alive.items()
+        if _same(m, session) and not (held and _by_name_alone(m))
+    ]
 
 
 def limit_pane_logs(
@@ -545,15 +616,19 @@ def reconcile(
         asked = {empty_server_pid()} - {None}
     emitted: list[dict] = []
 
+    held = _held(alive_by_id.values(), live)
     suspects = {
-        sid: m for sid, m in alive_by_id.items() if _is_over(m, live, asked=asked)
+        sid: m
+        for sid, m in alive_by_id.items()
+        if _is_over(m, live, asked=asked, held=held)
     }
     if suspects:  # one may have been renamed, or written off, while tmux answered
         now = _index_alive(events)
+        held = _held(now.values(), live)
         suspects = {
             sid: now[sid]
             for sid in suspects
-            if sid in now and _is_over(now[sid], live, asked=asked)
+            if sid in now and _is_over(now[sid], live, asked=asked, held=held)
         }
 
     for sid, meta in suspects.items():
@@ -682,7 +757,7 @@ def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
     claude_ids: dict[str, str] = {}
     alive: dict[str, dict] = {}
     before: dict = {}
-    for ev in events:
+    for ev in _rows(events):
         _fold_alive(alive, ev)
         previous, before = before, ev
         kind = ev.get("event")
@@ -714,7 +789,7 @@ def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
 def records(events: st.JsonLinesStore, panes: st.FileStore) -> list[ArchiveRecord]:
     """Return per-session summaries, newest-first (by creation time)."""
     by_id: dict[str, dict] = {}
-    for ev in events:
+    for ev in _rows(events):
         sid = ev.get("id")
         if not sid or ev.get("event") in _OVERLAY_EVENTS:  # may be of no record here
             continue

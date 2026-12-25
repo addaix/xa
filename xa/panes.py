@@ -57,7 +57,8 @@ class PaneProvider(Protocol):
 
     One whose refs can go stale may also have ``locate(address) -> Optional[str]``: the ref
     that reaches the pane now, ``None`` when it is known to be over. Without it, a ref is
-    good for as long as the pane is.
+    good for as long as the pane is. One that gives an address its ``made`` may also have
+    ``stream_made(made, path)``: :meth:`stream_to_file` for that very pane.
     """
 
     name: str
@@ -110,12 +111,12 @@ class TmuxPanes:
         return PaneAddress(self.name, name, made=made)
 
     def locate(self, address) -> Optional[str]:
-        """By what :meth:`create` made, so under the name its session has now."""
+        """By what :meth:`create` made, so whatever name its session has now."""
         made = getattr(address, "made", None)
         if made is None:
             return address.ref
-        answered, name = tm.session_made(made, binary=self.binary)
-        return name if answered else address.ref
+        answered, ref = tm.session_made(made, binary=self.binary)
+        return ref if answered else address.ref
 
     def capture(self, ref, *, lines=200) -> str:
         return tm.capture_pane(ref, lines=lines, binary=self.binary)
@@ -130,6 +131,9 @@ class TmuxPanes:
 
     def stream_to_file(self, ref, path) -> None:
         tm.pipe_pane_to_file(ref, path=Path(path), binary=self.binary)
+
+    def stream_made(self, made, path) -> None:
+        tm.pipe_made_to_file(made, path=Path(path), binary=self.binary)
 
     def pane_pids(self, ref) -> list[int]:
         return tm.pane_pids(ref, binary=self.binary)

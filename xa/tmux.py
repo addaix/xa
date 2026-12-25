@@ -16,8 +16,8 @@ Key gotchas encoded below:
 
 from __future__ import annotations
 
+import os
 import re
-import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -224,11 +224,22 @@ def new_session(
 def session_made(
     made: tuple[int, str], *, binary: str = DEFAULT_TMUX_BIN
 ) -> tuple[bool, Optional[str]]:
-    """``(answered, name)`` of the session tmux ``made`` (:func:`new_session`): whether tmux
-    answers, and what it calls the session now, ``None`` when it has it no more."""
+    """``(answered, ref)`` of the session tmux ``made`` (:func:`new_session`): whether tmux
+    answers, and what reaches the session now (:func:`ref_of`), ``None`` when it has it no
+    more."""
     live = known_sessions(binary=binary)
-    names = (s.name for s in live or () if (s.server_pid, s.session_id) == made)
-    return live is not None, next(names, None)
+    found = (s for s in live or () if (s.server_pid, s.session_id) == made)
+    return live is not None, next((ref_of(s.name, s.session_id) for s in found), None)
+
+
+def ref_of(name: str, session_id: str) -> str:
+    """What reaches the live session called ``name``: that, or tmux's own id for it when a
+    target cannot say the name (from 3.7a on tmux keeps a ``:``, where a window begins).
+
+    >>> ref_of('api.v1', '$3'), ref_of('fix: login', '$3'), ref_of('$0', '$3')
+    ('api.v1', '$3', '$3')
+    """
+    return session_id if not name or ":" in name or name.startswith("$") else name
 
 
 def names_for(name: str) -> tuple[str, ...]:
@@ -301,11 +312,64 @@ def pipe_pane_to_file(name: str, *, path: Path, binary: str = DEFAULT_TMUX_BIN) 
     Uses ``-o`` so a duplicate call toggles the pipe off, matching edualc's
     behavior. tmux stops piping automatically when the pane dies.
     """
-    path.touch(mode=0o600)  # a new one is its owner's: it holds what the session shows
-    shell = f"cat >> {shlex.quote(str(path))}"
-    out = _run([binary, "pipe-pane", "-t", session_target(name), "-o", shell])
+    out = _run(
+        [binary, "pipe-pane", "-t", session_target(name), "-o", _append_to(path)]
+    )
     if out.returncode != 0:
         raise RuntimeError(f"tmux pipe-pane failed: {out.stderr.strip()}")
+
+
+def pipe_made_to_file(
+    made: tuple[int, str], *, path: Path, binary: str = DEFAULT_TMUX_BIN
+) -> None:
+    """:func:`pipe_pane_to_file` for the session tmux ``made`` (:func:`new_session`), whatever
+    its name. tmux checks its own pid in the same command: a server started since numbers
+    its sessions from ``$0`` again."""
+    pid, session_id = made
+    target = session_target(session_id)
+    pipe = f"pipe-pane -t {_tmux_word(target)} -o {_tmux_word(_append_to(path))}"
+    asked = [f"#{{==:#{{pid}},{pid}}}", pipe, f"display-message -p {_ANOTHER_SERVER}"]
+    out = _run([binary, "if-shell", "-F", *asked])
+    if out.returncode != 0:
+        raise RuntimeError(f"tmux pipe-pane failed: {out.stderr.strip()}")
+    # a line of its own: a hook of the person's tmux may print too
+    if _ANOTHER_SERVER in out.stdout.splitlines():
+        raise RuntimeError("tmux pipe-pane failed: the session's server has ended")
+
+
+#: What tmux is told to say when it is not the server that was meant.
+_ANOTHER_SERVER = "xa-another-server"
+
+
+def _append_to(path: Path) -> str:
+    """The shell command that ``pipe-pane`` runs to append to ``path``, which it makes."""
+    path.touch(mode=0o600)  # a new one is its owner's: it holds what the session shows
+    return f"cat >> {_shell_path(path)}"
+
+
+def _shell_path(path: Path) -> str:
+    """``path`` as a word of a shell command that tmux reads first: tmux expands ``#`` and
+    ``%`` in it, each version in its way, so what is not plain is written by its number.
+
+    >>> print(_shell_path(Path('/a/b.log')), _shell_path(Path('/a#b')))
+    /a/b.log "$(printf '/a\\043b')"
+    """
+    raw = os.fsencode(path)
+    name = raw.rstrip(
+        b"\n"
+    )  # the shell drops newlines at the end of what a command says
+    ends = "\n" * (len(raw) - len(name))
+    spelt = re.sub(rb"[^A-Za-z0-9_./-]", lambda c: b"\\%03o" % ord(c[0]), name).decode()
+    return f"\"$(printf '{spelt}'){ends}\"" if ends or "\\" in spelt else spelt
+
+
+def _tmux_word(text: str) -> str:
+    """``text`` as one word of a tmux command, read by tmux as it is.
+
+    >>> print(_tmux_word("it's $HOME"))
+    'it'"'"'s $HOME'
+    """
+    return "'" + text.replace("'", "'\"'\"'") + "'"
 
 
 def pane_pids(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> list[int]:
