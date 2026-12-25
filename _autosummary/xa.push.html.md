@@ -14,8 +14,10 @@ laptop behind NAT can reach a server but not the reverse, so the server cannot p
 
 A reader on the hub (crowsnest, a home with `liveness = "mirror"`) counts every record in
 it as live while the stamp is fresh, so an idle session still shows and a machine that
-stops pushing drops out. Transcripts of ended sessions are pruned on the hub after
-`keep_days`.
+stops pushing drops out. Transcripts of ended sessions are pruned on the hub once their
+last write is `keep_days` + 1 full days old (`find -mtime +N`); a live session’s stays,
+however long it has been idle. Nothing is pruned while the record of a live process does not
+say its session, whose transcript could not be left out, nor from a home without a registry.
 
 ### Module Attributes
 
@@ -32,8 +34,8 @@ stops pushing drops out. Transcripts of ended sessions are pruned on the hub aft
 
 ### Classes
 
-| [`LiveRecord`](#xa.push.LiveRecord)(record, transcript)   | One registry record whose process is alive here, and its transcript (if found).   |
-|-----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`LiveRecord`](#xa.push.LiveRecord)(record, transcript[, session_id])   | One registry record whose process is alive here, its transcript (if found) and the id of its session: `""` when it names none, `None` when it could not be read.   |
+|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### xa.push.DFLT_REMOTE_CACHE *= '.cache/xa/remotes'*
 
@@ -43,11 +45,12 @@ not be expanded by the remote shell.
 * **Type:**
   Relative to the remote home
 
-### *class* xa.push.LiveRecord(record, transcript)
+### *class* xa.push.LiveRecord(record, transcript, session_id='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-One registry record whose process is alive here, and its transcript (if found).
+One registry record whose process is alive here, its transcript (if found) and the
+id of its session: `""` when it names none, `None` when it could not be read.
 
 ### xa.push.MIRROR_STAMP *= '.mirrored-at'*
 
@@ -55,7 +58,8 @@ The stamp’s name. crowsnest reads the same name (crowsnest.registry.MIRROR_STA
 
 ### xa.push.live_records(home, \*, is_alive=<function \_pid_alive>)
 
-The registry records under `home` whose pid is alive, with their transcripts.
+The registry records under `home` whose pid is alive, with their transcripts. One
+that cannot be read, or is no record, is among them, with the `session_id` `None`.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`LiveRecord`](#xa.push.LiveRecord)]
@@ -75,7 +79,9 @@ that failed.
 The commands one push runs, in order. Pure apart from writing into `staging`.
 
 Transcripts go first and the registry plus stamp last, so a fresh stamp always comes
-with the transcripts its records name.
+with the transcripts its records name. A record that could not be read is not sent.
+There is no prune when one of the `records` does not say its session, or when
+`home` has no registry.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]

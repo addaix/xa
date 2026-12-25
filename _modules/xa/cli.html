@@ -1400,7 +1400,7 @@
 <span class="sd">    :param host: A configured SSH host, or any ssh target (``~/.ssh/config`` alias, ``user@host``).</span>
 <span class="sd">    :param as_name: The name this machine has on the hub (default: this host's short name).</span>
 <span class="sd">    :param home: The Claude home to mirror.</span>
-<span class="sd">    :param keep_days: Prune ended sessions' transcripts on the hub after this many days.</span>
+<span class="sd">    :param keep_days: Prune ended sessions' transcripts on the hub once their last write is at least this many days + 1 old; a live session's always stays.</span>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">socket</span>
 
@@ -1895,7 +1895,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=4fed8de7"></script>
+</div><script src="../../_static/documentation_options.js?v=e6adf981"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

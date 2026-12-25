@@ -278,14 +278,18 @@
 
 <span class="sd">A reader on the hub (crowsnest, a home with ``liveness = "mirror"``) counts every record in</span>
 <span class="sd">it as live while the stamp is fresh, so an idle session still shows and a machine that</span>
-<span class="sd">stops pushing drops out. Transcripts of ended sessions are pruned on the hub after</span>
-<span class="sd">``keep_days``.</span>
+<span class="sd">stops pushing drops out. Transcripts of ended sessions are pruned on the hub once their</span>
+<span class="sd">last write is ``keep_days`` + 1 full days old (``find -mtime +N``); a live session's stays,</span>
+<span class="sd">however long it has been idle. Nothing is pruned while the record of a live process does not</span>
+<span class="sd">say its session, whose transcript could not be left out, nor from a home without a registry.</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">glob</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
@@ -305,10 +309,12 @@
 <a class="viewcode-back" href="../../_autosummary/xa.push.html#xa.push.LiveRecord">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">LiveRecord</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One registry record whose process is alive here, and its transcript (if found)."""</span>
+<span class="w">    </span><span class="sd">"""One registry record whose process is alive here, its transcript (if found) and the</span>
+<span class="sd">    id of its session: ``""`` when it names none, ``None`` when it could not be read."""</span>
 
     <span class="n">record</span><span class="p">:</span> <span class="n">Path</span>
-    <span class="n">transcript</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span></div>
+    <span class="n">transcript</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">""</span></div>
 
 
 
@@ -327,20 +333,33 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">live_records</span><span class="p">(</span>
     <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">is_alive</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">_pid_alive</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">LiveRecord</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The registry records under ``home`` whose pid is alive, with their transcripts."""</span>
+<span class="w">    </span><span class="sd">"""The registry records under ``home`` whose pid is alive, with their transcripts. One</span>
+<span class="sd">    that cannot be read, or is no record, is among them, with the ``session_id`` ``None``.</span>
+<span class="sd">    """</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
     <span class="n">registry</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"sessions"</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">registry</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
         <span class="k">return</span>
-    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">registry</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">)):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">is_alive</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">)):</span>
+    <span class="c1"># listdir raises when it may not read the folder, where glob finds nothing</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">registry</span> <span class="o">/</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">registry</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">!=</span> <span class="s2">".json"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_alive</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="p">)):</span>
             <span class="k">continue</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">sid</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessionId"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>  <span class="c1"># it ended since the folder was listed</span>
             <span class="k">continue</span>
-        <span class="n">hits</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"projects"</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="sa">f</span><span class="s2">"*/</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">))</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="p">[]</span>
-        <span class="k">yield</span> <span class="n">LiveRecord</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">hits</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">hits</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span></div>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="n">record</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">yield</span> <span class="n">LiveRecord</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">sid</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessionId"</span><span class="p">)</span>
+        <span class="n">sid</span> <span class="o">=</span> <span class="n">sid</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">glob</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span><span class="si">}</span><span class="s2">.jsonl"</span>
+        <span class="n">hits</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"projects"</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="sa">f</span><span class="s2">"*/</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">yield</span> <span class="n">LiveRecord</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">hits</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">hits</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span></div>
 
 
 
@@ -364,10 +383,16 @@
 <span class="w">    </span><span class="sd">"""The commands one push runs, in order. Pure apart from writing into ``staging``.</span>
 
 <span class="sd">    Transcripts go first and the registry plus stamp last, so a fresh stamp always comes</span>
-<span class="sd">    with the transcripts its records name.</span>
+<span class="sd">    with the transcripts its records name. A record that could not be read is not sent.</span>
+<span class="sd">    There is no prune when one of the ``records`` does not say its session, or when</span>
+<span class="sd">    ``home`` has no registry.</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">keep_days</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"keep_days must be 0 or more, not </span><span class="si">{</span><span class="n">keep_days</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="p">(</span><span class="n">staging</span> <span class="o">/</span> <span class="s2">"sessions"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
         <span class="p">(</span><span class="n">staging</span> <span class="o">/</span> <span class="s2">"sessions"</span> <span class="o">/</span> <span class="n">r</span><span class="o">.</span><span class="n">record</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">record</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
     <span class="p">(</span><span class="n">staging</span> <span class="o">/</span> <span class="n">MIRROR_STAMP</span><span class="p">)</span><span class="o">.</span><span class="n">touch</span><span class="p">()</span>
     <span class="n">files</span> <span class="o">=</span> <span class="n">staging</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">staging</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.files"</span>
@@ -375,14 +400,20 @@
         <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">transcript</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">home</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">transcript</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">q</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span>
+    <span class="c1"># its mtime is the last write here, which may be long ago for a session that runs on</span>
+    <span class="n">live</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">r</span><span class="o">.</span><span class="n">session_id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">session_id</span><span class="p">})</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"([</span><span class="se">\\</span><span class="s2">*?\[])"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"</span><span class="se">\\</span><span class="s2">\1"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">live</span><span class="p">]</span>  <span class="c1"># no patterns</span>
+    <span class="n">keep</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">" ! -name </span><span class="si">{</span><span class="n">q</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span>
+    <span class="n">old</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"-name '*.jsonl' -mtime +</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">keep_days</span><span class="p">)</span><span class="si">}{</span><span class="n">keep</span><span class="si">}</span><span class="s2"> -delete"</span>
+    <span class="n">prune</span> <span class="o">=</span> <span class="p">[</span><span class="n">ssh_bin</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"find </span><span class="si">{</span><span class="n">q</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="si">}</span><span class="s2">/projects </span><span class="si">{</span><span class="n">old</span><span class="si">}</span><span class="s2"> 2&gt;/dev/null; true"</span><span class="p">]</span>
+    <span class="n">all_named</span> <span class="o">=</span> <span class="p">(</span><span class="n">home</span> <span class="o">/</span> <span class="s2">"sessions"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">session_id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">[</span>
         <span class="p">[</span><span class="n">ssh_bin</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"mkdir -p </span><span class="si">{</span><span class="n">q</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="si">}</span><span class="s2">/sessions </span><span class="si">{</span><span class="n">q</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="si">}</span><span class="s2">/projects"</span><span class="p">],</span>
         <span class="c1"># Transcripts only grow; --append-verify sends the new tail, checked.</span>
         <span class="n">_rsync</span><span class="p">(</span><span class="n">rsync_bin</span><span class="p">,</span> <span class="n">ssh_bin</span><span class="p">,</span> <span class="s2">"--append-verify"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"--files-from=</span><span class="si">{</span><span class="n">files</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2">/"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">dest</span><span class="si">}</span><span class="s2">/"</span><span class="p">),</span>
         <span class="c1"># The registry mirrors exactly what is live; projects/ is protected from --delete.</span>
         <span class="n">_rsync</span><span class="p">(</span><span class="n">rsync_bin</span><span class="p">,</span> <span class="n">ssh_bin</span><span class="p">,</span> <span class="s2">"--delete"</span><span class="p">,</span> <span class="s2">"--filter=P projects/***"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">staging</span><span class="si">}</span><span class="s2">/"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">dest</span><span class="si">}</span><span class="s2">/"</span><span class="p">),</span>
-        <span class="p">[</span><span class="n">ssh_bin</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span>
-         <span class="sa">f</span><span class="s2">"find </span><span class="si">{</span><span class="n">q</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="si">}</span><span class="s2">/projects -name '*.jsonl' -mtime +</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">keep_days</span><span class="p">)</span><span class="si">}</span><span class="s2"> -delete 2&gt;/dev/null; true"</span><span class="p">],</span>
+        <span class="o">*</span><span class="p">([</span><span class="n">prune</span><span class="p">]</span> <span class="k">if</span> <span class="n">all_named</span> <span class="k">else</span> <span class="p">[]),</span>
     <span class="p">]</span>  <span class="c1"># fmt: skip</span></div>
 
 
@@ -420,7 +451,7 @@
                 <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> failed (</span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">300</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
-    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">session_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">)</span></div>
 
 </pre></div>
         </article>
@@ -450,7 +481,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=4fed8de7"></script>
+</div><script src="../../_static/documentation_options.js?v=e6adf981"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

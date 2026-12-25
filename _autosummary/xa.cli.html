@@ -562,7 +562,7 @@ crowsnest home with <code class="docutils literal notranslate"><span class="pre"
 <li><p><strong>host</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – A configured SSH host, or any ssh target (<code class="docutils literal notranslate"><span class="pre">~/.ssh/config</span></code> alias, <code class="docutils literal notranslate"><span class="pre">user&#64;host</span></code>).</p></li>
 <li><p><strong>as_name</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The name this machine has on the hub (default: this host’s short name).</p></li>
 <li><p><strong>home</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The Claude home to mirror.</p></li>
-<li><p><strong>keep_days</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – Prune ended sessions’ transcripts on the hub after this many days.</p></li>
+<li><p><strong>keep_days</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – Prune ended sessions’ transcripts on the hub once their last write is at least this many days + 1 old; a live session’s always stays.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -829,7 +829,7 @@ environment and never a command line. Not for typing at a terminal.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=4fed8de7"></script>
+</div><script src="../_static/documentation_options.js?v=e6adf981"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

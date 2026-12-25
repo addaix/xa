@@ -1,4 +1,4 @@
-> built 2026-12-25 22:13 UTC from 6c5db2d (main) · xa 0.1.52. Details: build_info.json
+> built 2026-12-25 22:17 UTC from 54f913e (main) · xa 0.1.53. Details: build_info.json
 
 # index.html.md
 
@@ -2709,7 +2709,7 @@ crowsnest home with `liveness = "mirror"`. Run it every minute from a scheduler.
   * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – A configured SSH host, or any ssh target (`~/.ssh/config` alias, `user@host`).
   * **as_name** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The name this machine has on the hub (default: this host’s short name).
   * **home** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The Claude home to mirror.
-  * **keep_days** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Prune ended sessions’ transcripts on the hub after this many days.
+  * **keep_days** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Prune ended sessions’ transcripts on the hub once their last write is at least this many days + 1 old; a live session’s always stays.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -3747,8 +3747,10 @@ laptop behind NAT can reach a server but not the reverse, so the server cannot p
 
 A reader on the hub (crowsnest, a home with `liveness = "mirror"`) counts every record in
 it as live while the stamp is fresh, so an idle session still shows and a machine that
-stops pushing drops out. Transcripts of ended sessions are pruned on the hub after
-`keep_days`.
+stops pushing drops out. Transcripts of ended sessions are pruned on the hub once their
+last write is `keep_days` + 1 full days old (`find -mtime +N`); a live session’s stays,
+however long it has been idle. Nothing is pruned while the record of a live process does not
+say its session, whose transcript could not be left out, nor from a home without a registry.
 
 ### Module Attributes
 
@@ -3765,8 +3767,8 @@ stops pushing drops out. Transcripts of ended sessions are pruned on the hub aft
 
 ### Classes
 
-| [`LiveRecord`](_autosummary/xa.push.html.md#xa.push.LiveRecord)(record, transcript)   | One registry record whose process is alive here, and its transcript (if found).   |
-|-----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`LiveRecord`](_autosummary/xa.push.html.md#xa.push.LiveRecord)(record, transcript[, session_id])   | One registry record whose process is alive here, its transcript (if found) and the id of its session: `""` when it names none, `None` when it could not be read.   |
+|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### xa.push.DFLT_REMOTE_CACHE *= '.cache/xa/remotes'*
 
@@ -3776,11 +3778,12 @@ not be expanded by the remote shell.
 * **Type:**
   Relative to the remote home
 
-### *class* xa.push.LiveRecord(record, transcript)
+### *class* xa.push.LiveRecord(record, transcript, session_id='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-One registry record whose process is alive here, and its transcript (if found).
+One registry record whose process is alive here, its transcript (if found) and the
+id of its session: `""` when it names none, `None` when it could not be read.
 
 ### xa.push.MIRROR_STAMP *= '.mirrored-at'*
 
@@ -3788,7 +3791,8 @@ The stamp’s name. crowsnest reads the same name (crowsnest.registry.MIRROR_STA
 
 ### xa.push.live_records(home, \*, is_alive=<function \_pid_alive>)
 
-The registry records under `home` whose pid is alive, with their transcripts.
+The registry records under `home` whose pid is alive, with their transcripts. One
+that cannot be read, or is no record, is among them, with the `session_id` `None`.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`LiveRecord`](_autosummary/xa.push.html.md#xa.push.LiveRecord)]
@@ -3808,7 +3812,9 @@ that failed.
 The commands one push runs, in order. Pure apart from writing into `staging`.
 
 Transcripts go first and the registry plus stamp last, so a fresh stamp always comes
-with the transcripts its records name.
+with the transcripts its records name. A record that could not be read is not sent.
+There is no prune when one of the `records` does not say its session, or when
+`home` has no registry.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -5698,7 +5704,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 22:13 UTC** from commit 6c5db2d on branch main, for **xa 0.1.52** (from pyproject.toml).
+This documentation was built on **2026-12-25 22:17 UTC** from commit 54f913e on branch main, for **xa 0.1.53** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5707,7 +5713,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6c5db2d5142cf6055d89534ad2afdfddb7898227 |
+| Commit              | 54f913e3a0adf56810f8faf23ce7cf38396b0b2c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5718,9 +5724,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51855036823                                                                   |
+| Run          | 51855968588                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6c5db2d5142cf6055d89534ad2afdfddb7898227 (in the history of the built commit) |
+| Event commit | 54f913e3a0adf56810f8faf23ce7cf38396b0b2c (in the history of the built commit) |
 
 ## Tools
 
@@ -5745,13 +5751,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.52, the same as the documented version.
+Latest release: 0.1.53, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 6c5db2d5142cf6055d89534ad2afdfddb7898227
+git checkout 54f913e3a0adf56810f8faf23ce7cf38396b0b2c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

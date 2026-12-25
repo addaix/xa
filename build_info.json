@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-25T22:13:06Z",
+  "built_at": "2026-12-25T22:17:40Z",
   "package": {
     "name": "xa",
-    "version": "0.1.52",
+    "version": "0.1.53",
     "display_name": "xa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "6c5db2d5142cf6055d89534ad2afdfddb7898227",
-    "short_commit": "6c5db2d",
+    "commit": "54f913e3a0adf56810f8faf23ce7cf38396b0b2c",
+    "short_commit": "54f913e",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/6c5db2d5142cf6055d89534ad2afdfddb7898227",
+    "commit_url": "https://github.com/addaix/xa/commit/54f913e3a0adf56810f8faf23ce7cf38396b0b2c",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "6c5db2d5142cf6055d89534ad2afdfddb7898227",
+    "sha": "54f913e3a0adf56810f8faf23ce7cf38396b0b2c",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51855036823",
-    "run_url": "https://github.com/addaix/xa/actions/runs/51855036823",
+    "run_id": "51855968588",
+    "run_url": "https://github.com/addaix/xa/actions/runs/51855968588",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.52",
+    "latest": "0.1.53",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 6c5db2d5142cf6055d89534ad2afdfddb7898227\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 54f913e3a0adf56810f8faf23ce7cf38396b0b2c\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
