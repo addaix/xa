@@ -9,10 +9,12 @@ passing on the author's machine and hanging on someone else's.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
 
+from xa import claude_cli as ccli
 from xa import revive as rv
 from xa import store as st
 from xa import tmux as tm
@@ -661,3 +663,115 @@ def test_check_reports_why_a_pane_would_not_be_typed_into():
 
 def test_check_tolerates_a_corrupt_streak_file():
     assert rv.check(panes=panes_from({"a:@1.%1": "/rc failed"}), store={"streaks": b"not json"}).quiet
+
+
+# --------------------------------------------------------------------------- #
+# a session without Remote Control, and what the person typed
+# --------------------------------------------------------------------------- #
+
+
+def _command_of(monkeypatch, *argv):
+    monkeypatch.setattr(ccli.cfs, "_process_argv", lambda pid, **k: list(argv))
+
+
+@pytest.mark.parametrize("asked", [True, False])
+def test_a_session_that_was_to_have_no_link_has_not_dropped(tmp_path, monkeypatch, asked):
+    """Told by the command line that ``xa spawn --no-remote-control`` gives it."""
+    argv, _ = ccli._claude_argv(
+        "claude", supported=ccli.ALL_FLAGS, no_remote_control=asked
+    )
+    _command_of(monkeypatch, *argv)
+    (tmp_path / "sessions").mkdir()
+    (tmp_path / "sessions" / "42.json").write_text(
+        json.dumps({"pid": 42, "sessionId": "s", "tmux": "w:@1.%1", "status": "idle"})
+    )
+    refs = list(rv.local_panes(claude_home=tmp_path))
+    sent = []
+    for screen in ("all quiet", "Remote Control disconnected"):
+        actions = rv.revive(
+            panes=panes_from({"w:@1.%1": screen}, refs), apply=True,
+            rate_guard=rv.RateGuard(store={}, clock=lambda: 0.0),
+            send=lambda t, *k: sent.append(screen),
+        )  # fmt: skip
+        assert actions[0].sent is (not asked or screen != "all quiet")
+    # one that had a link later, and lost it, says so in words
+    assert sent == (["Remote Control disconnected"] if asked else ["all quiet", screen])
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "why does it say run /login?",
+        "it says\n  Esc to cancel\n  and then stops",
+        "do you trust the files in this folder?",
+        "Look at this:\n\n  it says run /login and stops",
+        "Do these:\n  1. explain run /login\n\n  2. and Esc to cancel",
+        "1. explain run /login",
+    ],
+)
+def test_what_the_person_typed_is_no_state_of_the_pane(typed):
+    for glyph in ("\u276f ", "\u276f\u00a0", "> "):
+        screen = f"{glyph}{typed}\n\n\u25cf Let me look.\n\n\u276f \n   /rc"
+        assert rv.classify(probe(screen)) == rv.CONNECTED
+        assert rv.classify(probe(screen.replace("/rc", ""))) == rv.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "screen, verdict",
+    [
+        ("\u276f hi\n  \u23bf  Please run /login", rv.NEEDS_LOGIN),
+        ("Allow?\n\u276f 1. Yes\n  2. No\n\n Esc to cancel", rv.NEEDS_HUMAN),
+        ("\u276f 1. Yes, I trust this folder\n  2. No, exit", rv.NEEDS_TRUST),
+        ("/rc failed\n\u276f \n  Esc to cancel", rv.NEEDS_HUMAN),
+        ("\u276f half a line\n  /rc reconnecting", rv.RECONNECTING),
+        ("\u276f hi\n\n Do you want to proceed?\n \u276f 1. Yes", rv.NEEDS_HUMAN),
+    ],
+)
+def test_what_claude_shows_beside_a_message_is_still_read(screen, verdict):
+    assert rv.classify(probe(screen)) == verdict
+
+
+def test_a_session_held_elsewhere_is_left_alone_wherever_the_screen_says_so():
+    held = "ended or archived from another device"
+    ref = rv.PaneRef(target="w:@1.%1", claude_pid=1)
+    for screen in (
+        f"\u276f hi\n\n  this session was {held}\n\n\u25cf Done.\n\n\u276f ",
+        f"\u276f why was it {held}?\n\n\u25cf Because.\n\n\u276f ",
+    ):
+        asked = rv.Probe(text=screen, ref=ref)
+        assert rv.classify(asked) == rv.HELD_ELSEWHERE
+        assert rv.evidence_for(asked, rv.HELD_ELSEWHERE) == held
+
+
+def test_the_evidence_is_what_claude_shows():
+    asked = probe("\u276f is remote control disconnected?\n\n\u25cf /rc failed")
+    assert rv.evidence_for(asked, rv.RECONNECTABLE) == "/rc failed"
+
+
+@pytest.mark.parametrize(
+    "sign", [f"{c} Working\u2026" for c in "\u273b\u273d\u2736\u2733\u2722\u00b7\u23fa"] + ["  \u23bf  Ok."]
+)
+def test_a_message_ends_where_claude_begins(sign):
+    said = "Please run /login"
+    screen = f"\u276f a\n\n  1. run /login\n{sign}\n"
+    assert rv.classify(probe(screen)) == rv.UNKNOWN
+    assert rv.classify(probe(f"{screen}\u25cf {said}")) == rv.NEEDS_LOGIN
+
+
+def test_a_long_screen_is_read_in_time():
+    for screen in ("\u276f a\n" * 50_000, "\u276f a\n" + "  b\n\n" * 50_000, "\u276f " + "a " * 200_000):
+        begun = time.monotonic()
+        rv.classify(probe(screen))
+        assert time.monotonic() - begun < 5
+
+
+def test_a_prompt_that_speaks_of_the_setting_is_not_the_setting(monkeypatch):
+    off = ["--settings", ccli.NO_REMOTE_CONTROL]
+    for argv, told in (
+        (["claude", *off, "--", "hi"], True),
+        (["claude", "--", f"why does xa pass {' '.join(off)}?"], False),
+        ([], False),
+    ):
+        _command_of(monkeypatch, *argv)
+        assert ccli.without_remote_control(42) is told
+    assert ccli.without_remote_control(None) is False

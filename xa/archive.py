@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -451,17 +452,19 @@ def _fold_alive(alive: dict[str, dict], ev: dict) -> None:
         return
     kind = ev.get("event")
     if kind == "created":
+        server, session = ev.get("tmux_server_pid"), ev.get("tmux_session_id")
+        server = server if type(server) is int and server > 0 else None
+        session = session if session and re.fullmatch(r"\$\d+", session) else None
         alive[sid] = {
             "name": ev.get("name") or "",
             "old_names": (),
             "cwd": ev.get("cwd"),
             "tmux_created_ts": ev.get("tmux_created_ts"),
-            "tmux_server_pid": ev.get("tmux_server_pid"),
+            "tmux_server_pid": server,
             # one server's id says nothing without that server; xa writes both or neither
-            "tmux_session_id": ev.get("tmux_server_pid") and ev.get("tmux_session_id"),
-            "server_lost": bool(
-                ev.get("tmux_session_id") and not ev.get("tmux_server_pid")
-            ),
+            "tmux_session_id": server and session,
+            "server_lost": not server
+            and any(ev.get(k) for k in ("tmux_server_pid", "tmux_session_id")),
             "tmux_program": ev.get("tmux_program"),
             "claude_home": ev.get("claude_home"),
         }
@@ -544,8 +547,9 @@ def _is_over(
     server = meta["tmux_server_pid"]
     if meta["server_lost"]:  # it may live on another server than the one asked
         return False
-    if not server or server in asked:
+    if not server or (server in asked and meta["tmux_session_id"]):
         return True
+    # without the id it had there, it may live on under a name it was given since
     recorded = {"program": meta["tmux_program"]} if meta["tmux_program"] else {}
     return not _server_runs(server, **recorded)
 

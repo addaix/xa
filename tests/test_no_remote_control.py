@@ -230,3 +230,37 @@ def test_a_session_that_is_to_have_a_link_is_started_as_before(spawn):
 def test_a_line_that_says_neither_leaves_it_to_the_host():
     argv, _ = ccli._claude_argv("claude", supported=ccli.ALL_FLAGS)
     assert argv == ["claude"]
+
+
+# --- on another machine -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("start", ["spawn", "resume"])
+def test_an_ssh_host_passes_it_on(tmp_path, monkeypatch, start):
+    from xa.hosts import SSHHost
+
+    given = []
+    monkeypatch.setattr(
+        SSHHost, "_start", lambda self, name, **k: given.append(k["claude_args"])
+    )
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path)
+    for asked in (False, True, None):
+        getattr(host, start)("a-b", cwd="/w", auto_remote_control=asked)
+    off = ["--settings", ccli.NO_REMOTE_CONTROL]
+    assert [args[-2:] == off for args in given] == [True, False, False]
+    getattr(host, start)("a-b", cwd="/w", model="opus")
+    assert given[-1][-2:] == ["--model", "opus"]
+
+
+@pytest.mark.parametrize("start", ["spawn", "resume"])
+def test_another_xa_server_is_not_asked_what_it_cannot_do(monkeypatch, start):
+    from xa.hosts import HTTPHost
+
+    asked = []
+    monkeypatch.setattr(HTTPHost, "_request", lambda *a, **k: asked.append(a) or {})
+    host = HTTPHost("phone", base_url="https://x.invalid")
+    with pytest.raises(ValueError, match="without Remote Control"):
+        getattr(host, start)("a-b", cwd="/w", auto_remote_control=False)
+    assert asked == []
+    getattr(host, start)("a-b", cwd="/w", auto_remote_control=True)
+    assert len(asked) == 1

@@ -176,6 +176,15 @@ def refuse_subcommand_prompt(prompt: Optional[str], *, commands: Iterable[str]) 
         )
 
 
+def without_remote_control(pid: Optional[int]) -> bool:
+    """Whether the claude ``pid`` was started with :data:`NO_REMOTE_CONTROL`. ``False``
+    also when its command line cannot be read."""
+    if not isinstance(pid, int):
+        return False
+    options = cfs.process_command(pid).partition(" -- ")[0]  # then comes the prompt
+    return f"--settings {NO_REMOTE_CONTROL}" in options
+
+
 def _claude_argv(
     claude_bin: str,
     *,
@@ -421,7 +430,11 @@ def diagnose_bridgeless(
     from xa import revive as rv  # local import: revive imports this module
 
     pane = _provider(panes, tmux_bin).capture(session_name, lines=60)
-    ref = rv.PaneRef(target=session_name, claude_pid=claude_pid)
+    ref = rv.PaneRef(
+        target=session_name,
+        claude_pid=claude_pid,
+        no_remote_control=without_remote_control(claude_pid),
+    )
     verdict = rv.classify(rv.Probe(text=pane.lower(), ref=ref))
     return verdict, rv.hint_for(verdict, tmux_name=session_name)
 

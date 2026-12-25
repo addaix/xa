@@ -159,6 +159,9 @@ class PaneRef:
     status: Optional[str] = None
     #: When the recorded process started, as its session file says it (``procStart``).
     proc_start: Optional[str] = None
+    #: Started with Remote Control turned off (``xa spawn --no-remote-control``): to have
+    #: no link is then as it was asked, and not a drop.
+    no_remote_control: bool = False
 
 
 @dataclass(frozen=True)
@@ -289,9 +292,14 @@ def _bridge_down(probe: Probe) -> bool:
     costs the user something: the pill can be missed (a redraw, an unusual
     width) and reconnecting a healthy session opens a modal menu in it,
     while the session file is written by the session itself and cannot be
-    read at all for a claude too old to write one.
+    read at all for a claude too old to write one. A session that was to have no
+    Remote Control has not dropped; one that then had it says so in words.
     """
-    return probe.ref.bridge_session_id is None and not _pill_present(probe)
+    return (
+        not probe.ref.no_remote_control
+        and probe.ref.bridge_session_id is None
+        and not _pill_present(probe)
+    )
 
 
 def _no_claude(probe: Probe) -> bool:
@@ -337,6 +345,58 @@ DEFAULT_RULES: tuple[Rule, ...] = (
 )
 
 
+#: A line of the prompt with something in it.
+_PROMPT_LINE = re.compile("(?:\u276f|>)[\u00a0 ].*\\S")
+#: An option of a dialog, ``❯ 1. Yes``.
+_OPTION = re.compile("(?:\u276f|>)[\u00a0 ]\\d+\\.")
+#: How claude's part begins under a message that was sent: an answer or a tool call, the
+#: line that says it works, or what it writes right under the message.
+_ANSWER = re.compile("[\u25cf\u23fa\u273b\u273d\u2736\u2733\u2722\u00b7] | {2,}\u23bf")
+#: A line of the text of the prompt after its first one, and those it cannot be: another
+#: prompt or option, or the footer's ``/rc``.
+_WRAPPED = re.compile("(?m) {2,}(?![\u23bf\u276f\\d]|/rc(?: \\w+)?\\s*$)\\S")
+
+
+def _typed_until(lines: Sequence[str], start: int) -> int:
+    """The line after the last one of what was typed at the prompt on line ``start``."""
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end].startswith("  ")):
+        if _ANSWER.match(lines[end]):
+            break
+        end += 1
+    if end < len(lines) and _ANSWER.match(
+        lines[end]
+    ):  # sent: blank lines, lists and all
+        while not lines[end - 1].strip():
+            end -= 1
+        return end
+    if _OPTION.match(lines[start]):
+        return start
+    end = start + 1
+    while end < len(lines) and _WRAPPED.match(lines[end]):
+        end += 1
+    return end
+
+
+def _said_by_claude(probe: Probe) -> Probe:
+    r"""``probe`` without what the person typed, which may quote any of the phrases.
+
+    >>> screen = '❯ why does it say run /login,\n\n  1. or esc to cancel?\n\n● because'
+    >>> _said_by_claude(Probe(text=screen)).text
+    '❯\n\n● because'
+    >>> _said_by_claude(Probe(text='❯ hi\n  ⎿  please run /login')).text
+    '❯\n  ⎿  please run /login'
+    >>> _said_by_claude(Probe(text='❯ 1. yes\n  2. no')).text
+    '❯ 1. yes\n  2. no'
+    """
+    lines, kept, at = probe.text.split("\n"), [], 0
+    while at < len(lines):
+        end = _typed_until(lines, at) if _PROMPT_LINE.match(lines[at]) else at
+        kept.append(lines[at] if end == at else "\u276f")
+        at = max(end, at + 1)
+    return replace(probe, text="\n".join(kept))
+
+
 def classify(probe: Probe, *, rules: Sequence[Rule] = DEFAULT_RULES) -> str:
     r"""Return the verdict for ``probe``. Pure — no I/O, no tmux, no clock.
 
@@ -369,9 +429,16 @@ def classify(probe: Probe, *, rules: Sequence[Rule] = DEFAULT_RULES) -> str:
 
     >>> classify(Probe(text='just some conversation\n  /rc', ref=live))
     'connected'
+
+    What the person typed says nothing of the pane, whatever it quotes:
+
+    >>> classify(Probe(text='❯ it told me to run /login\n  /rc', ref=live))
+    'connected'
     """
+    said = _said_by_claude(probe)
     for verdict, predicate in rules:
-        if predicate(probe):
+        # the whole screen: a session is left alone too often rather than taken back
+        if predicate(probe if verdict == HELD_ELSEWHERE else said):
             return verdict
     return UNKNOWN
 
@@ -438,6 +505,8 @@ def evidence_for(
     >>> evidence_for(Probe(text='/rc failed', ref=ref), 'reconnectable')
     '/rc failed'
     """
+    if verdict != HELD_ELSEWHERE:  # as in :func:`classify`
+        probe = _said_by_claude(probe)
     for rule_verdict, predicate in rules:
         if rule_verdict != verdict or not predicate(probe):
             continue
@@ -475,6 +544,7 @@ def local_panes(*, claude_home: Path = cfs.DEFAULT_CLAUDE_HOME) -> Iterator[Pane
             name=eph.get("name"),
             status=eph.get("status"),
             proc_start=eph.get("procStart"),
+            no_remote_control=ccli.without_remote_control(eph.get("pid")),
         )
 
 

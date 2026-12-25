@@ -72,6 +72,8 @@ class Session:
     # send-keys) — a bare session name resolves to the *active* pane,
     # which may be a different window in a shared workspace.
     tmux_pane: Optional[str] = None
+    # (Both hold tmux's id, ``$3``, for a session whose name no target can say, as one
+    # with a ``:``: see :func:`xa.tmux.ref_of`.)
     # Provider-neutral address of the session's terminal pane (see
     # :mod:`xa.panes`): the provider ("tmux", "iterm") and its own reference
     # (a tmux pane ref, an iTerm session id). ``tmux_name`` / ``tmux_pane`` stay

@@ -429,6 +429,18 @@ class SSHHost:
         if result.returncode != 0:
             raise RuntimeError(result.stderr.strip())
 
+    def _claude_args(self, *, resume_id: Optional[str] = None, **opts) -> list[str]:
+        """What claude is given, of the options of a start that it can be told."""
+        told = ("model", "effort", "permission_mode", "allow_bypass")
+        argv, _ = ccli._claude_argv(
+            self.claude_bin,
+            supported=ccli.ALL_FLAGS,
+            resume_id=resume_id,
+            no_remote_control=opts.get("auto_remote_control") is False,
+            **{k: opts[k] for k in told if k in opts},
+        )
+        return argv[1:]
+
     def spawn(self, name: str, *, cwd: str, **opts) -> ccli.SpawnResult:
         """Start ``claude`` in ``cwd``, in a tmux session called ``name``, over SSH
         (:meth:`_start`).
@@ -436,9 +448,14 @@ class SSHHost:
         URL detection is left to the caller's next :meth:`sync` + listing —
         we don't round-trip waiting for the bridge URL here (that would
         hold an SSH connection open for up to 2 minutes).
+
+        ``model``, ``effort``, ``permission_mode``, ``allow_bypass`` and
+        ``auto_remote_control=False`` go to that claude, which must know the flags
+        they need.
         """
+        args = self._claude_args(**opts)
         try:
-            self._start(name, cwd=cwd)
+            self._start(name, cwd=cwd, claude_args=args)
         except RuntimeError as e:
             raise RuntimeError(f"ssh spawn failed: {e}") from None
         return ccli.SpawnResult(
@@ -453,18 +470,11 @@ class SSHHost:
         )
 
     def resume(self, claude_session_id: str, *, cwd: str, **opts) -> ccli.SpawnResult:
-        """Resume a session there; ``model``, ``effort``, ``permission_mode`` and
-        ``allow_bypass`` go to that claude, which must know the flags they need."""
+        """Resume a session there, with the options of :meth:`spawn`."""
         name = opts.get("name") or f"resumed-{claude_session_id[:8]}"
-        asked = ("model", "effort", "permission_mode", "allow_bypass")
-        argv, _ = ccli._claude_argv(
-            self.claude_bin,
-            supported=ccli.ALL_FLAGS,
-            resume_id=claude_session_id,
-            **{k: opts[k] for k in asked if k in opts},
-        )
+        args = self._claude_args(resume_id=claude_session_id, **opts)
         try:
-            self._start(name, cwd=cwd, claude_args=argv[1:])
+            self._start(name, cwd=cwd, claude_args=args)
         except RuntimeError as e:
             raise RuntimeError(f"ssh resume failed: {e}") from None
         return ccli.SpawnResult(

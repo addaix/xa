@@ -372,6 +372,12 @@ def process_name(pid: int) -> str:
     return _process_name(pid, proc_root=_PROC_ROOT)
 
 
+def process_command(pid: int) -> str:
+    """The command line of ``pid``, its arguments with a space between; '' when that
+    cannot be told."""
+    return " ".join(_process_argv(pid, proc_root=_PROC_ROOT))
+
+
 def _basename(path: str) -> str:
     return path.rsplit("/", 1)[-1]
 

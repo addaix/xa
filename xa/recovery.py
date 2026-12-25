@@ -43,6 +43,7 @@ from typing import Callable, Iterable, Optional
 from xa import claude_env as cenv
 from xa import claude_fs as cfs
 from xa import sessions
+from xa import tmux as tm
 from xa.claude_fs import LaunchFacts, launch_facts
 
 
@@ -70,16 +71,20 @@ _RESUME_ID_RE = re.compile(
 def tmux_name_for(facts: LaunchFacts, *, taken: Iterable[str] = ()) -> str:
     """A tmux session name for ``facts``: its own name, sanitised, made unique.
 
+    >>> from dataclasses import replace
     >>> f = LaunchFacts('0123456789', Path('t'), None, '', False, None, None, 'my session', None, 0.0)
     >>> tmux_name_for(f), tmux_name_for(f, taken={'my-session'})
     ('my-session', 'my-session-2')
+    >>> tmux_name_for(replace(f, name='api.v1'), taken={'api_v1'})
+    'api.v1-2'
     """
-    taken = set(taken)
+    # tmux may write "_" for a "." of a name: two that become one are the same name
+    written = lambda name: tm.names_for(name)[-1]  # noqa: E731
+    taken = {written(name) for name in taken}
     base = _NAME_RE.sub("-", facts.name or "").strip("-.")[:40]
     base = base or f"resumed-{facts.session_id[:8]}"
-    if base not in taken:
-        return base
-    return next(f"{base}-{i}" for i in range(2, 1000) if f"{base}-{i}" not in taken)
+    names = (base, *(f"{base}-{i}" for i in range(2, 1000)))
+    return next(name for name in names if written(name) not in taken)
 
 
 # --------------------------------------------------------------------------- #
@@ -190,7 +195,6 @@ def live_session_ids(*, claude_home: Path, tmux_bin: Optional[str] = None) -> se
     The pane scan covers a resume that has not written anything yet (it is
     still at a trust or login prompt), which the session files cannot show.
     """
-    from xa import tmux as tm
 
     ids = {
         eph["sessionId"]
@@ -301,7 +305,6 @@ def resume_all(
     :func:`xa.claude_cli.spawn_session` does.
     """
     from xa import claude_cli as ccli
-    from xa import tmux as tm
 
     claude_bin = claude_bin or ccli.DEFAULT_CLAUDE_BIN
     tmux_bin = tmux_bin or tm.DEFAULT_TMUX_BIN
