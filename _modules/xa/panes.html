@@ -331,7 +331,8 @@
 
 <span class="sd">    One whose refs can go stale may also have ``locate(address) -&gt; Optional[str]``: the ref</span>
 <span class="sd">    that reaches the pane now, ``None`` when it is known to be over. Without it, a ref is</span>
-<span class="sd">    good for as long as the pane is.</span>
+<span class="sd">    good for as long as the pane is. One that gives an address its ``made`` may also have</span>
+<span class="sd">    ``stream_made(made, path)``: :meth:`stream_to_file` for that very pane.</span>
 <span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
@@ -410,12 +411,12 @@
 <div class="viewcode-block" id="TmuxPanes.locate">
 <a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.TmuxPanes.locate">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">address</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""By what :meth:`create` made, so under the name its session has now."""</span>
+<span class="w">        </span><span class="sd">"""By what :meth:`create` made, so whatever name its session has now."""</span>
         <span class="n">made</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">address</span><span class="p">,</span> <span class="s2">"made"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">made</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">address</span><span class="o">.</span><span class="n">ref</span>
-        <span class="n">answered</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">session_made</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">name</span> <span class="k">if</span> <span class="n">answered</span> <span class="k">else</span> <span class="n">address</span><span class="o">.</span><span class="n">ref</span></div>
+        <span class="n">answered</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">session_made</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ref</span> <span class="k">if</span> <span class="n">answered</span> <span class="k">else</span> <span class="n">address</span><span class="o">.</span><span class="n">ref</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">capture</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -434,6 +435,9 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">stream_to_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">tm</span><span class="o">.</span><span class="n">pipe_pane_to_file</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">stream_made</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">made</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">tm</span><span class="o">.</span><span class="n">pipe_made_to_file</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">pane_pids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
         <span class="k">return</span> <span class="n">tm</span><span class="o">.</span><span class="n">pane_pids</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>

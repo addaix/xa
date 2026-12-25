@@ -107,7 +107,8 @@ Where panes live. Implementations: [`TmuxPanes`](#xa.panes.TmuxPanes), [`ITermPa
 
 One whose refs can go stale may also have `locate(address) -> Optional[str]`: the ref
 that reaches the pane now, `None` when it is known to be over. Without it, a ref is
-good for as long as the pane is.
+good for as long as the pane is. One that gives an address its `made` may also have
+`stream_made(made, path)`: [`stream_to_file()`](#xa.panes.PaneProvider.stream_to_file) for that very pane.
 
 #### address(ref)
 
@@ -192,7 +193,7 @@ A bare session name closes that session; a pane ref
 
 #### locate(address)
 
-By what `create()` made, so under the name its session has now.
+By what `create()` made, so whatever name its session has now.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

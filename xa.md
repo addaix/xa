@@ -1,4 +1,4 @@
-> built 2026-12-25 08:36 UTC from 1d670bc (main) · xa 0.1.51. Details: build_info.json
+> built 2026-12-25 09:21 UTC from 249f5bf (main) · xa 0.1.51. Details: build_info.json
 
 # index.html.md
 
@@ -3506,7 +3506,8 @@ Where panes live. Implementations: [`TmuxPanes`](_autosummary/xa.panes.html.md#x
 
 One whose refs can go stale may also have `locate(address) -> Optional[str]`: the ref
 that reaches the pane now, `None` when it is known to be over. Without it, a ref is
-good for as long as the pane is.
+good for as long as the pane is. One that gives an address its `made` may also have
+`stream_made(made, path)`: [`stream_to_file()`](_autosummary/xa.panes.html.md#xa.panes.PaneProvider.stream_to_file) for that very pane.
 
 #### address(ref)
 
@@ -3591,7 +3592,7 @@ A bare session name closes that session; a pane ref
 
 #### locate(address)
 
-By what `create()` made, so under the name its session has now.
+By what `create()` made, so whatever name its session has now.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -5119,31 +5120,33 @@ Key gotchas encoded below:
 
 ### Functions
 
-| [`attach_command`](_autosummary/xa.tmux.html.md#xa.tmux.attach_command)(name)                             | The command a person types to open the session called `name`.                                                                                                                                           |
-|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                                                                                                         |
-| [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                                                                                                |
-| [`empty_server_pid`](_autosummary/xa.tmux.html.md#xa.tmux.empty_server_pid)(\*[, binary])                   | The pid of the tmux server that answers and says it has no session, else `None`.                                                                                                                        |
-| [`kill_pane`](_autosummary/xa.tmux.html.md#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone.                                                                                |
-| `kill_session`(name, \*[, binary])                                                                |                                                                                                                                                                                                         |
-| [`known_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none.        |
-| [`list_panes`](_autosummary/xa.tmux.html.md#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                                                                                                                                            |
-| [`list_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if the server isn't running or did not answer ([`known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions) tells the two apart).                        |
-| [`names_for`](_autosummary/xa.tmux.html.md#xa.tmux.names_for)(name)                                  | What tmux may call a session that was to be called `name`: that, or, as versions 3.2 to 3.6 write it, with `_` for each `.` and `:`.                                                                    |
-| [`new_session`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.                                                                                                                                 |
-| [`pane_count`](_autosummary/xa.tmux.html.md#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                                                                                                                                         |
-| [`pane_current_path`](_autosummary/xa.tmux.html.md#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                                                                                                                                              |
-| [`pane_finder`](_autosummary/xa.tmux.html.md#xa.tmux.pane_finder)(\*[, binary])                        | `find(pid, recorded)`: the full ref of the pane the program `pid` runs in now.                                                                                                                          |
-| [`pane_pid`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pid)(name, \*[, binary])                     | Return the pid of the first pane's program, or None if the session is gone.                                                                                                                             |
-| [`pane_pids`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pids)(name, \*[, binary])                    | PIDs of every pane program in the session (all windows, all panes).                                                                                                                                     |
-| [`pane_target`](_autosummary/xa.tmux.html.md#xa.tmux.pane_target)(ref)                                 | Target string for pane-scoped commands (capture, send-keys).                                                                                                                                            |
-| [`pipe_pane_to_file`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file)(name, \*, path[, binary])      | Start streaming the pane's output to `path` (append mode).                                                                                                                                              |
-| [`proc_comm`](_autosummary/xa.tmux.html.md#xa.tmux.proc_comm)(pid)                                   | Return the `comm` name of a pid (kernel-level process name), '' if unreadable.                                                                                                                          |
-| [`quoted_target`](_autosummary/xa.tmux.html.md#xa.tmux.quoted_target)(name)                              | [`session_target()`](_autosummary/xa.tmux.html.md#xa.tmux.session_target) as a word of a shell command.                                                                                                         |
-| [`rename_session`](_autosummary/xa.tmux.html.md#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                                                                                                                                             |
-| [`send_keys`](_autosummary/xa.tmux.html.md#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                                                                                                                                                     |
-| [`session_made`](_autosummary/xa.tmux.html.md#xa.tmux.session_made)(made, \*[, binary])                 | `(answered, name)` of the session tmux `made` ([`new_session()`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)): whether tmux answers, and what it calls the session now, `None` when it has it no more. |
-| [`session_target`](_autosummary/xa.tmux.html.md#xa.tmux.session_target)(name)                             | Return the canonical target string for the session called `name`, whole.                                                                                                                                |
+| [`attach_command`](_autosummary/xa.tmux.html.md#xa.tmux.attach_command)(name)                             | The command a person types to open the session called `name`.                                                                                                                                                                                                     |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`capture_pane`](_autosummary/xa.tmux.html.md#xa.tmux.capture_pane)(name, \*[, lines, binary])          | Return the last `lines` of the targeted pane, or '' on failure.                                                                                                                                                                                                   |
+| [`descendants`](_autosummary/xa.tmux.html.md#xa.tmux.descendants)(pid)                                 | All transitive descendant PIDs of `pid`.                                                                                                                                                                                                                          |
+| [`empty_server_pid`](_autosummary/xa.tmux.html.md#xa.tmux.empty_server_pid)(\*[, binary])                   | The pid of the tmux server that answers and says it has no session, else `None`.                                                                                                                                                                                  |
+| [`kill_pane`](_autosummary/xa.tmux.html.md#xa.tmux.kill_pane)(ref, \*[, binary])                     | Close exactly one pane (`session:@window.%pane`), leaving its session and the other windows of a shared workspace alone.                                                                                                                                          |
+| `kill_session`(name, \*[, binary])                                                                |                                                                                                                                                                                                                                                                   |
+| [`known_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none.                                                                  |
+| [`list_panes`](_autosummary/xa.tmux.html.md#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                                                                                                                                                                                                      |
+| [`list_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if the server isn't running or did not answer ([`known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions) tells the two apart).                                                                                  |
+| [`names_for`](_autosummary/xa.tmux.html.md#xa.tmux.names_for)(name)                                  | What tmux may call a session that was to be called `name`: that, or, as versions 3.2 to 3.6 write it, with `_` for each `.` and `:`.                                                                                                                              |
+| [`new_session`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.                                                                                                                                                                                           |
+| [`pane_count`](_autosummary/xa.tmux.html.md#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                                                                                                                                                                                                   |
+| [`pane_current_path`](_autosummary/xa.tmux.html.md#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                                                                                                                                                                                                        |
+| [`pane_finder`](_autosummary/xa.tmux.html.md#xa.tmux.pane_finder)(\*[, binary])                        | `find(pid, recorded)`: the full ref of the pane the program `pid` runs in now.                                                                                                                                                                                    |
+| [`pane_pid`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pid)(name, \*[, binary])                     | Return the pid of the first pane's program, or None if the session is gone.                                                                                                                                                                                       |
+| [`pane_pids`](_autosummary/xa.tmux.html.md#xa.tmux.pane_pids)(name, \*[, binary])                    | PIDs of every pane program in the session (all windows, all panes).                                                                                                                                                                                               |
+| [`pane_target`](_autosummary/xa.tmux.html.md#xa.tmux.pane_target)(ref)                                 | Target string for pane-scoped commands (capture, send-keys).                                                                                                                                                                                                      |
+| [`pipe_made_to_file`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_made_to_file)(made, \*, path[, binary])      | [`pipe_pane_to_file()`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file) for the session tmux `made` ([`new_session()`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)), whatever its name.                                                                             |
+| [`pipe_pane_to_file`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file)(name, \*, path[, binary])      | Start streaming the pane's output to `path` (append mode).                                                                                                                                                                                                        |
+| [`proc_comm`](_autosummary/xa.tmux.html.md#xa.tmux.proc_comm)(pid)                                   | Return the `comm` name of a pid (kernel-level process name), '' if unreadable.                                                                                                                                                                                    |
+| [`quoted_target`](_autosummary/xa.tmux.html.md#xa.tmux.quoted_target)(name)                              | [`session_target()`](_autosummary/xa.tmux.html.md#xa.tmux.session_target) as a word of a shell command.                                                                                                                                                                   |
+| [`ref_of`](_autosummary/xa.tmux.html.md#xa.tmux.ref_of)(name, session_id)                         | What reaches the live session called `name`: that, or tmux's own id for it when a target cannot say the name (from 3.7a on tmux keeps a `:`, where a window begins).                                                                                              |
+| [`rename_session`](_autosummary/xa.tmux.html.md#xa.tmux.rename_session)(old_name, new_name, \*[, binary]) | Rename a live tmux session.                                                                                                                                                                                                                                       |
+| [`send_keys`](_autosummary/xa.tmux.html.md#xa.tmux.send_keys)(name, \*keys[, binary])                | Send one or more keys/strings to the targeted pane.                                                                                                                                                                                                               |
+| [`session_made`](_autosummary/xa.tmux.html.md#xa.tmux.session_made)(made, \*[, binary])                 | `(answered, ref)` of the session tmux `made` ([`new_session()`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)): whether tmux answers, and what reaches the session now ([`ref_of()`](_autosummary/xa.tmux.html.md#xa.tmux.ref_of)), `None` when it has it no more. |
+| [`session_target`](_autosummary/xa.tmux.html.md#xa.tmux.session_target)(name)                             | Return the canonical target string for the session called `name`, whole.                                                                                                                                                                                          |
 
 ### Classes
 
@@ -5354,6 +5357,15 @@ ref whenever you have one. Session names in xa match
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### xa.tmux.pipe_made_to_file(made, `*`, path, binary='tmux')
+
+[`pipe_pane_to_file()`](_autosummary/xa.tmux.html.md#xa.tmux.pipe_pane_to_file) for the session tmux `made` ([`new_session()`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)), whatever
+its name. tmux checks its own pid in the same command: a server started since numbers
+its sessions from `$0` again.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### xa.tmux.pipe_pane_to_file(name, `*`, path, binary='tmux')
 
 Start streaming the pane’s output to `path` (append mode).
@@ -5390,6 +5402,19 @@ bare word that starts with `=` as the path of a command.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### xa.tmux.ref_of(name, session_id)
+
+What reaches the live session called `name`: that, or tmux’s own id for it when a
+target cannot say the name (from 3.7a on tmux keeps a `:`, where a window begins).
+
+```pycon
+>>> ref_of('api.v1', '$3'), ref_of('fix: login', '$3'), ref_of('$0', '$3')
+('api.v1', '$3', '$3')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### xa.tmux.rename_session(old_name, new_name, `*`, binary='tmux')
 
 Rename a live tmux session.
@@ -5412,8 +5437,9 @@ Always pass `"Enter"` for newline. `name` may be a session name
 
 ### xa.tmux.session_made(made, `*`, binary='tmux')
 
-`(answered, name)` of the session tmux `made` ([`new_session()`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)): whether tmux
-answers, and what it calls the session now, `None` when it has it no more.
+`(answered, ref)` of the session tmux `made` ([`new_session()`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)): whether tmux
+answers, and what reaches the session now ([`ref_of()`](_autosummary/xa.tmux.html.md#xa.tmux.ref_of)), `None` when it has it no
+more.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -5556,7 +5582,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 08:36 UTC** from commit 1d670bc on branch main, for **xa 0.1.51** (from pyproject.toml).
+This documentation was built on **2026-12-25 09:21 UTC** from commit 249f5bf on branch main, for **xa 0.1.51** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5565,9 +5591,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1d670bc68ae696d030deb2915e21786cca4c0ff6 |
+| Commit              | 249f5bf94c3ccaf46cce64924ad187e7f8eee220 |
 | Branch              | main                                     |
-| Tags at this commit | 0.1.51                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/xa             |
 
@@ -5576,9 +5602,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51756078164                                                                   |
+| Run          | 51761917454                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6951ba77dcf645ae01ef1fc0ac9611384ebfd76a (in the history of the built commit) |
+| Event commit | 249f5bf94c3ccaf46cce64924ad187e7f8eee220 (in the history of the built commit) |
 
 ## Tools
 
@@ -5609,7 +5635,7 @@ Latest release: 0.1.51, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 1d670bc68ae696d030deb2915e21786cca4c0ff6
+git checkout 249f5bf94c3ccaf46cce64924ad187e7f8eee220
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

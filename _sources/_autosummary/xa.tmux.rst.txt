@@ -31,9 +31,11 @@ xa.tmux
       pane_pid
       pane_pids
       pane_target
+      pipe_made_to_file
       pipe_pane_to_file
       proc_comm
       quoted_target
+      ref_of
       rename_session
       send_keys
       session_made

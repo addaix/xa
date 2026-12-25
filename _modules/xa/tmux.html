@@ -282,8 +282,8 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -522,11 +522,25 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">session_made</span><span class="p">(</span>
     <span class="n">made</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""``(answered, name)`` of the session tmux ``made`` (:func:`new_session`): whether tmux</span>
-<span class="sd">    answers, and what it calls the session now, ``None`` when it has it no more."""</span>
+<span class="w">    </span><span class="sd">"""``(answered, ref)`` of the session tmux ``made`` (:func:`new_session`): whether tmux</span>
+<span class="sd">    answers, and what reaches the session now (:func:`ref_of`), ``None`` when it has it no</span>
+<span class="sd">    more."""</span>
     <span class="n">live</span> <span class="o">=</span> <span class="n">known_sessions</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">)</span>
-    <span class="n">names</span> <span class="o">=</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">server_pid</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">)</span> <span class="o">==</span> <span class="n">made</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">live</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">next</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span></div>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">live</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">server_pid</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">)</span> <span class="o">==</span> <span class="n">made</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">live</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">next</span><span class="p">((</span><span class="n">ref_of</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">session_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="ref_of">
+<a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.ref_of">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ref_of</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What reaches the live session called ``name``: that, or tmux's own id for it when a</span>
+<span class="sd">    target cannot say the name (from 3.7a on tmux keeps a ``:``, where a window begins).</span>
+
+<span class="sd">    &gt;&gt;&gt; ref_of('api.v1', '$3'), ref_of('fix: login', '$3'), ref_of('$0', '$3')</span>
+<span class="sd">    ('api.v1', '$3', '$3')</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">session_id</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">name</span> <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"$"</span><span class="p">)</span> <span class="k">else</span> <span class="n">name</span></div>
 
 
 
@@ -617,12 +631,68 @@
 <span class="sd">    Uses ``-o`` so a duplicate call toggles the pipe off, matching edualc's</span>
 <span class="sd">    behavior. tmux stops piping automatically when the pane dies.</span>
 <span class="sd">    """</span>
-    <span class="n">path</span><span class="o">.</span><span class="n">touch</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="mo">0o600</span><span class="p">)</span>  <span class="c1"># a new one is its owner's: it holds what the session shows</span>
-    <span class="n">shell</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"cat &gt;&gt; </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
-    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"pipe-pane"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">session_target</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="n">shell</span><span class="p">])</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"pipe-pane"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">session_target</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="n">_append_to</span><span class="p">(</span><span class="n">path</span><span class="p">)]</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tmux pipe-pane failed: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
+
+
+<div class="viewcode-block" id="pipe_made_to_file">
+<a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.pipe_made_to_file">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">pipe_made_to_file</span><span class="p">(</span>
+    <span class="n">made</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""":func:`pipe_pane_to_file` for the session tmux ``made`` (:func:`new_session`), whatever</span>
+<span class="sd">    its name. tmux checks its own pid in the same command: a server started since numbers</span>
+<span class="sd">    its sessions from ``$0`` again."""</span>
+    <span class="n">pid</span><span class="p">,</span> <span class="n">session_id</span> <span class="o">=</span> <span class="n">made</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">session_target</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span>
+    <span class="n">pipe</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"pipe-pane -t </span><span class="si">{</span><span class="n">_tmux_word</span><span class="p">(</span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2"> -o </span><span class="si">{</span><span class="n">_tmux_word</span><span class="p">(</span><span class="n">_append_to</span><span class="p">(</span><span class="n">path</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"#</span><span class="se">{{</span><span class="s2">==:#</span><span class="se">{{</span><span class="s2">pid</span><span class="se">}}</span><span class="s2">,</span><span class="si">{</span><span class="n">pid</span><span class="si">}</span><span class="se">}}</span><span class="s2">"</span><span class="p">,</span> <span class="n">pipe</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"display-message -p </span><span class="si">{</span><span class="n">_ANOTHER_SERVER</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"if-shell"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="o">*</span><span class="n">asked</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tmux pipe-pane failed: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="c1"># a line of its own: a hook of the person's tmux may print too</span>
+    <span class="k">if</span> <span class="n">_ANOTHER_SERVER</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"tmux pipe-pane failed: the session's server has ended"</span><span class="p">)</span></div>
+
+
+
+<span class="c1">#: What tmux is told to say when it is not the server that was meant.</span>
+<span class="n">_ANOTHER_SERVER</span> <span class="o">=</span> <span class="s2">"xa-another-server"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_append_to</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The shell command that ``pipe-pane`` runs to append to ``path``, which it makes."""</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">touch</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="mo">0o600</span><span class="p">)</span>  <span class="c1"># a new one is its owner's: it holds what the session shows</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"cat &gt;&gt; </span><span class="si">{</span><span class="n">_shell_path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_shell_path</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``path`` as a word of a shell command that tmux reads first: tmux expands ``#`` and</span>
+<span class="sd">    ``%`` in it, each version in its way, so what is not plain is written by its number.</span>
+
+<span class="sd">    &gt;&gt;&gt; print(_shell_path(Path('/a/b.log')), _shell_path(Path('/a#b')))</span>
+<span class="sd">    /a/b.log "$(printf '/a\\043b')"</span>
+<span class="sd">    """</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fsencode</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span>
+        <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="p">)</span>  <span class="c1"># the shell drops newlines at the end of what a command says</span>
+    <span class="n">ends</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+    <span class="n">spelt</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"[^A-Za-z0-9_./-]"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\\</span><span class="si">%03o</span><span class="s2">"</span> <span class="o">%</span> <span class="nb">ord</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\"</span><span class="s2">$(printf '</span><span class="si">{</span><span class="n">spelt</span><span class="si">}</span><span class="s2">')</span><span class="si">{</span><span class="n">ends</span><span class="si">}</span><span class="se">\"</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ends</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">spelt</span> <span class="k">else</span> <span class="n">spelt</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tmux_word</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``text`` as one word of a tmux command, read by tmux as it is.</span>
+
+<span class="sd">    &gt;&gt;&gt; print(_tmux_word("it's $HOME"))</span>
+<span class="sd">    'it'"'"'s $HOME'</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="s2">"'"</span> <span class="o">+</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="s2">"'</span><span class="se">\"</span><span class="s2">'</span><span class="se">\"</span><span class="s2">'"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"'"</span>
 
 
 <div class="viewcode-block" id="pane_pids">

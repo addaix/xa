@@ -436,7 +436,8 @@ already did something (a tab opened, then an error) is never repeated.</p>
 <p>Where panes live. Implementations: <a class="reference internal" href="#xa.panes.TmuxPanes" title="xa.panes.TmuxPanes"><code class="xref py py-class docutils literal notranslate"><span class="pre">TmuxPanes</span></code></a>, <a class="reference internal" href="#xa.panes.ITermPanes" title="xa.panes.ITermPanes"><code class="xref py py-class docutils literal notranslate"><span class="pre">ITermPanes</span></code></a>.</p>
 <p>One whose refs can go stale may also have <code class="docutils literal notranslate"><span class="pre">locate(address)</span> <span class="pre">-&gt;</span> <span class="pre">Optional[str]</span></code>: the ref
 that reaches the pane now, <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is known to be over. Without it, a ref is
-good for as long as the pane is.</p>
+good for as long as the pane is. One that gives an address its <code class="docutils literal notranslate"><span class="pre">made</span></code> may also have
+<code class="docutils literal notranslate"><span class="pre">stream_made(made,</span> <span class="pre">path)</span></code>: <a class="reference internal" href="#xa.panes.PaneProvider.stream_to_file" title="xa.panes.PaneProvider.stream_to_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stream_to_file()</span></code></a> for that very pane.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="xa.panes.PaneProvider.address">
 <span class="sig-name descname"><span class="pre">address</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#PaneProvider.address"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.PaneProvider.address" title="Link to this definition">¶</a></dt>
@@ -560,7 +561,7 @@ claude process is one of them or below one). <code class="docutils literal notra
 <dl class="py method">
 <dt class="sig sig-object py" id="xa.panes.TmuxPanes.locate">
 <span class="sig-name descname"><span class="pre">locate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">address</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/panes.html#TmuxPanes.locate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.panes.TmuxPanes.locate" title="Link to this definition">¶</a></dt>
-<dd><p>By what <code class="xref py py-meth docutils literal notranslate"><span class="pre">create()</span></code> made, so under the name its session has now.</p>
+<dd><p>By what <code class="xref py py-meth docutils literal notranslate"><span class="pre">create()</span></code> made, so whatever name its session has now.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
