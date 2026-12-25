@@ -280,12 +280,14 @@
 
   <dialog id="delDialog">
     <h3 style="margin:0 0 10px">Kill <span id="delName"></span>?</h3>
-    <p class="muted" style="margin:0 0 10px; color: var(--muted); font-size:13px">
-      Type the four letters to confirm.</p>
-    <div class="row" style="margin-bottom:10px">
-      <span class="captcha" id="delChallenge">····</span></div>
-    <input type="text" id="delAnswer" placeholder="four letters" maxlength="4"
-      autocapitalize="characters" autocomplete="off" style="width: 100%" />
+    <div id="delCaptcha">
+      <p class="muted" style="margin:0 0 10px; color: var(--muted); font-size:13px">
+        Type the four letters to confirm.</p>
+      <div class="row" style="margin-bottom:10px">
+        <span class="captcha" id="delChallenge">····</span></div>
+      <input type="text" id="delAnswer" placeholder="four letters" maxlength="4"
+        autocapitalize="characters" autocomplete="off" style="width: 100%" />
+    </div>
     <div class="row" style="justify-content:flex-end; margin-top:12px">
       <button onclick="document.getElementById('delDialog').close()">Cancel</button>
       <button class="danger" id="delSubmit">Kill</button>
@@ -401,9 +403,49 @@ async function api(path, opts = {}) {
   const body = ct.includes("application/json") ? await res.json() : await res.text();
   if (!res.ok) {
     const msg = (body && body.detail) || body || res.statusText;
-    throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    err.status = res.status;
+    throw err;
   }
   return body;
+}
+
+// Kill, step 1: ask. A server run without --captcha has no /captcha (404): then
+// Kill or Cancel is the whole question. The server decides, not this page: one that
+// wants an answer refuses a kill without it.
+async function askKill(target, label) {
+  let captcha = null;
+  try { captcha = await api("/captcha"); }
+  catch (e) {
+    if (e.status !== 404) { setStatus("captcha failed: " + e.message, true); return; }
+  }
+  const dlg = document.getElementById("delDialog");
+  if (dlg.open) return; // it asks about another session: that must not change under a finger
+  document.getElementById("delName").textContent = label;
+  document.getElementById("delCaptcha").style.display = captcha ? "" : "none";
+  document.getElementById("delChallenge").textContent = captcha ? captcha.challenge : "";
+  document.getElementById("delAnswer").value = "";
+  dlg.dataset.name = target;
+  dlg.dataset.label = label;
+  dlg.dataset.token = captcha ? captcha.token : "";
+  dlg.showModal();
+}
+
+// Kill, step 2: the dialog's Kill button.
+async function submitKill() {
+  const dlg = document.getElementById("delDialog");
+  const { name, label, token } = dlg.dataset;
+  const answer = document.getElementById("delAnswer").value.trim().toUpperCase();
+  try {
+    await api(`/sessions/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(token ? { captcha_token: token, captcha_answer: answer } : {}),
+    });
+    dlg.close();
+    setStatus(`killed ${label || name}`);
+    await load();
+  } catch (e) { setStatus("kill failed: " + e.message, true); }
 }
 
 // Toast-style notifications. Keep setStatus(msg, err) API for callers,
@@ -944,22 +986,8 @@ document.addEventListener("click", async (ev) => {
   }
 
   if (b.id === "delSubmit") {
-    const dlg = document.getElementById("delDialog");
-    const name = dlg.dataset.name;
-    const label = dlg.dataset.label || name;
-    const token = dlg.dataset.token;
-    const answer = document.getElementById("delAnswer").value.trim().toUpperCase();
     b.disabled = true;
-    try {
-      await api(`/sessions/${encodeURIComponent(name)}`, {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ captcha_token: token, captcha_answer: answer }),
-      });
-      dlg.close();
-      setStatus(`killed ${label}`);
-      await load();
-    } catch (e) { setStatus("kill failed: " + e.message, true); }
+    try { await submitKill(); }
     finally { b.disabled = false; }
     return;
   }
@@ -968,19 +996,7 @@ document.addEventListener("click", async (ev) => {
     // data-kill carries the session ID (the server resolves it and
     // decides HOW to kill — whole tmux session only when dedicated,
     // otherwise just the claude pid); data-killname is the display name.
-    const target = b.dataset.kill;
-    const label = b.dataset.killname || target;
-    try {
-      const { token, challenge } = await api("/captcha");
-      document.getElementById("delName").textContent = label;
-      document.getElementById("delChallenge").textContent = challenge;
-      document.getElementById("delAnswer").value = "";
-      const dlg = document.getElementById("delDialog");
-      dlg.dataset.name = target;
-      dlg.dataset.label = label;
-      dlg.dataset.token = token;
-      dlg.showModal();
-    } catch (e) { setStatus("captcha failed: " + e.message, true); }
+    await askKill(b.dataset.kill, b.dataset.killname || b.dataset.kill);
     return;
   }
 
