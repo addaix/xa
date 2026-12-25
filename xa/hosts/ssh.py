@@ -34,29 +34,41 @@ SYNC_MARKER = ".xa-synced-at"
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "xa" / "remotes"
 
 
-#: Runs its arguments with ``CLAUDE_CONFIG_DIR`` as given, or unset when it names the
-#: default home.
-_EXEC_UNDER_HOME = f'[ "${cenv.HOME_ENV_VAR}" = "$HOME/.claude" ] && unset {cenv.HOME_ENV_VAR}; exec "$@"'
+#: Runs its arguments with ``CLAUDE_CONFIG_DIR`` as given, or unset when it is the default
+#: home, by whatever path.
+_EXEC_UNDER_HOME = (
+    f'{{ [ "${cenv.HOME_ENV_VAR}" = "$HOME/.claude" ] || '
+    f'[ "${cenv.HOME_ENV_VAR}" -ef "$HOME/.claude" ]; }} 2>/dev/null '
+    f'&& unset {cenv.HOME_ENV_VAR}; exec "$@"'
+)
 
 
-def _remote_word(path: str) -> str:
-    """``path`` as one word of a remote command, a leading ``~`` being the ``HOME`` there.
+def _quoted(value: str, *, what: str) -> str:
+    """``value`` as one word for the login shell of a remote machine, whichever that is:
+    fish reads a backslash between quotes in its own way, so there may be none."""
+    if "\\" in value:
+        raise ValueError(f"{what} with a backslash cannot be sent over ssh: {value!r}")
+    return shlex.quote(value)
 
-    >>> _remote_word('~/.claude/'), _remote_word('/h/my home')
+
+def _remote_path(path: str, *, what: str) -> str:
+    """The folder ``path`` as one word of a remote command. It is a whole path, or starts
+    with ``~``, the ``HOME`` there: any other would depend on where the command runs.
+
+    >>> _remote_path('~/.claude/', what='x'), _remote_path('/h/my home', what='x')
     ('"$HOME"/.claude', "'/h/my home'")
-    >>> _remote_word('~ann/.claude')
+    >>> _remote_path('.claude', what='remote_claude_home')
     Traceback (most recent call last):
     ...
-    ValueError: name the remote home by its whole path, or from ~/: '~ann/.claude'
+    ValueError: remote_claude_home must be a whole path or start with ~/, not '.claude'
     """
-    head, _, rest = path.rstrip("/").partition("/")
+    head, _, rest = path.partition("/")
+    rest = rest.strip("/")
     if head == "~":
-        return f'"$HOME"/{shlex.quote(rest)}' if rest else '"$HOME"'
-    if head.startswith("~"):
-        raise ValueError(
-            f"name the remote home by its whole path, or from ~/: {path!r}"
-        )
-    return shlex.quote(path.rstrip("/"))
+        return f'"$HOME"/{_quoted(rest, what=what)}' if rest else '"$HOME"'
+    if head or not path:
+        raise ValueError(f"{what} must be a whole path or start with ~/, not {path!r}")
+    return _quoted(f"/{rest}", what=what)
 
 
 class SSHHost:
@@ -72,8 +84,10 @@ class SSHHost:
     user:
         Optional SSH user for raw hosts.
     remote_claude_home:
-        Remote path to ``~/.claude/``. Defaults to ``~/.claude`` which
-        resolves relative to the SSH user's home on the remote side.
+        The remote account's home: where :meth:`sync` reads, and what the
+        sessions started there run under. Defaults to ``~/.claude`` which
+        resolves relative to the SSH user's home on the remote side. To
+        start sessions, a whole path or one that starts with ``~/``.
     cache_dir:
         Where to stage the rsync'd tree locally.
     stale_threshold_sec:
@@ -355,15 +369,19 @@ class SSHHost:
             markers=(*cenv.SESSION_VARS, cenv.XA_HOME_VAR),
             credentials=cenv.CREDENTIAL_VARS,
         )
-        home = _remote_word(self.remote_claude_home)
-        claude = shlex.join([self.claude_bin, *claude_args])
+        home = _remote_path(self.remote_claude_home, what="remote_claude_home")
+        claude = " ".join(
+            _quoted(arg, what="an argument") for arg in (self.claude_bin, *claude_args)
+        )
         line = (
-            f"cd {shlex.quote(cwd)} && exec {shlex.join(unset)} "
+            f"cd {_remote_path(cwd, what='cwd')} && exec {shlex.join(unset)} "
             f"{cenv.HOME_ENV_VAR}={home} sh -c {shlex.quote(_EXEC_UNDER_HOME)} sh {claude}"
         )
+        # run by the shell tmux gives its panes, which it names in SHELL: one set in the
+        # person's tmux.conf may be what knows where claude is
         remote_cmd = (
             f"{shlex.quote(self.tmux_bin)} new-session -d -s {shlex.quote(name)} "
-            f'env HOME="$HOME" "$SHELL" -c {shlex.quote(line)}'
+            f'env HOME="$HOME" sh -c \'exec "$SHELL" -c "$1"\' sh {shlex.quote(line)}'
         )
         result = self._run(self._ssh_cmd(remote_cmd))
         if result.returncode != 0:

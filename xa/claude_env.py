@@ -44,8 +44,8 @@ DFLT_HOME = "~/.claude"
 ACCOUNT_VARS = (HOME_ENV_VAR, "CLAUDE_PROFILE")
 _PROFILE_VAR = "CLAUDE_PROFILE"
 
-#: xa's own choice of home, which it reads before :data:`HOME_ENV_VAR`. A line that names a
-#: home unsets it, so an xa run inside the session finds the session's own account.
+#: xa's own choice of home, which it reads before :data:`HOME_ENV_VAR`. A line that xa
+#: starts a session with unsets it, so an xa run inside finds the session's own account.
 XA_HOME_VAR = "XA_CLAUDE_HOME"
 
 #: Variables a new session must not inherit whatever they are set to: they would
@@ -54,29 +54,35 @@ DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 
 #: What picks an account over the home's own login: tokens and keys, the scopes a refresh
 #: token is read with, ``ANTHROPIC_PROFILE`` (while it is set, Claude Code leaves its saved
-#: sign-in aside), and the identity token (or its file) and rule of a workload's federated sign-in (the
-#: rule names the account it acts as, and counts once the organization id is set too:
-#: https://code.claude.com/docs/en/authentication), and ``ANTHROPIC_CUSTOM_HEADERS``, sent
-#: with every request, which may hold a gateway's key. Like ``CLAUDE_PROFILE``
-#: they travel only with the account they belong to: a line made from an environment
+#: sign-in aside), ``ANTHROPIC_CONFIG_DIR`` (the folder of those profiles, whose active one may
+#: count too), and the identity token (or its file) and rule of a workload's federated
+#: sign-in (the rule names the account it acts as, and counts once the organization id is set
+#: too: https://code.claude.com/docs/en/authentication). ``ANTHROPIC_CUSTOM_HEADERS`` is one
+#: of them because it is sent with every request and may hold a gateway's key. Like
+#: ``CLAUDE_PROFILE`` they travel only with the account they belong to: a line made from an environment
 #: whose home is another than the line's unsets them, so a token exported for one account
 #: cannot run a session of another (#50). They are never written on a line (``ps`` and
 #: tmux would show them): kept, they are left to the shell. ``ANTHROPIC_BASE_URL``,
 #: ``ANTHROPIC_FOUNDRY_RESOURCE`` and the ``CLAUDE_CODE_USE_*`` switches are not among them:
 #: they name where requests go, not whose they are. So a line that leaves an account set
 #: up for Foundry still goes to Foundry, without that account's key: Claude Code then
-#: signs in with the machine's own Azure login, or fails.
+#: signs in with the machine's own Azure login, or fails. The same with Bedrock and AWS,
+#: whose general settings (``AWS_PROFILE``, ``AWS_ACCESS_KEY_ID``) are left alone: a
+#: session's own tools use them too.
 CREDENTIAL_VARS = (
     "CLAUDE_CODE_OAUTH_TOKEN",
     "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
     "CLAUDE_CODE_OAUTH_SCOPES",
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_PROFILE",
+    "ANTHROPIC_CONFIG_DIR",
     "ANTHROPIC_IDENTITY_TOKEN",
     "ANTHROPIC_IDENTITY_TOKEN_FILE",
     "ANTHROPIC_FEDERATION_RULE_ID",
     "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
     "ANTHROPIC_FOUNDRY_API_KEY",
+    "ANTHROPIC_AWS_API_KEY",
+    "AWS_BEARER_TOKEN_BEDROCK",
     "ANTHROPIC_CUSTOM_HEADERS",
 )
 
@@ -624,9 +630,9 @@ def account_env_tokens(
     person's shell is, so it leaves that to them: a token they exported for this very
     account keeps working.
 
-    A line made from an environment also unsets :data:`XA_HOME_VAR`, and for the default
-    home, which is found by ``HOME``, states this process's: the shell it runs in may have
-    another.
+    A line made from an environment also unsets :data:`XA_HOME_VAR` and states this
+    process's ``HOME``, since the shell it runs in may have another: the default home is
+    found by it, and so are the Anthropic profiles.
 
     >>> mine = {'CLAUDE_CONFIG_DIR': '/h/a', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
     >>> 'CLAUDE_CODE_OAUTH_TOKEN' in account_env_tokens('/h/b', environ=mine)
@@ -651,6 +657,7 @@ def account_env_tokens(
         telemetry=telemetry,
         credentials=CREDENTIAL_VARS if switch else (),
     )
-    if known and _resolved(home) == _resolved(DFLT_HOME):
-        tokens.append(f"HOME={Path.home()}")
+    if known:
+        first = next((i for i, t in enumerate(tokens) if "=" in t), len(tokens))
+        tokens.insert(first, f"HOME={Path.home()}")
     return tokens
