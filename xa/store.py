@@ -49,6 +49,9 @@ _KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 class JsonLinesStore:
     """Append-only JSONL file with an ``Iterable`` reader.
 
+    A line that was cut short (a full disk, a program killed while it wrote) is skipped,
+    like any that is not a JSON object, and the next event starts on a line of its own.
+
     >>> import tempfile, pathlib
     >>> with tempfile.TemporaryDirectory() as td:
     ...     s = JsonLinesStore(pathlib.Path(td) / 'log.jsonl')
@@ -63,21 +66,28 @@ class JsonLinesStore:
 
     def append(self, event: dict) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a") as f:
-            f.write(json.dumps(event, separators=(",", ":")) + "\n")
+        line = json.dumps(event, separators=(",", ":")) + "\n"
+        with self.path.open("a+b") as f:
+            if f.seek(0, os.SEEK_END):
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b"\n":
+                    line = "\n" + line
+            f.write(line.encode())
 
     def __iter__(self) -> Iterator[dict]:
         if not self.path.exists():
             return
-        with self.path.open("r") as f:
+        with self.path.open("r", encoding="utf-8", errors="replace") as f:
             for line in f:
                 line = line.strip()
                 if not line:
                     continue
                 try:
-                    yield json.loads(line)
-                except json.JSONDecodeError:
+                    event = json.loads(line)
+                except (ValueError, RecursionError):
                     continue
+                if isinstance(event, dict):
+                    yield event
 
     def __len__(self) -> int:
         return sum(1 for _ in self)
