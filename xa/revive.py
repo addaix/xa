@@ -478,6 +478,28 @@ def local_panes(*, claude_home: Path = cfs.DEFAULT_CLAUDE_HOME) -> Iterator[Pane
         )
 
 
+def panes_as_named_now(refs: Optional[Iterable[PaneRef]] = None) -> Iterator[PaneRef]:
+    """``refs`` (default :func:`local_panes`), each with the target its pane has now.
+
+    A session file keeps the name the tmux session had when claude started. After a
+    rename, the pane is the one with the same ids that this claude runs in: the ids alone
+    could be a pane of another tmux server.
+    """
+    refs = list(local_panes() if refs is None else refs)
+    panes = tm.list_panes() if refs else []
+    listed = {p.target for p in panes}
+    for ref in refs:
+        ids = ref.target.rpartition(":")[2]
+        for p in panes if ref.target not in listed else ():
+            if p.target.rpartition(":")[2] == ids and ref.claude_pid in (
+                p.pid,
+                *tm.descendants(p.pid),
+            ):
+                ref = replace(ref, target=p.target)
+                break
+        yield ref
+
+
 def has_live_claude(ref: PaneRef) -> bool:
     """Default relevance test: the recorded pid is a *claude* that still exists.
 
@@ -503,7 +525,7 @@ class SessionPanes(Mapping):
     classification path be tested without a tmux server:
 
     - ``panes`` — callable returning :class:`PaneRef` objects (default:
-      :func:`local_panes`);
+      :func:`local_panes`, by :func:`panes_as_named_now`);
     - ``is_relevant`` — per-ref filter (default: :func:`has_live_claude`);
     - ``tail`` — callable reading a ref's pane text (default: tmux capture);
     - ``rules`` — the classification table (default: :data:`DEFAULT_RULES`).
@@ -528,7 +550,7 @@ class SessionPanes(Mapping):
     def __init__(
         self,
         *,
-        panes: Callable[[], Iterable[PaneRef]] = local_panes,
+        panes: Callable[[], Iterable[PaneRef]] = panes_as_named_now,
         is_relevant: Callable[[PaneRef], bool] = has_live_claude,
         tail: Callable[[PaneRef], str] = _capture,
         rules: Sequence[Rule] = DEFAULT_RULES,

@@ -99,6 +99,8 @@ class LocalHost:
             pid = eph.get("pid")
             tmux_row = tmux_by_pid.get(pid) if isinstance(pid, int) else None
             if tmux_row is not None:
+                if tmux_pane:  # recorded at the start: the session may be renamed since
+                    tmux_pane = f"{tmux_row.name}:{tmux_pane.rpartition(':')[2]}"
                 return tmux_row.name, tmux_pane
             if tmux_pane:
                 return tmux_pane.split(":", 1)[0] or None, tmux_pane

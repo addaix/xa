@@ -503,7 +503,7 @@ function liveCard(s) {
     ? `<div class="meta" style="font-size:12px; color: var(--muted)">${escapeHtml(s.first_user_message).slice(0, 160)}</div>`
     : "";
   const wedgedBadge = s.pre_first_turn
-    ? `<span class="tag warn" title="Process is alive but no transcript has ever been written — likely wedged on a startup TUI prompt (/login, workspace-trust, /remote-control submenu, permission dialog, …). Attach the tmux pane to dismiss it: tmux attach -t '=${escapeHtml(s.tmux_name || '<name>')}'">⚠ no turns yet</span>`
+    ? `<span class="tag warn" title="Process is alive but no transcript has ever been written — likely wedged on a startup TUI prompt (/login, workspace-trust, /remote-control submenu, permission dialog, …). Attach the tmux pane to dismiss it: tmux attach -t '=${escapeHtml(s.tmux_name || '<name>')}:'">⚠ no turns yet</span>`
     : "";
   card.innerHTML = `
     <h3><span class="dot"></span><span class="name" data-id="${escapeHtml(s.id)}">${escapeHtml(displayName(s))}</span></h3>
@@ -539,7 +539,7 @@ function localCard(s) {
   const hint = s.attention_hint
     ? escapeHtml(s.attention_hint)
     : inTmux
-    ? `In tmux as <code>${escapeHtml(s.tmux_name)}</code> — attach with <code>tmux attach -t '=${escapeHtml(s.tmux_name)}'</code> and run <code>/remote-control</code>, or use <b>Enable remote</b> below.`
+    ? `In tmux as <code>${escapeHtml(s.tmux_name)}</code> — attach with <code>tmux attach -t '=${escapeHtml(s.tmux_name)}:'</code> and run <code>/remote-control</code>, or use <b>Enable remote</b> below.`
     : `Not in a tmux session — attach to the terminal that started this <code>claude</code> (pid ${s.live_pid ?? "?"}) and run <code>/remote-control</code> there.`;
   card.innerHTML = `
     <h3><span class="dot"></span><span class="name" data-id="${escapeHtml(s.id)}">${escapeHtml(displayName(s))}</span></h3>

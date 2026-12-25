@@ -100,12 +100,13 @@ def tmux_capture_pane(name: str, *, lines: int = 200, binary: str = "tmux") -> s
 def tmux_pipe_pane_to_file(name: str, *, path: Path, binary: str = "tmux") -> None: ...
 def tmux_pane_pid(name: str, *, binary: str = "tmux") -> int | None: ...
 def tmux_descendants(pid: int) -> list[int]: ...  # via /proc, no pstree dep
-def tmux_session_target(name: str) -> str: ...  # the ":" trick — critical
+def tmux_session_target(name: str) -> str: ...  # the "=name:" trick — critical
 ```
 
 Lessons to enshrine:
-- **Always target sessions as `f"{name}:"`** — bare names silently resolve to
-  windows/panes.
+- **Always target sessions as `f"={name}:"`** — without the `=`, a name also finds a
+  session whose name only begins with it; without the colon, bare names silently
+  resolve to windows/panes.
 - tmux returns non-zero when the server isn't running — treat as empty
   list, don't raise.
 

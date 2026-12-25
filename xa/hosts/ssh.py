@@ -364,7 +364,9 @@ class SSHHost:
     def kill(self, name: str) -> None:
         if not re.match(r"^[A-Za-z0-9_.-]{1,48}$", name):
             raise ValueError("invalid tmux session name")
-        remote_cmd = f"{shlex.quote(self.tmux_bin)} kill-session -t {shlex.quote(tm.session_target(name))}"
+        remote_cmd = (
+            f"{shlex.quote(self.tmux_bin)} kill-session -t {tm.quoted_target(name)}"
+        )
         result = self._run(self._ssh_cmd(remote_cmd))
         if result.returncode != 0:
             raise RuntimeError(f"ssh kill failed: {result.stderr.strip()}")
@@ -374,7 +376,7 @@ class SSHHost:
             raise ValueError("invalid tmux session name")
         remote_cmd = (
             f"{shlex.quote(self.tmux_bin)} capture-pane -t "
-            f"{shlex.quote(tm.session_target(name))} -p -S -{int(lines)}"
+            f"{tm.quoted_target(name)} -p -S -{int(lines)}"
         )
         result = self._run(self._ssh_cmd(remote_cmd))
         return result.stdout if result.returncode == 0 else ""

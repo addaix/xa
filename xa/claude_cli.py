@@ -645,11 +645,12 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     panes = pending.panes
     ref = pending.address.ref if pending.address is not None else pending.name
 
+    # a provider that cannot tell (iTerm) has the wait last until the deadline
+    has_ended = getattr(_provider(panes, pending.tmux_bin), "has_ended", None)
+
     def ended() -> bool:
-        in_tmux = (
-            pending.address is None or pending.address.provider == pn.DFLT_PROVIDER
-        )
-        return in_tmux and tm.session_ended(ref, binary=pending.tmux_bin)
+        known = has_ended is not None and pending.address is not None
+        return known and has_ended(pending.address)
 
     url, src = wait_for_bridge_url(
         ref,
@@ -722,7 +723,7 @@ class _ArchiveCtx:
 
         listed = {t.name: t for t in tm.list_sessions(binary=tmux_bin)}
         # an older tmux writes "_" for the "." and ":" of a name
-        pane = listed.get(name) or listed.get(tm.written_name(name))
+        pane = listed.get(name) or listed.get(re.sub("[.:]", "_", name))
         server = pane.server_pid if pane else 0
         arch.append_created(
             self.events_store,

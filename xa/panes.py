@@ -25,7 +25,7 @@ import plistlib
 import shlex
 import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Protocol
 
@@ -45,6 +45,8 @@ class PaneAddress:
 
     provider: str
     ref: str
+    #: Which session tmux made for it (:func:`xa.tmux.new_session`), whatever its name.
+    made: Optional[tuple[int, str]] = field(default=None, compare=False, repr=False)
 
     def __str__(self) -> str:
         return f"{self.provider}:{self.ref}"
@@ -99,8 +101,14 @@ class TmuxPanes:
         return PaneAddress(self.name, ref)
 
     def create(self, name, *, command, cwd=None) -> PaneAddress:
-        tm.new_session(name, command=command, binary=self.binary)
-        return self.address(name)
+        made = tm.new_session(name, command=command, binary=self.binary)
+        return PaneAddress(self.name, name, made=made)
+
+    def has_ended(self, address: PaneAddress) -> bool:
+        """Whether the session :meth:`create` made is known to be over."""
+        return address.made is not None and tm.session_ended(
+            address.made, binary=self.binary
+        )
 
     def capture(self, ref, *, lines=200) -> str:
         return tm.capture_pane(ref, lines=lines, binary=self.binary)

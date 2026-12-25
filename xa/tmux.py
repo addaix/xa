@@ -65,15 +65,24 @@ def session_target(name: str) -> str:
     return f"={name}:"
 
 
-def attach_command(name: str) -> str:
-    """The command a person types to open the session called ``name``. Quoted: zsh reads
-    a word that starts with ``=`` as the path of a command.
+def quoted_target(name: str) -> str:
+    """:func:`session_target` as a word of a shell command. Always in quotes: zsh reads a
+    bare word that starts with ``=`` as the path of a command.
 
-    >>> attach_command('foo')
-    "tmux attach -t '=foo'"
+    >>> print(quoted_target('foo'))
+    '=foo:'
     """
-    escaped = name.replace("'", "'\\''")
-    return f"tmux attach -t '={escaped}'"
+    escaped = session_target(name).replace("'", "'\\''")
+    return f"'{escaped}'"
+
+
+def attach_command(name: str) -> str:
+    """The command a person types to open the session called ``name``.
+
+    >>> print(attach_command('foo'))
+    tmux attach -t '=foo:'
+    """
+    return f"tmux attach -t {quoted_target(name)}"
 
 
 def pane_target(ref: str) -> str:
@@ -179,32 +188,29 @@ def empty_server_pid(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[int]:
     return int(answer[1]) if out.returncode == 0 and answer else None
 
 
-def written_name(name: str) -> str:
-    """``name`` as a tmux that keeps no ``.`` or ``:`` in a session's name writes it.
-
-    >>> written_name('v1.2')
-    'v1_2'
-    """
-    return re.sub("[.:]", "_", name)
-
-
-def session_ended(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> bool:
-    """Whether tmux answers, and has no session called ``name``."""
-    live = known_sessions(binary=binary)
-    return live is not None and {name, written_name(name)}.isdisjoint(
-        s.name for s in live
-    )
-
-
-def new_session(name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN) -> None:
+def new_session(
+    name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN
+) -> Optional[tuple[int, str]]:
     """Create a detached tmux session running ``command`` as its pane's program.
 
     ``command`` is passed to a shell: the caller is responsible for quoting.
     Use ``shlex.quote`` for untrusted parts.
+
+    Returns which session tmux made, whatever it is called now or later: the server's pid
+    and tmux's own id (:class:`TmuxSession`), ``None`` when tmux does not say.
     """
-    out = _run([binary, "new-session", "-d", "-s", name, command])
+    which = ["-P", "-F", "#{pid} #{session_id}"]
+    out = _run([binary, "new-session", "-d", *which, "-s", name, command])
     if out.returncode != 0:
         raise RuntimeError(f"tmux new-session failed: {out.stderr.strip()}")
+    made = re.fullmatch(r"(\d+) (\$\d+)", out.stdout.strip())
+    return (int(made[1]), made[2]) if made else None
+
+
+def session_ended(made: tuple[int, str], *, binary: str = DEFAULT_TMUX_BIN) -> bool:
+    """Whether tmux answers, and the session it ``made`` (:func:`new_session`) is gone."""
+    live = known_sessions(binary=binary)
+    return live is not None and made not in {(s.server_pid, s.session_id) for s in live}
 
 
 def kill_session(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> None:

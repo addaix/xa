@@ -3,8 +3,8 @@ whose name begins with its name (``api`` and ``api-2``)."""
 
 from __future__ import annotations
 
-import dataclasses
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -17,9 +17,11 @@ from xa import archive as arch
 from xa import claude_cli as ccli
 from xa import claude_fs as cfs
 from xa import cli
+from xa import panes as pn
 from xa import revive as rv
 from xa import store as st
 from xa import tmux as tm
+from xa.hosts import LocalHost
 from xa.hosts.ssh import SSHHost
 
 needs_tmux = pytest.mark.skipif(
@@ -192,30 +194,134 @@ def test_ending_an_ended_session_ends_no_other(ends_at_once):
     assert _untouched(e.other)
 
 
-@pytest.mark.parametrize("listed, ended", [([], True), (None, False)])
-def test_a_tmux_that_does_not_answer_ends_no_wait(monkeypatch, listed, ended):
-    monkeypatch.setattr(tm, "known_sessions", lambda **k: listed)
-    assert tm.session_ended("api") is ended
+MADE = (77, "$3")
 
 
-@pytest.mark.parametrize("name", ["v1.2", "fix: x"])
-def test_a_name_tmux_wrote_its_own_way_has_not_ended(monkeypatch, name):
-    row = tm.TmuxSession(name="v1_2", created=1, activity=1, attached=False)
-    rows = [row, dataclasses.replace(row, name="fix_ x")]
-    monkeypatch.setattr(tm, "known_sessions", lambda **k: rows)
-    assert not tm.session_ended(name) and tm.session_ended("v1")
+@pytest.mark.parametrize(
+    "listed, ended",
+    [
+        (None, False),  # tmux did not answer
+        ([], True),
+        ([(77, "$3", "renamed")], False),
+        ([(77, "$4", "api")], True),  # another one took its name
+        ([(88, "$3", "api")], True),  # and another server its number
+    ],
+)
+def test_a_session_has_ended_when_tmux_no_longer_has_it(monkeypatch, listed, ended):
+    def known(**kwargs):
+        return listed and [
+            tm.TmuxSession(n, 1, 1, False, server_pid=p, session_id=i)
+            for p, i, n in listed
+        ] or listed  # fmt: skip
+
+    monkeypatch.setattr(tm, "known_sessions", known)
+    assert tm.session_ended(MADE) is ended
+
+
+@needs_tmux
+def test_a_new_session_is_known_by_what_tmux_calls_it(pair):
+    """The identity a listing gives, also for a name tmux writes its own way."""
+    name = f"{pair.ended}.v1"
+    made = tm.new_session(name, command="cat")
+    try:
+        (row,) = [
+            s for s in tm.known_sessions() if (s.server_pid, s.session_id) == made
+        ]
+        assert not tm.session_ended(made)
+        tm.rename_session(row.name, pair.ended)
+        assert not tm.session_ended(made)
+        tm.kill_session(pair.ended)
+        assert tm.session_ended(made)
+    finally:
+        _tmux("kill-session", "-t", f"={pair.ended}:")
+
+
+class _Tabs:
+    """A provider that is not tmux, and cannot say whether a pane is over."""
+
+    name = "tabs"
+
+    def create(self, name, *, command, cwd=None):
+        return pn.PaneAddress(self.name, "TAB")
+
+    def pane_pids(self, ref):
+        return []
+
+    def capture(self, ref, *, lines=200):
+        return ""
+
+    def stream_to_file(self, ref, path):
+        raise pn.PaneUnsupported
+
+
+@pytest.mark.parametrize(
+    "provider", ["tabs", "tmux with another binary", "tmux, by ref"]
+)
+def test_a_wait_goes_on_when_the_end_is_not_known(tmp_path, monkeypatch, provider):
+    """The provider that made the pane is asked, by what it made."""
+    panes = _Tabs()
+    if provider != "tabs":
+        made = MADE if "binary" in provider else None
+        panes = pn.TmuxPanes(binary="other-tmux")
+        monkeypatch.setattr(tm, "new_session", lambda *a, **k: made)
+        monkeypatch.setattr(tm, "pane_pids", lambda *a, **k: [])
+        monkeypatch.setattr(tm, "capture_pane", lambda *a, **k: "")
+    row = tm.TmuxSession("n", 1, 1, False, server_pid=77, session_id="$3")
+    monkeypatch.setattr(
+        tm, "known_sessions", lambda *, binary: [row] if binary == "other-tmux" else []
+    )
+    monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+    before = time.time()
+    result = ccli.spawn_session(
+        "n", cwd=str(tmp_path), claude_home=tmp_path, url_timeout_sec=1, panes=panes
+    )
+    assert time.time() - before >= 1 and "ended" not in result.warning
+
+
+@needs_tmux
+def test_a_pane_is_found_under_the_new_name_of_its_session(pair, tmp_path, monkeypatch):
+    ids = _tmux(
+        "list-panes", "-s", "-t", f"={pair.other}:", "-F", "#{window_id}.#{pane_id}"
+    )
+    pid = tm.pane_pid(pair.other)
+    monkeypatch.setattr(cfs, "_looks_like_claude", lambda p, **k: p == pid)
+    (tmp_path / "sessions").mkdir()
+    eph = {
+        "pid": pid,
+        "sessionId": "s",
+        "tmux": f"{pair.ended}:{ids}",
+    }  # before the rename
+    (tmp_path / "sessions" / f"{pid}.json").write_text(json.dumps(eph))
+    now = f"{pair.other}:{ids}"
+    assert [
+        r.target for r in rv.panes_as_named_now(rv.local_panes(claude_home=tmp_path))
+    ] == [now]
+    (row,) = LocalHost(claude_home=tmp_path).iter_sessions()
+    assert (row.tmux_name, row.tmux_pane, row.pane_ref) == (pair.other, now, now)
+
+
+@needs_tmux
+def test_a_pane_of_another_tmux_with_the_same_ids_is_not_taken(pair, tmp_path):
+    ids = _tmux(
+        "list-panes", "-s", "-t", f"={pair.other}:", "-F", "#{window_id}.#{pane_id}"
+    )
+    (tmp_path / "sessions").mkdir()
+    eph = {"pid": os.getpid(), "sessionId": "s", "tmux": f"elsewhere:{ids}"}
+    (tmp_path / "sessions" / "1.json").write_text(json.dumps(eph))
+    (ref,) = rv.panes_as_named_now(rv.local_panes(claude_home=tmp_path))
+    assert ref.target == f"elsewhere:{ids}"
 
 
 def test_an_ssh_host_names_a_session_whole(tmp_path, monkeypatch):
+    """Quoted: zsh reads a word that starts with ``=`` as the path of a command."""
     host = SSHHost(name="dev", host="devbox", cache_dir=tmp_path)
     sent = []
     done = subprocess.CompletedProcess([], 0, "", "")
     monkeypatch.setattr(host, "_run", lambda argv, **k: sent.append(argv[-1]) or done)
     host.kill("api")
     host.capture_pane("api")
-    assert [cmd.split(" -t ")[1].split()[0] for cmd in sent] == ["=api:", "=api:"]
+    assert [cmd.split(" -t ")[1].split()[0] for cmd in sent] == ["'=api:'", "'=api:'"]
 
 
 def test_the_command_a_person_is_given_names_the_session_whole():
-    """Quoted: zsh reads a word that starts with ``=`` as the path of a command."""
-    assert "tmux attach -t '=api'" in rv.hint_for(rv.NEEDS_LOGIN, tmux_name="api")
+    assert "tmux attach -t '=api:'" in rv.hint_for(rv.NEEDS_LOGIN, tmux_name="api")
