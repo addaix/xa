@@ -154,7 +154,7 @@ def test_no_hint_when_there_is_nothing_to_say(verdict):
 
 
 def test_hint_names_the_tmux_session_when_known():
-    assert "tmux attach -t mysess" in rv.hint_for(rv.NEEDS_LOGIN, tmux_name="mysess")
+    assert "tmux attach -t '=mysess'" in rv.hint_for(rv.NEEDS_LOGIN, tmux_name="mysess")
     assert "attach the terminal" in rv.hint_for(rv.NEEDS_LOGIN)
 
 

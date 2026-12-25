@@ -390,7 +390,7 @@ def hint_for(verdict: str, *, tmux_name: Optional[str] = None) -> Optional[str]:
     True
     """
     attach = (
-        f"tmux attach -t {tmux_name}"
+        tm.attach_command(tmux_name)
         if tmux_name
         else "attach the terminal running claude"
     )

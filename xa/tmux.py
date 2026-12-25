@@ -6,9 +6,10 @@ cross-platform installs, remote-host bridges).
 
 Key gotchas encoded below:
 
-- ``session_target(name)`` returns ``f"{name}:"`` — the trailing colon is
-  essential. A bare session name can be silently resolved as a window or
-  pane spec and mis-target a different session.
+- ``session_target(name)`` returns ``f"={name}:"`` — both ends are essential.
+  Without the ``=``, tmux takes a session whose name only begins with ``name``
+  when none has that name; without the colon, a bare session name can be
+  silently resolved as a window or pane spec.
 - ``list_sessions`` returns an empty list (not raises) when the tmux
   server isn't running; tmux exits non-zero in that case and we absorb it.
 """
@@ -56,12 +57,23 @@ class TmuxPane:
 
 
 def session_target(name: str) -> str:
-    """Return the canonical target string for a session.
+    """Return the canonical target string for the session called ``name``, whole.
 
     >>> session_target('foo')
-    'foo:'
+    '=foo:'
     """
-    return f"{name}:"
+    return f"={name}:"
+
+
+def attach_command(name: str) -> str:
+    """The command a person types to open the session called ``name``. Quoted: zsh reads
+    a word that starts with ``=`` as the path of a command.
+
+    >>> attach_command('foo')
+    "tmux attach -t '=foo'"
+    """
+    escaped = name.replace("'", "'\\''")
+    return f"tmux attach -t '={escaped}'"
 
 
 def pane_target(ref: str) -> str:
@@ -75,11 +87,11 @@ def pane_target(ref: str) -> str:
     ``[A-Za-z0-9_.-]`` so they can never contain a ``:``.
 
     >>> pane_target('foo')
-    'foo:'
+    '=foo:'
     >>> pane_target('foo:@1.%2')
-    'foo:@1.%2'
+    '=foo:@1.%2'
     """
-    return ref if ":" in ref else f"{ref}:"
+    return f"={ref}" if ":" in ref else session_target(ref)
 
 
 def _run(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProcess:
@@ -165,6 +177,23 @@ def empty_server_pid(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[int]:
     out = _run([binary, "display-message", "-p", "#{pid} #{server_sessions}"])
     answer = re.fullmatch(r"(\d+) 0", out.stdout.strip())
     return int(answer[1]) if out.returncode == 0 and answer else None
+
+
+def written_name(name: str) -> str:
+    """``name`` as a tmux that keeps no ``.`` or ``:`` in a session's name writes it.
+
+    >>> written_name('v1.2')
+    'v1_2'
+    """
+    return re.sub("[.:]", "_", name)
+
+
+def session_ended(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> bool:
+    """Whether tmux answers, and has no session called ``name``."""
+    live = known_sessions(binary=binary)
+    return live is not None and {name, written_name(name)}.isdisjoint(
+        s.name for s in live
+    )
 
 
 def new_session(name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN) -> None:

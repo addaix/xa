@@ -225,7 +225,7 @@ def test_diagnose_bridgeless_delegates_to_revive(monkeypatch) -> None:
     )
     verdict, hint = ccli.diagnose_bridgeless("s1", claude_pid=42)
     assert verdict == rv.NEEDS_LOGIN
-    assert "/login" in hint and "tmux attach -t s1" in hint
+    assert "/login" in hint and "tmux attach -t '=s1'" in hint
 
 
 def test_diagnose_bridgeless_reports_trust_prompt(monkeypatch) -> None:
