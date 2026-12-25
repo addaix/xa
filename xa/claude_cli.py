@@ -567,10 +567,14 @@ def prepare_spawn(
     panes = panes or pn.TmuxPanes(binary=tmux_bin)
     address = panes.create(name, command=shell_cmd)
     pane_log = pane_log_path or ctx_pane_log
+    locate = getattr(panes, "locate", None)
+    ref = locate(address) if pane_log and locate else address.ref
+    if ref is None:  # over already: there is nothing to log
+        pane_log = None
     if pane_log is not None:
         try:
             pane_log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            panes.stream_to_file(address.ref, pane_log)
+            panes.stream_to_file(ref, pane_log)
         except (pn.PaneUnsupported, OSError, RuntimeError):
             # the provider cannot stream, the folder cannot be made, or the pane is
             # gone or did not answer: the session was started all the same
@@ -584,6 +588,7 @@ def prepare_spawn(
                 pane_log=pane_log,
                 tmux_bin=tmux_bin,
                 claude_home=claude_home,
+                made=getattr(address, "made", None),
             )
         if pane_store is not None:  # a listing does this too, where there is one
             from xa.archive import limit_pane_logs  # local import to avoid cycle
@@ -736,13 +741,21 @@ class _ArchiveCtx:
         pane_log: Optional[Path],
         tmux_bin: str,
         claude_home: Optional[Path] = None,
+        made: Optional[tuple[int, str]] = None,
     ) -> None:
+        """``made`` is which session tmux made (:func:`xa.tmux.new_session`), else the
+        one that has the name is taken."""
         from xa import archive as arch  # local import to avoid cycle
 
-        listed = {t.name: t for t in tm.list_sessions(binary=tmux_bin)}
-        # an older tmux writes "_" for the "." and ":" of a name
-        pane = listed.get(name) or listed.get(re.sub("[.:]", "_", name))
-        server = pane.server_pid if pane else 0
+        live = tm.list_sessions(binary=tmux_bin)
+        if made:
+            found = (t for t in live if (t.server_pid, t.session_id) == made)
+        else:  # tmux did not say which one it made
+            found = (t for n in tm.names_for(name) for t in live if t.name == n)
+        pane = next(found, None)
+        server, session_id = made or (
+            (pane.server_pid, pane.session_id) if pane else (0, None)
+        )
         arch.append_created(
             self.events_store,
             id=self.archive_id,
@@ -752,7 +765,7 @@ class _ArchiveCtx:
             tmux_created_ts=pane.created if pane else None,
             pane_log=str(pane_log) if pane_log else None,
             tmux_server_pid=server or None,
-            tmux_session_id=pane.session_id if pane else None,
+            tmux_session_id=session_id,
             tmux_program=cfs.process_name(server) if server else None,
             claude_home=claude_home,
         )

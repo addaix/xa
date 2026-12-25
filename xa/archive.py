@@ -440,8 +440,8 @@ def _same(meta: dict, live: tm.TmuxSession) -> bool:
     """Is ``live`` the archived session ``meta``?
 
     By tmux's own ids when both have them. An event without them (an older xa, or a tmux
-    that did not answer when the session started) is matched by name and creation time, or
-    by the name alone when it has no time. A rename is written before it is made, so until
+    that did not answer when the session started) is matched by name, as given or as tmux
+    may write it, and creation time, or by the name alone when it has no time. A rename is written before it is made, so until
     then, or if it failed, the session answers to an old name.
     """
     created = meta.get("tmux_created_ts")
@@ -451,7 +451,7 @@ def _same(meta: dict, live: tm.TmuxSession) -> bool:
             live.server_pid,
             live.session_id,
         ) and created in (None, live.created)
-    if live.name == meta["name"]:
+    if live.name in tm.names_for(meta["name"]):
         return created is None or abs(int(live.created) - int(created)) <= 2
     return live.name in meta["old_names"] and created in (None, live.created)
 

@@ -231,6 +231,16 @@ def session_made(
     return live is not None, next(names, None)
 
 
+def names_for(name: str) -> tuple[str, ...]:
+    """What tmux may call a session that was to be called ``name``: that, or, as many a
+    version writes it, with ``_`` for each ``.`` and ``:``.
+
+    >>> names_for('api.v1'), names_for('api')
+    (('api.v1', 'api_v1'), ('api',))
+    """
+    return tuple(dict.fromkeys((name, re.sub("[.:]", "_", name))))
+
+
 def kill_session(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> None:
     out = _run([binary, "kill-session", "-t", session_target(name)])
     if out.returncode != 0:
