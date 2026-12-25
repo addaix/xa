@@ -4,6 +4,8 @@ one is called later, and the home its transcript is in. A damaged log loses one 
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -44,7 +46,6 @@ class _Machine:
         self.events, panes = stores
         self.live: dict[str, int] = {}
         monkeypatch.setattr(sess, "list_sessions", lambda **k: self._rows())
-        monkeypatch.setattr(sess, "get_session", lambda id, **k: self._row(id))
         monkeypatch.setattr(tm, "known_sessions", lambda **k: self._tmux())
         monkeypatch.setattr(tm, "rename_session", self._rename)
         self.client = TestClient(
@@ -77,11 +78,9 @@ class _Machine:
             for name, n in self.live.items()
         ]
 
-    def _row(self, id):
-        return next((r for r in self._rows() if id in (r.id, r.tmux_name)), None)
-
-    def start(self, name, n):
+    def start(self, name, n, *, claude=None):
         self.live[name] = n
+        claude = claude or f"sid-{n}"
         ids = {"id": f"aaaaa{n}", "name": name}
         arch.append_created(
             self.events,
@@ -92,9 +91,7 @@ class _Machine:
             tmux_server_pid=77,
             tmux_session_id=f"${n}",
         )
-        arch.append_url_acquired(
-            self.events, **ids, url=URL, claude_session_id=f"sid-{n}"
-        )
+        arch.append_url_acquired(self.events, **ids, url=URL, claude_session_id=claude)
 
     def label(self, id, label):
         reply = self.client.patch(f"/sessions/{id}/label", json={"label": label})
@@ -137,11 +134,35 @@ def test_two_sessions_that_exchange_names_keep_their_labels(machine):
     )
 
 
-def test_a_label_that_is_cleared_is_gone_everywhere(machine):
+def test_the_label_route_writes_no_label_under_a_tmux_name(machine):
     machine.start("work", 1)
     machine.label("work", "old-work")
-    machine.label("old-work", "")
-    assert machine.labels() == ({"old-work": None}, {"aaaaa1": None})
+    written = [e["id"] for e in machine.events if e["event"] == "labeled"]
+    assert written == ["sid-1"]
+
+
+def test_a_tmux_name_is_not_taken_for_the_start_of_an_id(machine):
+    machine.start("one", 1)
+    machine.start("sid", 2)
+    machine.label("sid", "mine")
+    assert machine.labels()[0] == {"one": None, "mine": "mine"}
+
+
+@pytest.mark.parametrize("set_by", ["work", "sid-1", "aaaaa1"])
+@pytest.mark.parametrize("cleared_by", ["tmux name", "sid-1", "aaaaa1"])
+def test_a_label_that_is_cleared_is_gone_everywhere(machine, set_by, cleared_by):
+    machine.start("work", 1)
+    machine.label(set_by, "old-work")
+    (name,) = machine.live
+    assert machine.labels() == ({name: "old-work"}, {"aaaaa1": "old-work"})
+    machine.label(name if cleared_by == "tmux name" else cleared_by, "")
+    assert machine.labels() == ({name: None}, {"aaaaa1": None})
+
+
+def test_a_session_xa_did_not_start_keeps_a_label_given_by_its_tmux_name(machine):
+    machine.live["mine"] = 5
+    machine.label("mine", "nice")
+    assert machine.labels() == ({"nice": "nice"}, {})
 
 
 def test_labels_written_by_an_older_xa_stay_with_their_session(machine):
@@ -171,15 +192,40 @@ def test_a_label_by_a_tmux_name_is_of_the_session_that_has_it_then(machine, stor
     }
 
 
-def test_a_label_by_name_gives_way_to_one_by_id(stores):
+def test_the_last_label_of_a_conversation_is_its_label(stores):
+    """Whichever id it is given by, and in each of the conversation's records."""
     events, panes = stores
+
+    def labels():
+        return {r.id: r.label for r in arch.records(events, panes)}
+
     arch.append_created(events, id="a", name="work", cwd="/w", claude_bin="claude")
     arch.append_label(events, id="work", label="by-name")
-    assert arch.records(events, panes)[0].label == "by-name"
+    assert labels() == {"a": "by-name"}
     arch.append_url_acquired(events, id="a", name="work", claude_session_id="sid")
-    assert arch.records(events, panes)[0].label == "by-name"
+    assert labels() == {"a": "by-name"}
     arch.append_label(events, id="sid", label="by-id")
-    assert arch.records(events, panes)[0].label == "by-id"
+    assert labels() == {"a": "by-id"}
+    arch.append_gone(events, id="a", name="work", reason="abrupt")
+    arch.append_created(events, id="b", name="work2", cwd="/w", claude_bin="claude")
+    arch.append_url_acquired(events, id="b", name="work2", claude_session_id="sid")
+    arch.append_label(events, id="work2", label="again")
+    assert labels() == {"a": "again", "b": "again"}
+    assert arch.overlays(events)["a"] == arch.overlays(events)["sid"]
+    arch.append_label(events, id="a", label="")
+    assert labels() == {"a": None, "b": None}
+
+
+def test_a_name_is_of_the_last_session_that_got_it(stores):
+    """The one before it has ended, and nothing has written that yet."""
+    events, panes = stores
+    for id in ("a", "b"):
+        arch.append_created(events, id=id, name="work", cwd="/w", claude_bin="claude")
+    arch.append_label(events, id="work", label="mine")
+    assert {r.id: r.label for r in arch.records(events, panes)} == {
+        "a": None,
+        "b": "mine",
+    }
 
 
 def test_a_label_adds_no_record(machine, stores):
@@ -229,7 +275,7 @@ def test_a_death_is_read_in_the_home_of_the_session(ended, tmp_path):
     (record,) = arch.records(ended.events, ended.panes)
     assert gone["reason"] == record.gone_reason == "tool_crash"
     assert record.forensics["last_tool_exit_code"] == 3
-    assert record.claude_home == str(ended.home)
+    assert record.claude_home == str(ended.home.resolve())
 
 
 def test_an_event_without_a_home_is_read_in_the_one_given(ended):
@@ -275,7 +321,21 @@ def test_a_started_session_is_recorded_with_its_home(stores, tmp_path, monkeypat
         archive_store=events,
     )
     (record,) = arch.records(events, panes)
-    assert record.claude_home == str(tmp_path / "second")
+    assert record.claude_home == str((tmp_path / "second").resolve())
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a link needs a right there")
+def test_a_home_given_through_a_link_is_the_one_it_leads_to(stores, tmp_path):
+    """As the session's own environment has it: the link may lead elsewhere later."""
+    events, panes = stores
+    (tmp_path / "home").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "home")
+    for home in (tmp_path / "link", "~/.claude"):
+        arch.append_created(
+            events, id="a", name="s", cwd="/w", claude_bin="claude", claude_home=home
+        )
+        (record,) = arch.records(events, panes)
+        assert record.claude_home == str(Path(home).expanduser().resolve())
 
 
 # --- a damaged log ---------------------------------------------------------------------

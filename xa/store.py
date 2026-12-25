@@ -84,7 +84,7 @@ class JsonLinesStore:
                     continue
                 try:
                     event = json.loads(line)
-                except (ValueError, RecursionError):
+                except ValueError:
                     continue
                 if isinstance(event, dict):
                     yield event

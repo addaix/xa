@@ -104,7 +104,7 @@ def append_created(
         if tmux_program:
             ev["tmux_program"] = tmux_program
     if claude_home is not None:
-        ev["claude_home"] = str(Path(claude_home).expanduser().absolute())
+        ev["claude_home"] = str(Path(claude_home).expanduser().resolve())
     if pane_log is not None:
         ev["pane_log"] = pane_log
     if resumed_from is not None:
@@ -655,13 +655,11 @@ def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
     Later events win. Useful when rendering live sessions too — callers
     look up by the archive id or the claude_session_id and apply the
     overlay if present. An event whose id is a tmux name counts for the
-    session that had that name when it was written, under its
-    claude_session_id (its archive id until that is known), unless that
-    session has one of its own. Do not look up a tmux name: the next
-    session may have it.
+    session that had that name when it was written. A label is of the
+    whole conversation: set by any of its ids, it is found under each.
+    Do not look up a tmux name: the next session may have it.
     """
-    out: dict[str, dict] = {}
-    by_name: dict[str, dict] = {}  # archive id -> what was set by its tmux name
+    changes: list[tuple[str, dict]] = []
     claude_ids: dict[str, str] = {}
     alive: dict[str, dict] = {}
     for ev in events:
@@ -672,19 +670,19 @@ def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
             continue
         if kind == "url_acquired" and ev.get("claude_session_id"):
             claude_ids[sid] = ev["claude_session_id"]
-        if kind == "labeled":
-            change = {"label": ev.get("label") or None}
-        elif kind == "hidden":
-            change = {"hidden": bool(ev.get("hidden"))}
+        if kind in _OVERLAY_EVENTS:
+            named = (a for a in reversed(alive) if alive[a]["name"] == sid)
+            changes.append((next(named, sid), ev))
+    out: dict[str, dict] = {}
+    for key, ev in changes:
+        if ev["event"] == "hidden":
+            out.setdefault(key, {})["hidden"] = bool(ev.get("hidden"))
         else:
-            continue
-        out.setdefault(sid, {}).update(change)
-        for archive_id, meta in alive.items():
-            if meta["name"] == sid:
-                by_name.setdefault(archive_id, {}).update(change)
-    for archive_id, slot in by_name.items():
-        key = claude_ids.get(archive_id, archive_id)
-        out[key] = {**slot, **out.get(key, {})}
+            key = claude_ids.get(key, key)
+            out.setdefault(key, {})["label"] = ev.get("label") or None
+    for archive_id, claude_id in claude_ids.items():
+        if "label" in out.get(claude_id, {}):
+            out.setdefault(archive_id, {})["label"] = out[claude_id]["label"]
     return out
 
 

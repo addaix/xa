@@ -689,15 +689,17 @@ def build_api(
         # Try to find a matching Session (live or transcript-only). If
         # none, we still accept the request and record the overlay —
         # archive-only records are identified by their hex id.
+        # A tmux name goes first: it may be the start of another's session id.
+        rows = sess.list_sessions(state="live", limit=None, claude_home=claude_home)
+        s = next((r for r in rows if r.tmux_name == id), None)
         try:
-            s = _resolve_session(id)
+            s = s or _resolve_session(id)
         except LookupError as e:
             raise HTTPException(400, str(e))
 
-        keys_to_label: list[str] = [id]
+        # Not under its tmux name, which another session may have later.
+        keys_to_label: list[str] = [] if s and id == s.tmux_name else [id]
         if s is not None:
-            if id == s.tmux_name:  # another session may have this name later
-                keys_to_label = []
             if s.state == "live" and s.tmux_name and label:
                 # Written first: a reconcile that ran between the two would find the new
                 # name nowhere in the log and write the session off.
