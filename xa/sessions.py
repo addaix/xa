@@ -370,7 +370,9 @@ def resume(
     ):
         facts = cfs.launch_facts(Path(session.transcript_path))
         derived, note = launch_opts(
-            facts, claude_home=getattr(h, "claude_home", cfs.DEFAULT_CLAUDE_HOME)
+            facts,
+            claude_home=opts.get("claude_home")
+            or getattr(h, "claude_home", cfs.DEFAULT_CLAUDE_HOME),
         )
         given = {k: v for k, v in opts.items() if v is not None}
         opts = {**derived, **given}
