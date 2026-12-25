@@ -42,7 +42,8 @@ CONFIG_NAME = ".claude.json"
 
 
 class TrustConfigError(RuntimeError):
-    """The account's config file cannot be edited safely (not a JSON object, unreadable)."""
+    """The account's config file cannot be edited safely (not a JSON object, unreadable), or
+    cannot be written."""
 
 
 def claude_config_path(
@@ -107,7 +108,10 @@ def preseed_trust(
     if entry.get(TRUST_KEY) is True:
         return False
     entry[TRUST_KEY] = True
-    _atomic_write(path, json.dumps(config, indent=2) + "\n")
+    try:
+        _atomic_write(path, json.dumps(config, indent=2) + "\n")
+    except OSError as e:
+        raise TrustConfigError(f"cannot write {path}: {e}") from e
     return True
 
 

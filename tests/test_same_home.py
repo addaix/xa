@@ -141,9 +141,21 @@ def test_the_trust_answer_of_a_home_whose_folder_is_not_there_yet(user):
 
 
 def test_a_home_that_cannot_be_read_is_an_error_of_the_trust_answer(user):
-    """Which the command line prints; a name this long is refused by every system."""
+    """Which the command line prints. A name this long is refused by every system, when
+    it is read or, on Windows, when it is written."""
     with pytest.raises(trust.TrustConfigError):
         trust.preseed_trust(user, claude_home=user / ("x" * 300))
+
+
+def test_a_home_that_cannot_be_written_is_one_too(user, monkeypatch):
+    def refuse(*args, **options):
+        raise PermissionError(13, "Permission denied")
+
+    with monkeypatch.context() as m:
+        m.setattr(trust.tempfile, "mkstemp", refuse)
+        with pytest.raises(trust.TrustConfigError, match="cannot write"):
+            trust.preseed_trust(user, claude_home=user / "second")
+    assert list((user / "second").iterdir()) == []
 
 
 def test_the_model_of_a_home_is_read_whatever_way_it_is_given(user):
