@@ -744,8 +744,8 @@ def test_a_session_held_elsewhere_is_left_alone_wherever_the_screen_says_so():
 
 
 def test_the_evidence_is_what_claude_shows():
-    asked = probe("\u276f is it /rc failed?\n\n\u25cf remote control disconnected")
-    assert rv.evidence_for(asked, rv.RECONNECTABLE) == "remote control disconnected"
+    asked = probe("\u276f is remote control disconnected?\n\n\u25cf /rc failed")
+    assert rv.evidence_for(asked, rv.RECONNECTABLE) == "/rc failed"
 
 
 @pytest.mark.parametrize(
