@@ -372,7 +372,7 @@ def spawn_cmd(
     :param cwd: Working directory to start claude in.
     :param name: Session name — tmux session and claude display name (auto if omitted).
     :param timeout: Seconds to wait for the bridge URL.
-    :param no_remote_control: Spawn without passing ``--remote-control``.
+    :param no_remote_control: Turn Remote Control off for this session, also where the user's settings turn it on at startup (managed settings win; the result then says so).
     :param model: Per-session ``claude --model`` (omitted → claude's default).
     :param effort: Per-session ``claude --effort`` (omitted → claude's default).
     :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
@@ -462,7 +462,7 @@ def fork_cmd(
     :param cwd: Working directory for groups that name none (default: the source's).
     :param prefix: Session names are ``<prefix>-<group>`` (default: the source's name).
     :param timeout: Seconds to wait for each bridge URL.
-    :param no_remote_control: Spawn without passing ``--remote-control``.
+    :param no_remote_control: Turn Remote Control off for this session, also where the user's settings turn it on at startup (managed settings win; the result then says so).
     :param model: Per-session ``claude --model`` (omitted → claude's default).
     :param effort: Per-session ``claude --effort`` (omitted → claude's default).
     :param home: Claude home (account) to run under (default: $XA_CLAUDE_HOME, $CLAUDE_CONFIG_DIR, ~/.claude).
