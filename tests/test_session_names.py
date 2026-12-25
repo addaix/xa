@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 from types import SimpleNamespace
@@ -404,6 +405,50 @@ def test_a_pane_another_program_runs_in_is_never_taken(
 def test_a_tmux_that_does_not_answer_leaves_a_pane_as_recorded(monkeypatch):
     monkeypatch.setattr(tm, "list_panes", lambda **k: [])
     assert tm.pane_finder()(1, "api:@0.%0") == "api:@0.%0"
+
+
+@needs_tmux
+def test_a_process_table_that_cannot_be_read_leaves_panes_as_recorded(
+    two_claudes, monkeypatch
+):
+    t = two_claudes
+    recorded = {f"{t.name}:{ids}": pid for ids, pid in t.claudes.items()}
+    monkeypatch.setattr(tm, "_children_map", lambda: {})
+    find = tm.pane_finder()
+    assert [find(pid, ref) for ref, pid in recorded.items()] == list(recorded)
+
+
+@needs_tmux
+def test_a_pane_shown_in_two_sessions_keeps_the_one_recorded(two_claudes):
+    t = two_claudes
+    other = f"{t.name}-grouped"
+    _tmux("new-session", "-d", "-t", f"={t.name}:", "-s", other)
+    try:
+        find = tm.pane_finder()
+        for ids, pid in t.claudes.items():
+            for ref in (f"{t.name}:{ids}", f"{other}:{ids}"):
+                assert find(pid, ref) == ref
+    finally:
+        _tmux("kill-session", "-t", f"={other}:")
+
+
+@needs_tmux
+@pytest.mark.skipif(sys.platform != "linux", reason="other systems refuse the name")
+def test_a_folder_whose_name_is_not_utf8_hides_no_pane(two_claudes, tmp_path):
+    t = two_claudes
+    folder = os.fsencode(tmp_path) + b"/d\xe9j\xe0"
+    os.mkdir(folder)
+    subprocess.run(
+        ["tmux", "new-window", "-d", "-t", f"={t.name}:", "-c", folder, "exec cat"],
+        check=True,
+        timeout=10,
+    )
+    now = {f"{t.name}:{ids}" for ids in t.claudes}
+    deadline = time.time() + 10
+    while not any("\ufffd" in p.current_path for p in tm.list_panes()):
+        assert time.time() < deadline
+        time.sleep(0.05)
+    assert t.seen(lambda ids: f"{t.name}:{ids}") == ({t.name}, now, now)
 
 
 def test_an_ssh_host_names_a_session_whole(tmp_path, monkeypatch):

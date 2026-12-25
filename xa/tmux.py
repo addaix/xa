@@ -112,10 +112,18 @@ def _run(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProce
     do raise name the tmux operation that failed instead of surfacing a
     bare ``FileNotFoundError`` from deep inside ``subprocess``. Exit codes
     follow the shell convention: 127 not-found, 124 timed-out.
+
+    Output is read as UTF-8, with a replacement character for what is not: a folder's
+    name may be any bytes, and one pane's must not hide the others.
     """
     try:
         return subprocess.run(
-            args, capture_output=True, text=True, timeout=timeout, check=False
+            args,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
         )
     except FileNotFoundError:
         return subprocess.CompletedProcess(args, 127, "", f"{args[0]}: not found")
@@ -446,7 +454,8 @@ def pane_finder(
     A ref ``recorded`` earlier goes stale when its session is renamed or its pane moved,
     and another tmux server may have a pane of that very ref: so the pane is the one whose
     program is ``pid`` or started it. When no listed pane is, ``find`` gives ``recorded``
-    back, or ``None`` if that is a listed pane, since it is another program's.
+    back, or ``None`` if that is a listed pane, since it is then taken for another
+    program's. A ``pid`` the process table does not have tells nothing: ``recorded``.
 
     tmux and the process table are read once, here.
     """
@@ -459,6 +468,8 @@ def pane_finder(
     parent = {pid: ppid for ppid, pids in children.items() for pid in pids}
 
     def find(pid: Optional[int], recorded: Optional[str] = None) -> Optional[str]:
+        if pid and pid not in parent and pid not in targets:
+            return recorded
         seen: set[int] = set()
         while pid and pid not in seen:
             if pid in targets:
