@@ -1099,7 +1099,7 @@ def push_cmd(
     :param host: A configured SSH host, or any ssh target (``~/.ssh/config`` alias, ``user@host``).
     :param as_name: The name this machine has on the hub (default: this host's short name).
     :param home: The Claude home to mirror.
-    :param keep_days: Prune ended sessions' transcripts on the hub after this many days.
+    :param keep_days: Prune ended sessions' transcripts on the hub once their last write is at least this many days + 1 old; a live session's always stays.
     """
     import socket
 
