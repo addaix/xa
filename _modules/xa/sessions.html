@@ -815,7 +815,7 @@
     <span class="k">if</span> <span class="n">for_person</span> <span class="ow">and</span> <span class="p">(</span><span class="n">held</span> <span class="o">:=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">foreign_credentials</span><span class="p">(</span><span class="n">claude_home</span><span class="p">)):</span>
         <span class="n">note</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s2">"this process holds variables of another account than "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">claude_home</span><span class="si">}</span><span class="s2">, which may decide who claude signs in as: if the shell you "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">claude_home</span><span class="si">}</span><span class="s2">, which may decide who claude signs in as or which gateway it uses: if the shell you "</span>
             <span class="sa">f</span><span class="s2">"paste into has them too, claude may resume under that other account. Run `unset </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">held</span><span class="p">)</span><span class="si">}</span><span class="s2">` there first, unless "</span>
             <span class="sa">f</span><span class="s2">"that shell's are </span><span class="si">{</span><span class="n">claude_home</span><span class="si">}</span><span class="s2">'s own (it affects that whole shell)"</span>
         <span class="p">)</span>
@@ -880,7 +880,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=0e8eb831"></script>
+</div><script src="../../_static/documentation_options.js?v=a7cecc57"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

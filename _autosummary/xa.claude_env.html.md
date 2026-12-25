@@ -68,7 +68,7 @@ re-derives one from the other, so the two travel together or not at all.
 
 Claude Code’s name for “skip every permission check”, and its aliases.
 
-### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_AWS_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'ANTHROPIC_CUSTOM_HEADERS')*
+### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_AWS_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_BASE_URL')*
 
 tokens and keys, the scopes a refresh
 token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved
@@ -76,13 +76,15 @@ sign-in aside), `ANTHROPIC_CONFIG_DIR` (the folder of those profiles, whose acti
 count too), and the identity token (or its file) and rule of a workload’s federated
 sign-in (the rule names the account it acts as, and counts once the organization id is set
 too: [https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)). `ANTHROPIC_CUSTOM_HEADERS` is one
-of them because it is sent with every request and may hold a gateway’s key. Like
+of them because it is sent with every request and may hold a gateway’s key, and
+`ANTHROPIC_BASE_URL` because a gateway is part of how one account is set up: a home that
+needs one has it in the `env` of its `settings.json`. Like
 `CLAUDE_PROFILE` they travel only with the account they belong to: a line made from an environment
 whose home is another than the line’s unsets them, so a token exported for one account
 cannot run a session of another (#50). They are never written on a line (`ps` and
-tmux would show them): kept, they are left to the shell. `ANTHROPIC_BASE_URL`,
+tmux would show them): kept, they are left to the shell.
 `ANTHROPIC_FOUNDRY_RESOURCE` and the `CLAUDE_CODE_USE_*` switches are not among them:
-they name where requests go, not whose they are. So a line that leaves an account set
+they name a cloud, which has a sign-in of its own. So a line that leaves an account set
 up for Foundry still goes to Foundry, without that account’s key: Claude Code then
 signs in with the machine’s own Azure login, or fails. The same with Bedrock and AWS,
 whose general settings (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`) are left alone: a
