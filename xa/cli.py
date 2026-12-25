@@ -1278,7 +1278,8 @@ def archive_forensics_cmd(archive_id: str) -> None:
         "forensics": rec.forensics,
     }
     if rec.cwd and rec.claude_session_id:
-        path = cfs.transcript_path(rec.cwd, rec.claude_session_id)
+        home = Path(rec.claude_home or cfs.DEFAULT_CLAUDE_HOME)
+        path = cfs.transcript_path(rec.cwd, rec.claude_session_id, claude_home=home)
         if path is not None:
             out["transcript_forensics"] = _asdict(cfs.transcript_forensics(path))
             out["transcript_forensics"]["transcript_path"] = str(

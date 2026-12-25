@@ -234,14 +234,11 @@ def build_api(
         d["transcript_path"] = (
             str(d["transcript_path"]) if d["transcript_path"] else None
         )
-        # Apply a label/hidden overlay if present. Lookup order goes from
-        # most session-specific to least: archive id (= claude session id
-        # for transcript-only sessions) → claude_session_id → tmux_name.
-        # tmux names get reused, so they're last to avoid an old session's
-        # label leaking onto a new one of the same name.
+        # Apply a label/hidden overlay if present, by the session's own ids:
+        # its tmux name may have been another session's.
         ov = {}
         if overlay_map:
-            for key in (s.id, s.claude_session_id, s.tmux_name):
+            for key in (s.id, s.claude_session_id):
                 if key and key in overlay_map:
                     ov = overlay_map[key]
                     break
@@ -692,12 +689,16 @@ def build_api(
         # Try to find a matching Session (live or transcript-only). If
         # none, we still accept the request and record the overlay —
         # archive-only records are identified by their hex id.
+        # A tmux name goes first: it may be the start of another's session id.
+        rows = sess.list_sessions(state="live", limit=None, claude_home=claude_home)
+        s = next((r for r in rows if r.tmux_name == id), None)
         try:
-            s = _resolve_session(id)
+            s = s or _resolve_session(id)
         except LookupError as e:
             raise HTTPException(400, str(e))
 
-        keys_to_label: list[str] = [id]
+        # Under its own ids: its tmux name may be another session's later.
+        keys_to_label: list[str] = [] if s else [id]
         if s is not None:
             if s.state == "live" and s.tmux_name and label:
                 # Written first: a reconcile that ran between the two would find the new
@@ -723,8 +724,6 @@ def build_api(
                 keys_to_label.append(s.id)
             if s.claude_session_id and s.claude_session_id not in keys_to_label:
                 keys_to_label.append(s.claude_session_id)
-            if s.tmux_name and s.tmux_name not in keys_to_label:
-                keys_to_label.append(s.tmux_name)
 
         for key in keys_to_label:
             arch.append_label(events, id=key, label=label or None)
@@ -773,7 +772,9 @@ def build_api(
         out = _record_dict(rec)
         if rec.cwd and rec.claude_session_id:
             path = cfs.transcript_path(
-                rec.cwd, rec.claude_session_id, claude_home=claude_home
+                rec.cwd,
+                rec.claude_session_id,
+                claude_home=Path(rec.claude_home or claude_home),
             )
             if path is not None:
                 out["transcript_forensics"] = asdict(cfs.transcript_forensics(path))

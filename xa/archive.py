@@ -82,10 +82,12 @@ def append_created(
     tmux_server_pid: Optional[int] = None,
     tmux_session_id: Optional[str] = None,
     tmux_program: Optional[str] = None,
+    claude_home: Union[str, Path, None] = None,
 ) -> None:
     """Record a session that started. ``tmux_server_pid`` and ``tmux_session_id`` say which
     one it is (:class:`xa.tmux.TmuxSession`), whatever it is called later;
-    ``tmux_program`` is the name of that server's process."""
+    ``tmux_program`` is the name of that server's process. ``claude_home`` is the home of
+    the account it runs under, where its transcript is."""
     ev: dict = {
         "ts": time.time(),
         "event": "created",
@@ -101,6 +103,8 @@ def append_created(
         ev["tmux_session_id"] = tmux_session_id
         if tmux_program:
             ev["tmux_program"] = tmux_program
+    if claude_home is not None:
+        ev["claude_home"] = str(Path(claude_home).expanduser().resolve())
     if pane_log is not None:
         ev["pane_log"] = pane_log
     if resumed_from is not None:
@@ -175,9 +179,10 @@ def append_renamed(
 def append_label(events: st.JsonLinesStore, *, id: str, label: Optional[str]) -> None:
     """Set or clear a user-supplied display label for a session.
 
-    ``id`` can be an archive id, a tmux session name, or a
-    ``claude_session_id`` — whatever key the caller will use to look it
-    up later. Empty-string or ``None`` label clears any prior label.
+    ``id`` can be an archive id, a ``claude_session_id``, or the tmux name
+    of a running session that xa started: the label is then that session's,
+    not of a later one with that name. Empty-string or ``None`` label clears
+    any prior label.
     """
     events.append(
         {
@@ -393,36 +398,42 @@ def _index_alive(
     events: st.JsonLinesStore,
 ) -> dict[str, dict]:
     """Fold event stream into ``{id: {name, old_names, cwd, tmux_created_ts,
-    tmux_server_pid, tmux_session_id, tmux_program, claude_session_id}}`` for sessions that have a ``created`` event but no ``gone``
-    event yet.
+    tmux_server_pid, tmux_session_id, tmux_program, claude_home, claude_session_id}}`` for
+    sessions that have a ``created`` event but no ``gone`` event yet.
     """
     alive: dict[str, dict] = {}
     for ev in events:
-        sid = ev.get("id")
-        if not sid:
-            continue
-        kind = ev.get("event")
-        if kind == "created":
-            alive[sid] = {
-                "name": ev.get("name"),
-                "old_names": (),
-                "cwd": ev.get("cwd"),
-                "tmux_created_ts": ev.get("tmux_created_ts"),
-                "tmux_server_pid": ev.get("tmux_server_pid"),
-                "tmux_session_id": ev.get("tmux_session_id"),
-                "tmux_program": ev.get("tmux_program"),
-            }
-        elif kind == "url_acquired":
-            if sid in alive and ev.get("claude_session_id"):
-                alive[sid]["claude_session_id"] = ev["claude_session_id"]
-        elif kind == "renamed":
-            if sid in alive and ev.get("name"):
-                was = alive[sid]
-                was["old_names"] = (*was["old_names"], was["name"])
-                was["name"] = ev["name"]
-        elif kind == "gone":
-            alive.pop(sid, None)
+        _fold_alive(alive, ev)
     return alive
+
+
+def _fold_alive(alive: dict[str, dict], ev: dict) -> None:
+    """Bring ``alive`` (:func:`_index_alive`) up to date with the next event."""
+    sid = ev.get("id")
+    if not sid:
+        return
+    kind = ev.get("event")
+    if kind == "created":
+        alive[sid] = {
+            "name": ev.get("name"),
+            "old_names": (),
+            "cwd": ev.get("cwd"),
+            "tmux_created_ts": ev.get("tmux_created_ts"),
+            "tmux_server_pid": ev.get("tmux_server_pid"),
+            "tmux_session_id": ev.get("tmux_session_id"),
+            "tmux_program": ev.get("tmux_program"),
+            "claude_home": ev.get("claude_home"),
+        }
+    elif kind == "url_acquired":
+        if sid in alive and ev.get("claude_session_id"):
+            alive[sid]["claude_session_id"] = ev["claude_session_id"]
+    elif kind == "renamed":
+        if sid in alive and ev.get("name"):
+            was = alive[sid]
+            was["old_names"] = (*was["old_names"], was["name"])
+            was["name"] = ev["name"]
+    elif kind == "gone":
+        alive.pop(sid, None)
 
 
 def _same(meta: dict, live: tm.TmuxSession) -> bool:
@@ -513,6 +524,9 @@ def reconcile(
     asked is gone only once that server is. An empty list does not name its server, so
     ``empty_server_pid`` asks for one that says it has no session.
 
+    A session's transcript is read in the home it was recorded with; ``claude_home`` is for
+    one whose event names none.
+
     The pane logs of the sessions that ran until now are kept to their limit too
     (:func:`limit_pane_logs`).
     """
@@ -554,7 +568,8 @@ def reconcile(
         cwd = meta.get("cwd")
         cs_id = meta.get("claude_session_id")
         if cwd and cs_id:
-            path = cfs.transcript_path(cwd, cs_id, claude_home=claude_home)
+            home = Path(meta["claude_home"] or claude_home)
+            path = cfs.transcript_path(cwd, cs_id, claude_home=home)
             if path is not None:
                 try:
                     forensics = cfs.transcript_forensics(path)
@@ -627,28 +642,70 @@ class ArchiveRecord:
     forensics: Optional[dict]
     label: Optional[str] = None  # user-set display label overlay
     hidden: bool = False  # user-set "hide from default view"
+    claude_home: Optional[str] = None  # the home of the account it ran under
+
+
+#: Events about how a session is shown, whose id may be another key than an archive id.
+_OVERLAY_EVENTS = ("labeled", "hidden")
+
+#: The most seconds between two events that one request wrote.
+_ONE_REQUEST = 1.0
+
+
+def _repeats(previous: dict, ev: dict) -> bool:
+    """Whether ``ev`` gives the label that ``previous``, the event before it, gave to
+    another id in the same request."""
+    return (
+        previous.get("event") == ev.get("event") == "labeled"
+        and previous.get("id") != ev.get("id")
+        and previous.get("label") == ev.get("label")
+        and all(isinstance(e.get("ts"), (int, float)) for e in (previous, ev))
+        and abs(ev["ts"] - previous["ts"]) <= _ONE_REQUEST
+    )
 
 
 def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
     """Fold ``labeled`` / ``hidden`` events into ``{id: {label, hidden}}``.
 
     Later events win. Useful when rendering live sessions too — callers
-    look up by whatever id they know (archive id, claude_session_id,
-    tmux name) and apply the overlay if present.
+    look up by the archive id or the claude_session_id and apply the
+    overlay if present. An event whose id is a tmux name counts for the
+    session that had that name when it was written, unless it only repeats
+    the label given just before: up to 0.1.47 xa wrote each label under the
+    session's ids and then under its old tmux name. A label is of the
+    whole conversation: set by any of its ids, it is found under each.
+    Do not look up a tmux name: the next session may have it.
     """
-    out: dict[str, dict] = {}
+    changes: list[tuple[str, dict]] = []
+    claude_ids: dict[str, str] = {}
+    alive: dict[str, dict] = {}
+    before: dict = {}
     for ev in events:
+        _fold_alive(alive, ev)
+        previous, before = before, ev
         kind = ev.get("event")
         sid = ev.get("id")
         if not sid:
             continue
-        if kind == "labeled":
-            slot = out.setdefault(sid, {})
-            label = ev.get("label") or ""
-            slot["label"] = label if label else None
-        elif kind == "hidden":
-            slot = out.setdefault(sid, {})
-            slot["hidden"] = bool(ev.get("hidden"))
+        if kind == "url_acquired" and ev.get("claude_session_id"):
+            claude_ids[sid] = ev["claude_session_id"]
+        if kind in _OVERLAY_EVENTS:
+            named = next((a for a in reversed(alive) if alive[a]["name"] == sid), None)
+            # the copy follows a label under a session's id, never one under a name
+            by_name = any(m["name"] == previous.get("id") for m in alive.values())
+            if named and not by_name and _repeats(previous, ev):
+                continue
+            changes.append((named or sid, ev))
+    out: dict[str, dict] = {}
+    for key, ev in changes:
+        if ev["event"] == "hidden":
+            out.setdefault(key, {})["hidden"] = bool(ev.get("hidden"))
+        else:
+            key = claude_ids.get(key, key)
+            out.setdefault(key, {})["label"] = ev.get("label") or None
+    for archive_id, claude_id in claude_ids.items():
+        if "label" in out.get(claude_id, {}):
+            out.setdefault(archive_id, {})["label"] = out[claude_id]["label"]
     return out
 
 
@@ -657,7 +714,7 @@ def records(events: st.JsonLinesStore, panes: st.FileStore) -> list[ArchiveRecor
     by_id: dict[str, dict] = {}
     for ev in events:
         sid = ev.get("id")
-        if not sid:
+        if not sid or ev.get("event") in _OVERLAY_EVENTS:  # may be of no record here
             continue
         rec = by_id.setdefault(
             sid,
@@ -672,6 +729,7 @@ def records(events: st.JsonLinesStore, panes: st.FileStore) -> list[ArchiveRecor
                 "gone_reason": None,
                 "claude_session_id": None,
                 "forensics": None,
+                "claude_home": None,
             },
         )
         kind = ev.get("event")
@@ -679,6 +737,7 @@ def records(events: st.JsonLinesStore, panes: st.FileStore) -> list[ArchiveRecor
             rec["name"] = ev.get("name")
             rec["cwd"] = ev.get("cwd")
             rec["created"] = ev.get("ts")
+            rec["claude_home"] = ev.get("claude_home")
         elif kind == "renamed":
             rec["name"] = ev.get("name") or rec["name"]
         elif kind == "url_acquired":
@@ -699,12 +758,7 @@ def records(events: st.JsonLinesStore, panes: st.FileStore) -> list[ArchiveRecor
     out: list[ArchiveRecord] = []
     for rec in by_id.values():
         ov = overlay.get(rec["id"], {})
-        # Also honor an overlay keyed by the session's archive *name* —
-        # lets a "rename live" flow that didn't yet know the archive id
-        # survive a later lookup.
-        if rec["name"] and rec["name"] in overlay:
-            ov = {**overlay[rec["name"]], **ov}
-        # And by claude_session_id — so overlays set on a transcript id
+        # Also by claude_session_id — so overlays set on a transcript id
         # follow the session into its archive record.
         if rec["claude_session_id"] and rec["claude_session_id"] in overlay:
             ov = {**overlay[rec["claude_session_id"]], **ov}
@@ -723,6 +777,7 @@ def records(events: st.JsonLinesStore, panes: st.FileStore) -> list[ArchiveRecor
                 forensics=rec["forensics"],
                 label=ov.get("label"),
                 hidden=bool(ov.get("hidden", False)),
+                claude_home=rec["claude_home"],
             )
         )
     out.sort(key=lambda r: r.created or 0, reverse=True)

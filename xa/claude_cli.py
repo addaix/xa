@@ -600,7 +600,13 @@ def prepare_spawn(
     if ctx is not None:
         # the session runs by now: a log that cannot be written must not lose it
         with contextlib.suppress(OSError):
-            ctx.emit_created(name=name, cwd=cwd, pane_log=pane_log, tmux_bin=tmux_bin)
+            ctx.emit_created(
+                name=name,
+                cwd=cwd,
+                pane_log=pane_log,
+                tmux_bin=tmux_bin,
+                claude_home=claude_home,
+            )
         if pane_store is not None:  # a listing does this too, where there is one
             from xa.archive import limit_pane_logs  # local import to avoid cycle
 
@@ -775,7 +781,13 @@ class _ArchiveCtx:
     archive_id: str
 
     def emit_created(
-        self, *, name: str, cwd: str, pane_log: Optional[Path], tmux_bin: str
+        self,
+        *,
+        name: str,
+        cwd: str,
+        pane_log: Optional[Path],
+        tmux_bin: str,
+        claude_home: Optional[Path] = None,
     ) -> None:
         from xa import archive as arch  # local import to avoid cycle
 
@@ -794,6 +806,7 @@ class _ArchiveCtx:
             tmux_server_pid=server or None,
             tmux_session_id=pane.session_id if pane else None,
             tmux_program=cfs.process_name(server) if server else None,
+            claude_home=claude_home,
         )
 
     def emit_url_acquired(
