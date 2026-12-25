@@ -56,7 +56,7 @@ def start(tmp_path, stores, monkeypatch):
 
 
 @pytest.fixture
-def own_tmux(tmp_path, monkeypatch):
+def own_tmux(tmp_path):
     """A tmux server of the test's own, so that it can end."""
     binary = tmp_path / "tmux-of-its-own"
     binary.write_text(f'#!/bin/sh\nexec tmux -L xa-test-{uuid.uuid4().hex[:8]} "$@"\n')
@@ -174,7 +174,9 @@ def test_a_damaged_row_does_not_stop_the_others(stores, name):
 
 
 @needs_tmux
-@pytest.mark.parametrize("folder", ["it's $HOME; x", "#{pid} #S", "100%Y %1c"])
+@pytest.mark.parametrize(
+    "folder", ["it's $HOME; x", "#{pid} #S", "100%Y %1c", "#[b", "é\\\\~"]
+)
 @pytest.mark.parametrize("by_id", [True, False])
 def test_a_pane_is_logged_in_a_folder_of_any_name(own_tmux, tmp_path, folder, by_id):
     made = tm.new_session("work", command=_SAYS, binary=own_tmux)
@@ -185,6 +187,15 @@ def test_a_pane_is_logged_in_a_folder_of_any_name(own_tmux, tmp_path, folder, by
     else:
         tm.pipe_pane_to_file("work", path=log, binary=own_tmux)
     _logged(log, "from-the-pane")
+
+
+@needs_tmux
+def test_what_a_hook_of_the_person_prints_is_no_failure(own_tmux, tmp_path):
+    made = tm.new_session("work", command=_SAYS, binary=own_tmux)
+    hook = ["set-hook", "-g", "after-pipe-pane", "display-message -p hi"]
+    assert tm._run([own_tmux, *hook]).returncode == 0
+    tm.pipe_made_to_file(made, path=tmp_path / "a.log", binary=own_tmux)
+    _logged(tmp_path / "a.log", "from-the-pane")
 
 
 @needs_tmux
@@ -206,7 +217,7 @@ def test_a_later_server_with_the_same_ids_is_left_alone(own_tmux, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "name, ref", [("fix: login", "$7"), ("$0", "$7"), ("api.v1", "api.v1")]
+    "name, ref", [("fix: login", "$7"), ("$0", "$7"), ("", "$7"), ("api.v1", "api.v1")]
 )
 def test_a_session_is_reached_by_id_where_a_target_cannot_say_its_name(
     monkeypatch, name, ref
@@ -251,27 +262,78 @@ def test_an_old_name_is_found_as_tmux_wrote_it(stores):
     assert arch.reconcile(events, panes, [_live("v1_2")]) == []
 
 
-@pytest.mark.parametrize(
-    "damage",
-    [
-        {"name": ["x"]},
-        {"tmux_created_ts": "x"},
-        {"tmux_created_ts": float("nan")},
-        {"tmux_created_ts": {}},
-    ],
-)
-def test_other_damage_does_not_stop_the_others_either(stores, damage):
+def test_a_live_session_is_not_written_off_for_one_of_an_earlier_server(stores):
+    """After a reboot a server may have the pid again, and it numbers from $0."""
     events, panes = stores
-    row = {"event": "created", "id": "bad", "name": "another", "cwd": "/w"}
-    events.append({**row, **damage})
-    events.append({"event": "renamed", "id": "bad", "name": ["y"]})
-    events.append({**row, "id": "ended", "name": "work"})
+    _created(events, "over", "x", tmux_server_pid=77, tmux_session_id="$7")
+    _created(events, "live", "api.v1")
+    assert arch.reconcile(events, panes, [_live("api_v1")]) == []
+    assert "live" in arch.ids_of_live(events, _live("api_v1"))
+
+
+def test_a_record_with_a_time_is_found_beside_one_that_has_the_ids(stores):
+    events, panes = stores
+    _created(events, "older-xa", "work", tmux_created_ts=1000)
+    ids = dict(tmux_server_pid=77, tmux_session_id="$7", tmux_created_ts=1000)
+    _created(events, "by-ids", "work", **ids)
+    assert arch.reconcile(events, panes, [_live("work")]) == []
+    assert set(arch.ids_of_live(events, _live("work"))) == {"older-xa", "by-ids"}
+
+
+_READ = """id event name cwd claude_home url claude_session_id label reason forensics
+    tmux_session_id tmux_program ts death_ts tmux_created_ts tmux_server_pid""".split()
+_ANY = [
+    None,
+    True,
+    7,
+    -1,
+    1e400,
+    float("nan"),
+    10**400,
+    "x",
+    "",
+    [],
+    ["x"],
+    {},
+    {"a": 1},
+]
+
+
+@pytest.mark.parametrize("field", _READ)
+@pytest.mark.parametrize(
+    "kind", ["created", "renamed", "url_acquired", "labeled", "gone"]
+)
+def test_a_damaged_row_of_any_kind_does_not_stop_the_others(
+    stores, tmp_path, monkeypatch, kind, field
+):
+    events, panes = stores
+    ids = dict(tmux_server_pid=77, tmux_session_id="$9", tmux_created_ts=1000)
+    monkeypatch.setattr(arch, "_server_runs", lambda pid, **k: False)
+    for n, value in enumerate(_ANY):
+        row = {"id": f"bad{n}", "name": "another", "ts": 5.0, "cwd": "/w", **ids}
+        events.append({"event": "created", **row, "claude_session_id": "s"})
+        events.append({"event": kind, **row, field: value})
+    _created(events, "ended", "work", **ids)
+    arch.append_label(events, id="ended", label="mine")
     gone = arch.reconcile(events, panes, [_live("another")])
     assert "ended" in {event["id"] for event in gone}
     assert arch.ids_of_live(events, _live("work")) == []
+    assert arch.overlays(events)["ended"]["label"] == "mine"
+    assert "ended" in {r.id for r in arch.records(events, panes)}
 
 
-def test_the_table_shows_a_name_that_is_a_number():
+def test_the_table_of_the_archive_shows_the_others(stores, monkeypatch, capsys):
     from xa import cli
 
-    assert cli._truncate(7, 10) == "7"
+    events, panes = stores
+    events.append({"event": "created", "id": "bad", "name": 7, "ts": "x", "cwd": []})
+    _created(events, "good", "work")
+    for r in arch.records(events, panes):
+        assert cli._truncate(r.name, 10) in ("", "work")
+
+
+def test_a_live_session_whose_record_lost_its_server_is_kept(stores):
+    events, panes = stores
+    row = {"id": "a", "name": "work", "tmux_created_ts": 1000, "tmux_session_id": "$7"}
+    events.append({"event": "created", "tmux_server_pid": "x", **row})
+    assert arch.reconcile(events, panes, [_live("work")]) == []

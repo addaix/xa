@@ -16,8 +16,8 @@ Key gotchas encoded below:
 
 from __future__ import annotations
 
+import os
 import re
-import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -239,7 +239,7 @@ def ref_of(name: str, session_id: str) -> str:
     >>> ref_of('api.v1', '$3'), ref_of('fix: login', '$3'), ref_of('$0', '$3')
     ('api.v1', '$3', '$3')
     """
-    return session_id if ":" in name or name.startswith("$") else name
+    return session_id if not name or ":" in name or name.startswith("$") else name
 
 
 def names_for(name: str) -> tuple[str, ...]:
@@ -328,27 +328,44 @@ def pipe_made_to_file(
     pid, session_id = made
     target = session_target(session_id)
     pipe = f"pipe-pane -t {_tmux_word(target)} -o {_tmux_word(_append_to(path))}"
-    asked = [f"#{{==:#{{pid}},{pid}}}", pipe, "display-message -p another"]
+    asked = [f"#{{==:#{{pid}},{pid}}}", pipe, f"display-message -p {_ANOTHER_SERVER}"]
     out = _run([binary, "if-shell", "-F", *asked])
-    if out.returncode != 0 or out.stdout.strip():
-        why = out.stderr.strip() or "its server has ended"
-        raise RuntimeError(f"tmux pipe-pane failed: {why}")
+    if out.returncode != 0:
+        raise RuntimeError(f"tmux pipe-pane failed: {out.stderr.strip()}")
+    # a line of its own: a hook of the person's tmux may print too
+    if _ANOTHER_SERVER in out.stdout.splitlines():
+        raise RuntimeError("tmux pipe-pane failed: the session's server has ended")
+
+
+#: What tmux is told to say when it is not the server that was meant.
+_ANOTHER_SERVER = "xa-another-server"
 
 
 def _append_to(path: Path) -> str:
     """The shell command that ``pipe-pane`` runs to append to ``path``, which it makes."""
     path.touch(mode=0o600)  # a new one is its owner's: it holds what the session shows
-    # tmux expands "#{...}" and the "%Y" of a date in it
-    return f"cat >> {shlex.quote(str(path))}".replace("#", "##").replace("%", "%%")
+    return f"cat >> {_shell_path(path)}"
+
+
+def _shell_path(path: Path) -> str:
+    """``path`` as a word of a shell command that tmux reads first: tmux expands ``#`` and
+    ``%`` in it, each version in its way, so what is not plain is written by its number.
+
+    >>> print(_shell_path(Path('/a/b.log')), _shell_path(Path('/a#b')))
+    /a/b.log "$(printf '/a\\043b')"
+    """
+    raw = os.fsencode(path)
+    spelt = re.sub(rb"[^A-Za-z0-9_./-]", lambda c: b"\\%03o" % ord(c[0]), raw).decode()
+    return f"\"$(printf '{spelt}')\"" if "\\" in spelt else spelt
 
 
 def _tmux_word(text: str) -> str:
     """``text`` as one word of a tmux command, read by tmux as it is.
 
     >>> print(_tmux_word("it's $HOME"))
-    'it'\\''s $HOME'
+    'it'"'"'s $HOME'
     """
-    return "'" + text.replace("'", "'\\''") + "'"
+    return "'" + text.replace("'", "'\"'\"'") + "'"
 
 
 def pane_pids(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> list[int]:
