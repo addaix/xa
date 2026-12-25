@@ -761,11 +761,14 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
             + ": run claude in that folder to see what it says."
         )
     elif not url:
+        from xa import revive as rv  # local import: revive imports this module
+
         # One capture, once the wait is over — not a scrape every poll.
         attention, hint = diagnose_bridgeless(
             now, claude_pid=claude_pid, tmux_bin=pending.tmux_bin, **_with(panes)
         )
-        if asked or hint:  # a hint: there is something to do about it
+        # a first message may quote what the other verdicts go by
+        if asked or attention in rv.BLOCKED_ON_HUMAN | {rv.NO_CLAUDE}:
             warnings.append(
                 hint
                 or "Session created but no remote-control URL detected yet — try refreshing."

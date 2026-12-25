@@ -172,6 +172,19 @@ def test_one_whose_pane_outlives_it_is_reported_as_over(spawn, registers):
     assert run.result.attention == "no_claude" and "exited" in run.result.warning
 
 
+@pytest.mark.parametrize(
+    "shows",
+    [
+        "> fix the API error handling in client.py",
+        "> add retrying in the client",
+        "> what does 'ended or archived from another device' mean",
+    ],
+)
+def test_a_first_message_that_quotes_a_marker_is_no_trouble(spawn, shows):
+    result = spawn(shows=shows).result
+    assert (result.attention, result.warning) == (None, None)
+
+
 def test_a_pending_spawn_that_does_not_say_is_one_that_asks_for_a_link():
     fields = ccli.PendingSpawn.__dataclass_fields__
     assert fields["remote_control"].default is True
