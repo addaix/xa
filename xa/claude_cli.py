@@ -661,7 +661,7 @@ def prepare_spawn(
         if at_startup is not False:
             remote_control = None
             warnings.append(
-                "Installed claude does not advertise --settings, so xa cannot turn Remote "
+                "Installed claude is not seen to take --settings, so xa cannot turn Remote "
                 "Control off for this session: "
                 + (
                     'this host\'s "remoteControlAtStartup" setting turns it on.'
@@ -696,8 +696,8 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     reference: a tmux session name, an iTerm session id.
 
     A session that is to have no link is waited for until claude has said which session
-    it is, and :data:`UNASKED_LINK_SEC` more. A link that shows by then all the same is
-    reported, with a warning.
+    it is, and :data:`UNASKED_LINK_SEC` more. What shows by then is reported: a link all
+    the same, a prompt it is stuck at, its end. What comes later is not seen.
     """
     panes = pending.panes
     ref = pending.address.ref if pending.address is not None else pending.name
@@ -748,10 +748,11 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
     warnings = [pending.warning] if pending.warning else []
     attention: Optional[str] = None
     if url and not asked:
-        warnings.append(
-            "There is a remote-control URL though none was asked for: the settings of this "
-            "host may turn Remote Control on (managed ones outrank what xa passes)."
-        )
+        if pending.remote_control is False:  # else the first warning says it
+            warnings.append(
+                "There is a remote-control URL though none was asked for: the settings of "
+                "this host may turn Remote Control on (managed ones outrank what xa passes)."
+            )
     elif not url and now is None:
         before = "remote-control URL" if asked else None if running else "session id"
         warnings.append(
@@ -760,13 +761,11 @@ def complete_spawn(pending: PendingSpawn) -> SpawnResult:
             + ": run claude in that folder to see what it says."
         )
     elif not url:
-        from xa import revive as rv  # local import: revive imports this module
-
         # One capture, once the wait is over — not a scrape every poll.
         attention, hint = diagnose_bridgeless(
             now, claude_pid=claude_pid, tmux_bin=pending.tmux_bin, **_with(panes)
         )
-        if asked or attention in rv.BLOCKED_ON_HUMAN:
+        if asked or hint:  # a hint: there is something to do about it
             warnings.append(
                 hint
                 or "Session created but no remote-control URL detected yet — try refreshing."

@@ -32,11 +32,18 @@ class _Host:
     name = "fake"
 
     def __init__(
-        self, clock, *, registers=2.0, links=None, ends=None, shows="nothing here"
+        self,
+        clock,
+        *,
+        registers=2.0,
+        links=None,
+        ends=None,
+        exits=None,
+        shows="nothing here",
     ):
         self.clock, self.start = clock, clock.time()
         self.registers, self.links, self.ends = registers, links, ends
-        self.shows = shows
+        self.shows, self.exits = shows, exits
         self.command = None
 
     def _since(self, seconds):
@@ -50,7 +57,7 @@ class _Host:
         return None if self._since(self.ends) else address.ref
 
     def pane_pids(self, ref):
-        return [4242]
+        return [] if self._since(self.exits) else [4242]
 
     def capture(self, ref, *, lines=200):
         return self.shows
@@ -134,6 +141,7 @@ def test_a_claude_that_cannot_be_told_is_waited_for_and_reported(spawn, startup,
     run = spawn(flags=frozenset(), startup=startup, links=20.0)
     assert run.settings is None and says in run.result.warning
     assert run.result.url.endswith("/b1") and len(run.linked) == 1
+    assert "none was asked for" not in run.result.warning  # it is said already
     assert says in spawn(flags=frozenset(), startup=startup).result.warning
 
 
@@ -149,11 +157,24 @@ def test_a_claude_that_need_not_be_told_is_not_waited_for(spawn):
     [
         ("Please run /login", "needs_login"),
         ("Do you trust the files in this folder?", "needs_trust"),
+        ("Do you want to proceed?", "needs_human"),
     ],
 )
 def test_one_that_waits_for_a_person_is_reported(spawn, registers, shows, attention):
     run = spawn(registers=registers, shows=shows)
     assert run.result.attention == attention and run.result.warning
+
+
+@pytest.mark.parametrize("registers", [2.0, None])
+def test_one_whose_pane_outlives_it_is_reported_as_over(spawn, registers):
+    """As in an iTerm tab, or a tmux that keeps the panes of programs that ended."""
+    run = spawn(registers=registers, exits=4.0)
+    assert run.result.attention == "no_claude" and "exited" in run.result.warning
+
+
+def test_a_pending_spawn_that_does_not_say_is_one_that_asks_for_a_link():
+    fields = ccli.PendingSpawn.__dataclass_fields__
+    assert fields["remote_control"].default is True
 
 
 def test_one_that_never_says_which_session_it_is_is_waited_for(spawn):
@@ -182,6 +203,8 @@ def test_a_session_that_is_to_have_a_link_is_started_as_before(spawn):
     assert run.settings is None and "--remote-control" in run.args
     assert run.result.url.endswith("/b1") and run.result.warning is None
     assert "remote-control URL" in spawn(asked=True).result.warning
+    ended = spawn(asked=True, ends=3.0).result.warning
+    assert "ended before it had a remote-control URL" in ended
 
 
 def test_a_line_that_says_neither_leaves_it_to_the_host():
