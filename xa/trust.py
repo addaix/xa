@@ -53,7 +53,8 @@ def claude_config_path(
     The default account's file is ``~/.claude.json`` (beside ``~/.claude``); any other
     ``CLAUDE_CONFIG_DIR`` holds it inside (``<dir>/.claude.json``). The default home is
     the default one by whatever path it is given (:func:`xa.claude_env.same_home`), as it
-    is for the session that reads the file.
+    is for the session that reads the file. Raises ``RuntimeError`` or ``ValueError`` for a
+    path that names no folder ("~name" nobody has).
 
     >>> from pathlib import Path
     >>> claude_config_path(Path('/h/.claude'), default_home=Path('/h/.claude'))
@@ -62,6 +63,8 @@ def claude_config_path(
     PosixPath('/h/second/.claude.json')
     """
     home = Path(claude_home or cfs.default_claude_home()).expanduser()
+    if home.is_symlink():  # the folder it leads to may not be there yet
+        home = home.resolve()
     default = Path(default_home) if default_home else Path.home() / ".claude"
     return (default.parent if same_home(home, default) else home) / CONFIG_NAME
 

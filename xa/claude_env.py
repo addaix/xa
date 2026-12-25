@@ -415,7 +415,7 @@ def _resolved(home) -> Path:
 
 def same_home(home, other) -> bool:
     """Whether two paths name the home of one account: one folder, by whatever link, and
-    on a disk that does not tell letter case apart, in whatever case.
+    once it is there, on a disk that does not tell letter case apart, in whatever case.
 
     >>> same_home('/h/a', '/h/b/../a'), same_home('/h/a', '/h/b')
     (True, False)
@@ -424,9 +424,11 @@ def same_home(home, other) -> bool:
     if home == other:
         return True
     try:
-        return os.path.samefile(home, other)
+        a, b = os.stat(home), os.stat(other)
     except OSError:  # one is not there yet
         return False
+    # Windows has no number (0) for a folder it may not open: that says nothing
+    return bool(a.st_ino) and os.path.samestat(a, b)
 
 
 def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
