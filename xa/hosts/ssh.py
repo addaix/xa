@@ -20,9 +20,10 @@ import subprocess
 import time
 from dataclasses import replace
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Iterator, Optional, Sequence
 
 from xa import claude_cli as ccli
+from xa import claude_env as cenv
 from xa import claude_fs as cfs
 from xa import tmux as tm
 
@@ -31,6 +32,43 @@ from xa import tmux as tm
 SYNC_MARKER = ".xa-synced-at"
 
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "xa" / "remotes"
+
+
+#: Runs its arguments with ``CLAUDE_CONFIG_DIR`` as given, or unset when it is the default
+#: home, by whatever path leads to it.
+_EXEC_UNDER_HOME = (
+    f'{{ [ "${cenv.HOME_ENV_VAR}" = "$HOME/.claude" ] || '
+    f'[ "${cenv.HOME_ENV_VAR}" -ef "$HOME/.claude" ]; }} 2>/dev/null '
+    f'&& unset {cenv.HOME_ENV_VAR}; exec "$@"'
+)
+
+
+def _quoted(value: str, *, what: str) -> str:
+    """``value`` as one word for the login shell of a remote machine, whichever that is:
+    fish reads a backslash between quotes in its own way, so there may be none."""
+    if "\\" in value:
+        raise ValueError(f"{what} with a backslash cannot be sent over ssh: {value!r}")
+    return shlex.quote(value)
+
+
+def _remote_path(path: str, *, what: str) -> str:
+    """The folder ``path`` as one word of a remote command. It is a whole path, or starts
+    with ``~``, the ``HOME`` there: any other would depend on where the command runs.
+
+    >>> _remote_path('~/.claude/', what='x'), _remote_path('/h/my home', what='x')
+    ('"$HOME"/.claude', "'/h/my home'")
+    >>> _remote_path('.claude', what='remote_claude_home')
+    Traceback (most recent call last):
+    ...
+    ValueError: remote_claude_home must be a whole path or start with ~/, not '.claude'
+    """
+    head, _, rest = path.partition("/")
+    rest = rest.strip("/")
+    if head == "~":
+        return f'"$HOME"/{_quoted(rest, what=what)}' if rest else '"$HOME"'
+    if head or not path:
+        raise ValueError(f"{what} must be a whole path or start with ~/, not {path!r}")
+    return _quoted(f"/{rest}", what=what)
 
 
 class SSHHost:
@@ -46,8 +84,10 @@ class SSHHost:
     user:
         Optional SSH user for raw hosts.
     remote_claude_home:
-        Remote path to ``~/.claude/``. Defaults to ``~/.claude`` which
-        resolves relative to the SSH user's home on the remote side.
+        The remote account's home: where :meth:`sync` reads, and what the
+        sessions started there run under. Defaults to ``~/.claude`` which
+        resolves relative to the SSH user's home on the remote side. To
+        start sessions, a whole path or one that starts with ``~/``.
     cache_dir:
         Where to stage the rsync'd tree locally.
     stale_threshold_sec:
@@ -310,23 +350,55 @@ class SSHHost:
     # actions (SSH-dispatched)
     # ------------------------------------------------------------------ #
 
+    def _start(self, name: str, *, cwd: str, claude_args: Sequence[str] = ()) -> None:
+        """Run claude in ``cwd``, in a new tmux session of the remote machine, under
+        ``remote_claude_home``'s account.
+
+        What the session starts with is stated, whatever the environment of the tmux
+        server there: ``HOME`` is the login's, the account's home is
+        ``remote_claude_home``, and every session marker and credential variable is unset
+        (:mod:`xa.claude_env`), so claude has that home's own sign-in. The default
+        home is reached by leaving ``CLAUDE_CONFIG_DIR`` unset, which only the remote side
+        can decide.
+        """
+        if not re.match(r"^[A-Za-z0-9_.-]{1,48}$", name):
+            raise ValueError("invalid tmux session name")
+        unset = cenv.env_prefix(
+            {},
+            environ={},
+            markers=(*cenv.SESSION_VARS, cenv.XA_HOME_VAR),
+            credentials=cenv.CREDENTIAL_VARS,
+        )
+        home = _remote_path(self.remote_claude_home, what="remote_claude_home")
+        claude = " ".join(
+            _quoted(arg, what="an argument") for arg in (self.claude_bin, *claude_args)
+        )
+        line = (
+            f"cd {_remote_path(cwd, what='cwd')} && exec {shlex.join(unset)} "
+            f"{cenv.HOME_ENV_VAR}={home} sh -c {shlex.quote(_EXEC_UNDER_HOME)} sh {claude}"
+        )
+        # run by the shell tmux gives its panes, which it names in SHELL: one set in the
+        # person's tmux.conf may be what knows where claude is
+        remote_cmd = (
+            f"{shlex.quote(self.tmux_bin)} new-session -d -s {shlex.quote(name)} "
+            f'env HOME="$HOME" sh -c \'exec "$SHELL" -c "$1"\' sh {shlex.quote(line)}'
+        )
+        result = self._run(self._ssh_cmd(remote_cmd))
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr.strip())
+
     def spawn(self, name: str, *, cwd: str, **opts) -> ccli.SpawnResult:
-        """Spawn ``tmux new-session -d 's <name>' 'cd <cwd> && exec claude'`` over SSH.
+        """Start ``claude`` in ``cwd``, in a tmux session called ``name``, over SSH
+        (:meth:`_start`).
 
         URL detection is left to the caller's next :meth:`sync` + listing —
         we don't round-trip waiting for the bridge URL here (that would
         hold an SSH connection open for up to 2 minutes).
         """
-        if not re.match(r"^[A-Za-z0-9_.-]{1,48}$", name):
-            raise ValueError("invalid tmux session name")
-        remote_cmd = (
-            f"{shlex.quote(self.tmux_bin)} new-session -d "
-            f"-s {shlex.quote(name)} "
-            f"{shlex.quote(f'cd {shlex.quote(cwd)} && exec {shlex.quote(self.claude_bin)}')}"
-        )
-        result = self._run(self._ssh_cmd(remote_cmd))
-        if result.returncode != 0:
-            raise RuntimeError(f"ssh spawn failed: {result.stderr.strip()}")
+        try:
+            self._start(name, cwd=cwd)
+        except RuntimeError as e:
+            raise RuntimeError(f"ssh spawn failed: {e}") from None
         return ccli.SpawnResult(
             name=name,
             cwd=cwd,
@@ -340,16 +412,10 @@ class SSHHost:
 
     def resume(self, claude_session_id: str, *, cwd: str, **opts) -> ccli.SpawnResult:
         name = opts.get("name") or f"resumed-{claude_session_id[:8]}"
-        if not re.match(r"^[A-Za-z0-9_.-]{1,48}$", name):
-            raise ValueError("invalid tmux session name")
-        remote_cmd = (
-            f"{shlex.quote(self.tmux_bin)} new-session -d "
-            f"-s {shlex.quote(name)} "
-            f"{shlex.quote(f'cd {shlex.quote(cwd)} && exec {shlex.quote(self.claude_bin)} --resume {shlex.quote(claude_session_id)}')}"
-        )
-        result = self._run(self._ssh_cmd(remote_cmd))
-        if result.returncode != 0:
-            raise RuntimeError(f"ssh resume failed: {result.stderr.strip()}")
+        try:
+            self._start(name, cwd=cwd, claude_args=("--resume", claude_session_id))
+        except RuntimeError as e:
+            raise RuntimeError(f"ssh resume failed: {e}") from None
         return ccli.SpawnResult(
             name=name,
             cwd=cwd,
