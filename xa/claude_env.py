@@ -413,6 +413,11 @@ def _resolved(home) -> Path:
     return Path(home).expanduser().resolve()
 
 
+#: What Windows gives as the number of a folder that it may not open, or that has none of
+#: its own (64 and 128 bits): two such folders are not one.
+_NO_INODE = (0, 2**64 - 1, 2**128 - 1)
+
+
 def same_home(home, other) -> bool:
     """Whether two paths name the home of one account: one folder, by whatever link, and
     once it is there, on a disk that does not tell letter case apart, in whatever case.
@@ -427,8 +432,7 @@ def same_home(home, other) -> bool:
         a, b = os.stat(home), os.stat(other)
     except OSError:  # one is not there yet
         return False
-    # Windows has no number (0) for a folder it may not open: that says nothing
-    return bool(a.st_ino) and os.path.samestat(a, b)
+    return a.st_ino not in _NO_INODE and os.path.samestat(a, b)
 
 
 def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:

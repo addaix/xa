@@ -62,9 +62,8 @@ def claude_config_path(
     >>> claude_config_path(Path('/h/second'), default_home=Path('/h/.claude'))
     PosixPath('/h/second/.claude.json')
     """
-    home = Path(claude_home or cfs.default_claude_home()).expanduser()
-    if home.is_symlink():  # the folder it leads to may not be there yet
-        home = home.resolve()
+    # where links lead, as for the session: the folder may not be there yet
+    home = Path(claude_home or cfs.default_claude_home()).expanduser().resolve()
     default = Path(default_home) if default_home else Path.home() / ".claude"
     return (default.parent if same_home(home, default) else home) / CONFIG_NAME
 

@@ -73,10 +73,25 @@ def test_two_folders_that_differ_in_letter_case_are_two_accounts(user):
     assert not cenv.child_env(mine, home=user / "Second").keys() & TOKEN.keys()
 
 
-def test_two_folders_the_system_has_no_number_for_are_not_one(user, monkeypatch):
-    nothing = os.stat_result([0o40000] + [0] * 9)
-    monkeypatch.setattr(os, "stat", lambda path, **k: nothing)
-    assert not cenv.same_home(user / "second", user / ".claude")
+@pytest.mark.parametrize("number", [0, 2**64 - 1, 2**128 - 1])
+def test_two_folders_the_system_has_no_number_for_are_not_one(
+    user, monkeypatch, number
+):
+    nothing = SimpleNamespace(st_mode=0o40000, st_ino=number, st_dev=1)
+    with monkeypatch.context() as m:
+        m.setattr(os, "stat", lambda path, **k: nothing)
+        same = cenv.same_home(user / "second", user / ".claude")
+    assert not same
+
+
+def test_two_folders_of_one_number_on_two_disks_are_not_one(user, monkeypatch):
+    disk = {user / "second": 1, user / ".claude": 2}
+    with monkeypatch.context() as m:
+        m.setattr(
+            os, "stat", lambda p, **k: SimpleNamespace(st_ino=7, st_dev=disk[Path(p)])
+        )
+        same = cenv.same_home(user / "second", user / ".claude")
+    assert not same
 
 
 def test_a_home_that_is_not_there_yet_is_no_other(user):
@@ -101,10 +116,11 @@ def test_the_trust_answer_goes_where_the_session_reads_it(user):
 
 @links
 def test_the_trust_answer_with_a_default_home_that_is_a_link(user):
-    (user / "disk").mkdir()
+    disk = user / "far" / "disk"
+    disk.mkdir(parents=True)
     (user / ".claude").rmdir()
-    (user / ".claude").symlink_to(user / "disk")
-    for home in (user / "disk", user / ".claude"):
+    (user / ".claude").symlink_to(disk)
+    for home in (disk, user / ".claude"):
         assert trust.claude_config_path(home) == user / ".claude.json"
 
 
@@ -115,8 +131,25 @@ def test_the_trust_answer_of_a_second_home(user):
 @links
 def test_the_trust_answer_of_a_home_whose_folder_is_not_there_yet(user):
     (user / "link").symlink_to(user / "new")
-    assert trust.preseed_trust(user, claude_home=user / "link")
+    for home in ("link", "link/sub"):
+        assert trust.preseed_trust(user, claude_home=user / home)
+        assert cenv.child_env({}, home=user / home)["CLAUDE_CONFIG_DIR"] == str(
+            (user / home).resolve()
+        )
     assert (user / "new" / ".claude.json").is_file()
+    assert (user / "new" / "sub" / ".claude.json").is_file()
+
+
+def test_a_home_that_cannot_be_read_is_an_error_of_the_trust_answer(user):
+    """Which the command line prints; a name this long is refused by every system."""
+    with pytest.raises(trust.TrustConfigError):
+        trust.preseed_trust(user, claude_home=user / ("x" * 300))
+
+
+def test_the_model_of_a_home_is_read_whatever_way_it_is_given(user):
+    (user / "second" / "settings.json").write_text('{"model": "sonnet"}')
+    assert cfs.account_default_model(claude_home="~/second") == "sonnet"
+    assert cfs.account_default_model(claude_home="~nobody-here/x") is None
 
 
 @pytest.mark.parametrize("given", [None, "{}/second", "~/second"])
