@@ -24,6 +24,7 @@ def _home(tmp_path):
 
 def test_live_records_keep_only_live_pids(tmp_path):
     home = _home(tmp_path)
+    (home / "sessions" / "111.txt").write_text("no record")
     found = list(live_records(home, is_alive=lambda pid: pid == 111))
     assert [r.record.name for r in found] == ["111.json"]
     assert found[0].transcript == home / "projects" / "-w" / "live-a.jsonl"
