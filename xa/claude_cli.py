@@ -176,6 +176,11 @@ def refuse_subcommand_prompt(prompt: Optional[str], *, commands: Iterable[str]) 
         )
 
 
+def without_remote_control(pid: Optional[int]) -> bool:
+    """Whether the claude ``pid`` was started with :data:`NO_REMOTE_CONTROL`."""
+    return isinstance(pid, int) and NO_REMOTE_CONTROL in cfs.process_command(pid)
+
+
 def _claude_argv(
     claude_bin: str,
     *,

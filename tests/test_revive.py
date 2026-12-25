@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from xa import claude_cli as ccli
 from xa import revive as rv
 from xa import store as st
 from xa import tmux as tm
@@ -661,3 +662,66 @@ def test_check_reports_why_a_pane_would_not_be_typed_into():
 
 def test_check_tolerates_a_corrupt_streak_file():
     assert rv.check(panes=panes_from({"a:@1.%1": "/rc failed"}), store={"streaks": b"not json"}).quiet
+
+
+# --------------------------------------------------------------------------- #
+# a session without Remote Control, and what the person typed
+# --------------------------------------------------------------------------- #
+
+
+def _command_of(monkeypatch, *argv):
+    monkeypatch.setattr(ccli.cfs, "_process_argv", lambda pid, **k: list(argv))
+
+
+@pytest.mark.parametrize("asked", [True, False])
+def test_a_session_that_was_to_have_no_link_has_not_dropped(tmp_path, monkeypatch, asked):
+    """Told by the command line that ``xa spawn --no-remote-control`` gives it."""
+    argv, _ = ccli._claude_argv(
+        "claude", supported=ccli.ALL_FLAGS, no_remote_control=asked
+    )
+    _command_of(monkeypatch, *argv)
+    (tmp_path / "sessions").mkdir()
+    (tmp_path / "sessions" / "42.json").write_text(
+        json.dumps({"pid": 42, "sessionId": "s", "tmux": "w:@1.%1", "status": "idle"})
+    )
+    refs = list(rv.local_panes(claude_home=tmp_path))
+    sent = []
+    for screen in ("all quiet", "Remote Control disconnected"):
+        actions = rv.revive(
+            panes=panes_from({"w:@1.%1": screen}, refs), apply=True,
+            rate_guard=rv.RateGuard(store={}, clock=lambda: 0.0),
+            send=lambda t, *k: sent.append(screen),
+        )  # fmt: skip
+        assert actions[0].sent is (not asked or screen != "all quiet")
+    # one that had a link later, and lost it, says so in words
+    assert sent == (["Remote Control disconnected"] if asked else ["all quiet", screen])
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "why does it say run /login?",
+        "it says\n  Esc to cancel\n  and then stops",
+        "do you trust the files in this folder?",
+    ],
+)
+def test_what_the_person_typed_is_no_state_of_the_pane(typed):
+    for glyph in ("\u276f ", "\u276f\u00a0", "> "):
+        screen = f"{glyph}{typed}\n\n\u25cf Let me look.\n\n\u276f \n   /rc"
+        assert rv.classify(probe(screen)) == rv.CONNECTED
+        assert rv.classify(probe(screen.replace("/rc", ""))) == rv.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "screen, verdict",
+    [
+        ("\u276f hi\n  \u23bf  Please run /login", rv.NEEDS_LOGIN),
+        ("Allow?\n\u276f 1. Yes\n  2. No\n\n Esc to cancel", rv.NEEDS_HUMAN),
+        ("\u276f 1. Yes, I trust this folder\n  2. No, exit", rv.NEEDS_TRUST),
+        ("/rc failed\n\u276f \n  Esc to cancel", rv.NEEDS_HUMAN),
+        ("\u276f half a line\n  /rc reconnecting", rv.RECONNECTING),
+        ("\u276f hi\n\n Do you want to proceed?\n \u276f 1. Yes", rv.NEEDS_HUMAN),
+    ],
+)
+def test_what_claude_shows_beside_a_message_is_still_read(screen, verdict):
+    assert rv.classify(probe(screen)) == verdict

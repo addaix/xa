@@ -45,7 +45,9 @@ class TmuxSession:
 class TmuxPane:
     """Minimal view of one tmux pane, from ``list-panes -a``."""
 
-    target: str  # "session:@window.%pane"
+    target: (
+        str  # "session:@window.%pane", the session by its name or tmux's id (ref_of)
+    )
     pid: int
     current_command: str
     current_path: str
@@ -252,6 +254,24 @@ def names_for(name: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys((name, re.sub("[.:]", "_", name))))
 
 
+def rewrites_names(*, binary: str = DEFAULT_TMUX_BIN) -> bool:
+    """Whether the tmux that answers writes ``_`` for ``.`` and ``:`` in a session's name
+    (up to 3.6 it does): only then is ``api_v1`` the session that ``api.v1`` names, and not
+    another one. ``False`` when it does not say a version."""
+    out = _run([binary, "display-message", "-p", "#{version}"])
+    version = re.match(r"(\d+)\.(\d+)", out.stdout.strip())
+    return bool(version) and (int(version[1]), int(version[2])) < (3, 7)
+
+
+def find_session(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> Optional[TmuxSession]:
+    """The live session called ``name``, or the one this tmux made of that name."""
+    live = {s.name: s for s in list_sessions(binary=binary)}
+    if name in live:
+        return live[name]
+    made = next((live[n] for n in names_for(name) if n in live), None)
+    return made if made and rewrites_names(binary=binary) else None
+
+
 def kill_session(name: str, *, binary: str = DEFAULT_TMUX_BIN) -> None:
     out = _run([binary, "kill-session", "-t", session_target(name)])
     if out.returncode != 0:
@@ -396,10 +416,11 @@ def list_panes(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxPane]:
     """Every pane on the server, or ``[]`` when no server is running.
 
     ``target`` is the full pane ref, the same shape claude records in its
-    ephemeral session file, so the two views join without parsing.
+    ephemeral session file, so the two views join without parsing. A session whose name no
+    target can say has tmux's own id there (:func:`ref_of`).
     """
     fmt = (
-        "#{session_name}:#{window_id}.#{pane_id}|#{pane_pid}"
+        "#{session_id}|#{session_name}:#{window_id}.#{pane_id}|#{pane_pid}"
         "|#{pane_current_command}|#{pane_current_path}"
     )
     out = _run([binary, *_UTF8, "list-panes", "-a", "-F", fmt])
@@ -407,14 +428,15 @@ def list_panes(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxPane]:
         return []
     panes: list[TmuxPane] = []
     for line in out.stdout.splitlines():
-        parts = line.split("|", 3)
-        if len(parts) < 4:
+        parts = line.split("|", 4)
+        if len(parts) < 5:
             continue
-        target, pid, command, path = parts
+        session_id, target, pid, command, path = parts
+        name, _, pane = target.rpartition(":")
         try:
             panes.append(
                 TmuxPane(
-                    target=target,
+                    target=f"{ref_of(name, session_id)}:{pane}",
                     pid=int(pid),
                     current_command=command,
                     current_path=path,

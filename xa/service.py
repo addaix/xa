@@ -275,6 +275,16 @@ def build_api(
             return None
         return sess.get_session(cs_id, claude_home=claude_home)
 
+    def _archive_id(key: str) -> str:
+        """The archive record with the id ``key``, or the last one of that tmux name."""
+        recs = arch.records(events, panes)  # the last one first
+        by_id = (r.id for r in recs if key in (r.id, r.claude_session_id))
+        by_name = (r.id for r in recs if r.name and key in tm.names_for(r.name))
+        found = next(by_id, None) or next(by_name, None)
+        if found is None:
+            raise HTTPException(404, f"No session matching '{key}'")
+        return found
+
     def _generate_name() -> str:
         existing = {t.name for t in tm.list_sessions()}
         for _ in range(50):
@@ -322,8 +332,7 @@ def build_api(
         for label, value in (("model", req.model), ("effort", req.effort)):
             if value and not _OPT_VALUE_RE.match(value):
                 raise HTTPException(400, f"Invalid {label} value: {value!r}")
-        existing = {t.name for t in tm.list_sessions()}
-        if name in existing:
+        if tm.find_session(name):
             raise HTTPException(409, f"Session '{name}' already exists")
         cwd = req.cwd or str(Path.home())
         if not Path(cwd).is_dir():
@@ -403,9 +412,8 @@ def build_api(
                 raise HTTPException(500, str(e))
             return {"killed": target}
 
-        existing = {t.name for t in tm.list_sessions()}
-        if name in existing:
-            return _tmux_kill(name)
+        if named := tm.find_session(name):
+            return _tmux_kill(named.name)
         # Not a raw tmux name — resolve like /info does (claude session id,
         # full or prefix, or archive id) and kill whatever backs it.
         try:
@@ -425,11 +433,7 @@ def build_api(
             # this claude (single pane, claude verified in it) — a claude
             # living in one window of a shared workspace must not take
             # the workspace down with it.
-            if (
-                s.tmux_name
-                and s.tmux_name in existing
-                and ccli.tmux_session_dedicated_to(s.tmux_name, s.live_pid)
-            ):
+            if s.tmux_name and ccli.tmux_session_dedicated_to(s.tmux_name, s.live_pid):
                 return _tmux_kill(s.tmux_name)
             # Otherwise signal exactly the one claude — identity-verified
             # so a recycled pid can never direct a kill at a bystander.
@@ -675,7 +679,9 @@ def build_api(
     ) -> dict:
         """Set (or clear) a display label for a session.
 
-        Accepts any of: tmux session name, archive id, claude session id.
+        Accepts any of: tmux session name, archive id, claude session id. The tmux name
+        of an ended session is that of the last one xa started with it; an ``id`` that is
+        none of these is a 404.
         For a live session, also renames the tmux session so lookups by
         the new name work natively. For archived / transcript-only
         sessions, the label is kept as an overlay only.
@@ -686,19 +692,21 @@ def build_api(
                 400, f"Label must match [A-Za-z0-9_.-]{{1,{tm.NAME_MAX_CHARS}}}"
             )
 
-        # Try to find a matching Session (live or transcript-only). If
-        # none, we still accept the request and record the overlay —
-        # archive-only records are identified by their hex id.
-        # A tmux name goes first: it may be the start of another's session id.
+        # A tmux name goes first: it may be the start of another's session id. A live one
+        # that no listed session has yet is labeled as it is.
+        named = tm.find_session(id)
+        names = {id, tm.ref_of(named.name, named.session_id)} if named else {id}
         rows = sess.list_sessions(state="live", limit=None, claude_home=claude_home)
-        s = next((r for r in rows if r.tmux_name == id), None)
+        s = next((r for r in rows if r.tmux_name in names), None)
         try:
-            s = s or _resolve_session(id)
+            s = s or (None if named else _resolve_session(id))
         except LookupError as e:
             raise HTTPException(400, str(e))
 
         # Under its own ids: its tmux name may be another session's later.
-        keys_to_label: list[str] = [] if s else [id]
+        keys_to_label: list[str] = []
+        if s is None:
+            keys_to_label = [named.name if named else _archive_id(id)]
         if s is not None:
             if s.state == "live" and s.tmux_name and label:
                 # Written first: a reconcile that ran between the two would find the new
@@ -706,18 +714,18 @@ def build_api(
                 known = tm.known_sessions()
                 if known is None:
                     raise HTTPException(503, "tmux did not answer; nothing was renamed")
-                live = {t.name: t for t in known}.get(s.tmux_name)
+                is_it = lambda t: s.tmux_name in (t.name, t.session_id)  # noqa: E731
+                live = next(filter(is_it, known), None)
+                old = live.name if live else s.tmux_name
                 archive_ids = arch.ids_of_live(events, live) if live else []
                 for archive_id in archive_ids:
-                    arch.append_renamed(
-                        events, id=archive_id, old_name=s.tmux_name, name=label
-                    )
+                    arch.append_renamed(events, id=archive_id, old_name=old, name=label)
                 try:
                     tm.rename_session(s.tmux_name, label)
                 except RuntimeError as e:
                     for archive_id in archive_ids:
                         arch.append_renamed(
-                            events, id=archive_id, old_name=label, name=s.tmux_name
+                            events, id=archive_id, old_name=label, name=old
                         )
                     raise HTTPException(500, f"tmux rename failed: {e}")
             if s.id not in keys_to_label:

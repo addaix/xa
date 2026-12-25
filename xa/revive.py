@@ -159,6 +159,9 @@ class PaneRef:
     status: Optional[str] = None
     #: When the recorded process started, as its session file says it (``procStart``).
     proc_start: Optional[str] = None
+    #: Started with Remote Control turned off (``xa spawn --no-remote-control``): to have
+    #: no link is then as it was asked, and not a drop.
+    no_remote_control: bool = False
 
 
 @dataclass(frozen=True)
@@ -289,9 +292,14 @@ def _bridge_down(probe: Probe) -> bool:
     costs the user something: the pill can be missed (a redraw, an unusual
     width) and reconnecting a healthy session opens a modal menu in it,
     while the session file is written by the session itself and cannot be
-    read at all for a claude too old to write one.
+    read at all for a claude too old to write one. A session that was to have no
+    Remote Control has not dropped; one that then had it says so in words.
     """
-    return probe.ref.bridge_session_id is None and not _pill_present(probe)
+    return (
+        not probe.ref.no_remote_control
+        and probe.ref.bridge_session_id is None
+        and not _pill_present(probe)
+    )
 
 
 def _no_claude(probe: Probe) -> bool:
@@ -337,6 +345,27 @@ DEFAULT_RULES: tuple[Rule, ...] = (
 )
 
 
+#: What the person typed: the line of the prompt glyph, when it is not empty, and those its
+#: text wraps to. Not an option of a dialog (``❯ 1. Yes``), nor what claude writes under a
+#: message (``⎿``), nor the ``/rc`` of the footer.
+_TYPED = re.compile(
+    "(?m)^(?:\u276f|>)[\u00a0 ](?!\\d+\\.)[^\\n]*\\S[^\\n]*"
+    "(?:\\n {2,}(?![\u23bf\u276f\\d]|/rc(?: \\w+)?\\s*$)\\S[^\\n]*)*"
+)
+
+
+def _said_by_claude(probe: Probe) -> Probe:
+    r"""``probe`` without what the person typed, which may quote any of the phrases.
+
+    >>> screen = '❯ why does it say run /login,\n  or esc to cancel?\n\n● because'
+    >>> _said_by_claude(Probe(text=screen)).text
+    '❯\n\n● because'
+    >>> _said_by_claude(Probe(text='❯ hi\n  ⎿  please run /login')).text
+    '❯\n  ⎿  please run /login'
+    """
+    return replace(probe, text=_TYPED.sub("\u276f", probe.text))
+
+
 def classify(probe: Probe, *, rules: Sequence[Rule] = DEFAULT_RULES) -> str:
     r"""Return the verdict for ``probe``. Pure — no I/O, no tmux, no clock.
 
@@ -369,7 +398,13 @@ def classify(probe: Probe, *, rules: Sequence[Rule] = DEFAULT_RULES) -> str:
 
     >>> classify(Probe(text='just some conversation\n  /rc', ref=live))
     'connected'
+
+    What the person typed says nothing of the pane, whatever it quotes:
+
+    >>> classify(Probe(text='❯ it told me to run /login\n  /rc', ref=live))
+    'connected'
     """
+    probe = _said_by_claude(probe)
     for verdict, predicate in rules:
         if predicate(probe):
             return verdict
@@ -438,6 +473,7 @@ def evidence_for(
     >>> evidence_for(Probe(text='/rc failed', ref=ref), 'reconnectable')
     '/rc failed'
     """
+    probe = _said_by_claude(probe)
     for rule_verdict, predicate in rules:
         if rule_verdict != verdict or not predicate(probe):
             continue
@@ -475,6 +511,7 @@ def local_panes(*, claude_home: Path = cfs.DEFAULT_CLAUDE_HOME) -> Iterator[Pane
             name=eph.get("name"),
             status=eph.get("status"),
             proc_start=eph.get("procStart"),
+            no_remote_control=ccli.without_remote_control(eph.get("pid")),
         )
 
 

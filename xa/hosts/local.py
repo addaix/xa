@@ -68,7 +68,7 @@ class LocalHost:
         from xa.sessions import Session, _session_from_transcript_meta
 
         live_by_cs_id: dict[str, dict] = {}
-        tmux_by_pid: dict[int, tm.TmuxSession] = {}
+        tmux_by_pid: dict[int, str] = {}  # what reaches the session (tm.ref_of)
         find_pane = tm.pane_finder(binary=self.tmux_bin) if include_live else None
         if include_live:
             for eph in cfs.iter_ephemeral_sessions(claude_home=self.claude_home):
@@ -79,9 +79,10 @@ class LocalHost:
                 if cs and self.alive_predicate(eph):
                     live_by_cs_id[cs] = eph
             for t in tm.list_sessions(binary=self.tmux_bin):
-                pid = ccli.find_claude_pid(t.name, tmux_bin=self.tmux_bin)
+                ref = tm.ref_of(t.name, t.session_id)
+                pid = ccli.find_claude_pid(ref, tmux_bin=self.tmux_bin)
                 if pid is not None:
-                    tmux_by_pid[pid] = t
+                    tmux_by_pid[pid] = ref
 
         def _tmux_target_for(eph: dict) -> tuple[Optional[str], Optional[str]]:
             """Return ``(tmux_name, tmux_pane)`` for an ephemeral session.
@@ -99,8 +100,7 @@ class LocalHost:
             if isinstance(pane_ref, str) and ":" in pane_ref:
                 now = find_pane(pid, pane_ref)
                 return (now.rpartition(":")[0] or None, now) if now else (None, None)
-            tmux_row = tmux_by_pid.get(pid)
-            return (tmux_row.name if tmux_row else None), None
+            return tmux_by_pid.get(pid), None
 
         def _attention_for(
             eph: dict, tmux_name: Optional[str], tmux_pane: Optional[str]

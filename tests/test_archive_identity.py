@@ -429,3 +429,34 @@ def test_a_line_that_is_not_utf8_is_skipped(stores):
         f.write(b"\xff\xfe\n")
     events.append({"id": "\u00e9"})
     assert [e["id"] for e in events] == ["a", "\u00e9"]
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        {"tmux_server_pid": 77, "tmux_session_id": "seven"},
+        {"tmux_server_pid": 77},
+        {"tmux_server_pid": -77, "tmux_session_id": "$7"},
+        {"tmux_server_pid": 7.5, "tmux_session_id": "$7"},
+        {"tmux_server_pid": -77},
+    ],
+)
+def test_a_damaged_record_of_a_renamed_session_ends_with_its_server_only(
+    tmp_path, monkeypatch, ids
+):
+    """Which session it is cannot be told, so it may be the one that has another name now."""
+    events = st.JsonLinesStore(tmp_path / "events.jsonl")
+    panes = st.FileStore(tmp_path / "panes", suffix=".log")
+    events.append(
+        {"event": "created", "id": "a", "name": "old", "ts": 1.0, "tmux_created_ts": 1000}
+        | ids
+    )
+    now = tm.TmuxSession("new", 1000, 1000, False, server_pid=77, session_id="$7")
+    asked = []
+    monkeypatch.setattr(arch, "_server_runs", lambda pid, **k: asked.append(pid) or True)
+    assert arch.reconcile(events, panes, [now]) == []
+    if ids["tmux_server_pid"] == 77:
+        monkeypatch.setattr(arch, "_server_runs", lambda pid, **k: False)
+        assert [e["id"] for e in arch.reconcile(events, panes, [now])] == ["a"]
+    else:
+        assert asked == []  # that is no pid to ask about

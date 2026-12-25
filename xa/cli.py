@@ -947,10 +947,9 @@ def kill_cmd(session_id: str) -> None:
     hosts = _configured_hosts()
     # Try as a tmux session name first (direct short-circuit).
     tmux_bin = getattr(_local_host(hosts), "tmux_bin", None) or tm.DEFAULT_TMUX_BIN
-    live_names = {t.name for t in tm.list_sessions(binary=tmux_bin)}
-    if session_id in live_names:
-        tm.kill_session(session_id, binary=tmux_bin)
-        print(f"killed: {session_id}")
+    if named := tm.find_session(session_id, binary=tmux_bin):
+        tm.kill_session(tm.ref_of(named.name, named.session_id), binary=tmux_bin)
+        print(f"killed: {named.name}")
         return
     _kill(session_id, hosts)
 

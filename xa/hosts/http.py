@@ -34,6 +34,13 @@ AuthKind = Literal["basic", "bearer", None]
 _START_TIMEOUT = 150.0
 
 
+def _needs_link(opts: dict) -> None:
+    if opts.get("auto_remote_control") is False:
+        raise ValueError(
+            "another xa server cannot be asked to start a session without Remote Control"
+        )
+
+
 class HTTPHost:
     """Client for a remote ``xa serve`` instance."""
 
@@ -180,6 +187,7 @@ class HTTPHost:
         # ``wait: true`` keeps the synchronous contract this method
         # promises (URL in the return value) now that the server defaults
         # to async creation.
+        _needs_link(opts)
         body = self._request(
             "POST",
             "/sessions",
@@ -208,6 +216,7 @@ class HTTPHost:
     def resume(self, claude_session_id: str, *, cwd: str, **opts) -> SpawnResult:
         # The remote API resumes by the ``id`` field exposed on
         # /sessions. Pass the Claude session UUID directly.
+        _needs_link(opts)
         body = self._request(
             "POST",
             f"/sessions/{claude_session_id}/resume",
