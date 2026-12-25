@@ -131,15 +131,52 @@ def test_nothing_is_pruned_while_a_live_record_does_not_say_its_session(
     assert not kept.exists()
 
 
+def test_nothing_is_pruned_from_a_home_whose_registry_is_not_there(tmp_path, monkeypatch):
+    """That no session is listed does not say that none is live."""
+    home = _home(tmp_path)
+    commands = lambda **k: push_commands(  # noqa: E731
+        list(live_records(home, is_alive=lambda pid: False)),
+        home=home, target="hub", dest="d", staging=tmp_path / "stage", **k,
+    )  # fmt: skip
+    pruned = lambda: any("-delete" in argv[-1] for argv in commands())  # noqa: E731
+    assert pruned()
+    with pytest.raises(ValueError, match="keep_days"):
+        commands(keep_days=-1)
+
+    def refused(path):
+        raise PermissionError(path)
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "listdir", refused)
+        with pytest.raises(PermissionError):
+            commands()
+    (home / "sessions").rename(home / "elsewhere")
+    assert not pruned()
+
+
+def test_a_record_that_goes_while_the_folder_is_read_is_an_ended_session(tmp_path):
+    home = _home(tmp_path)
+
+    def ends(pid):
+        (home / "sessions" / f"{pid}.json").unlink()
+        return True
+
+    assert list(live_records(home, is_alive=ends)) == []
+
+
 def test_the_prune_names_each_live_transcript_as_one_word(tmp_path):
     home = _home(tmp_path)
-    odd = "a'b $(c)*[d]?"
+    odd = "a'b $(c)*[d]?\\e"
+    odd_file = home / "projects" / "-w" / f"{odd}.jsonl"
+    if os.name != "nt":  # which has no such file names
+        odd_file.write_text("{}\n")
     (home / "sessions" / "333.json").write_text(json.dumps({"sessionId": odd}))
     records = list(live_records(home, is_alive=lambda pid: pid in (111, 333)))
+    assert [r.transcript for r in records][1] == (odd_file if os.name != "nt" else None)
     *_, (_, _, prune) = push_commands(
         records, home=home, target="hub", dest="d", staging=tmp_path / "stage", keep_days=3
     )
     words = shlex.split(prune.removesuffix(" 2>/dev/null; true"))
     assert words == ["find", "d/projects", "-name", "*.jsonl", "-mtime", "+3"] + [
-        "!", "-name", r"a'b $(c)\*\[d]\?.jsonl", "!", "-name", "live-a.jsonl", "-delete"
+        "!", "-name", r"a'b $(c)\*\[d]\?\\e.jsonl", "!", "-name", "live-a.jsonl", "-delete"
     ]  # fmt: skip
