@@ -331,7 +331,7 @@ xa pick
 | `xa serve …` | Run the HTTP service (secure-by-default) |
 | `xa gen-secret` | Cryptographically strong random hex string |
 
-`xa info`, `xa resume` and `xa kill` find a session on every configured host, this machine first (a start of an id shorter than the 8 characters of `xa list` is compared with all of them). On an SSH host `xa kill` first has that machine check that the process is still the session's claude, then ends the process: a pane that ran only it closes, a shell it was typed in stays. Another xa server ends the session by its id, and refuses when it runs with `--captcha`.
+`xa info`, `xa resume` and `xa kill` find a session on every configured host, this machine first (a start of an id shorter than the 8 characters of `xa list` is compared with all of them). On an SSH host `xa kill` first has that machine check that the process is still the session's claude, then ends the process: a pane that ran only it closes, a shell it was typed in stays. Another xa server ends the session by its id, and refuses when it runs with `--captcha`. `xa resume` on an SSH host passes on only the flags you give, and warns when the transcript had a model or a permission mode.
 
 Every command supports `--help`; every listing supports `--json-out`.
 

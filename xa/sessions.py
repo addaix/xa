@@ -235,6 +235,10 @@ def iter_local_sessions(
 # --------------------------------------------------------------------------- #
 
 
+class AmbiguousSession(LookupError):
+    """The start of an id that several sessions have."""
+
+
 def get_session(
     session_id: str,
     *,
@@ -243,7 +247,7 @@ def get_session(
 ) -> Optional[Session]:
     """Find one session by full ID or unique prefix.
 
-    Raises ``LookupError`` if the prefix is ambiguous.
+    Raises :class:`AmbiguousSession` (a ``LookupError``) if several have the prefix.
     """
     rows = list_sessions(
         hosts=hosts,
@@ -259,7 +263,9 @@ def get_session(
     if len({s.id for s in prefix}) > 1:  # one session may have several transcripts
         names = ", ".join(s.id[:12] for s in prefix[:5])
         more = "" if len(prefix) <= 5 else f" (+{len(prefix) - 5} more)"
-        raise LookupError(f"Ambiguous session id '{session_id}' matches: {names}{more}")
+        raise AmbiguousSession(
+            f"Ambiguous session id '{session_id}' matches: {names}{more}"
+        )
     return prefix[0]
 
 
@@ -283,13 +289,7 @@ def kill_session(
     """
     if session.state != "live":
         raise ValueError("session is not live — nothing to kill")
-    known = _default_hosts() if hosts is None else hosts
-    if session.host not in known:
-        raise ValueError(
-            f"the session is on the host {session.host!r}, which is not one of "
-            f"{list(known)}: pass hosts= with it"
-        )
-    h = known[session.host]
+    h = _host_for(session, hosts)
     address = session.pane_address
     if (
         getattr(h, "kind", None) == "local"
@@ -359,8 +359,9 @@ def resume(
     fact had to be dropped (bypass refused to root), the result's ``warning``
     says so.
 
-    Only for a local host: a remote one gets exactly what the caller set, and
-    its own xa reads its own transcript the same way. So it is with ``archive_store`` and
+    Only for a local host: a remote one gets exactly what the caller set. Another xa
+    server reads its own transcript the same way; an SSH host does not, so there the
+    ``warning`` names what the transcript had and was not asked for. Local too are ``archive_store`` and
     ``pane_store``, where a resume on this machine is recorded (see
     :func:`xa.claude_cli.spawn_session`): only for a pane in tmux, the only one
     :func:`xa.archive.reconcile` can ask about.
@@ -397,16 +398,34 @@ def resume(
     in_tmux = getattr(pane_host, "name", DFLT_PROVIDER) == DFLT_PROVIDER
     if archive_store is not None and getattr(h, "kind", None) == "local" and in_tmux:
         opts = {**opts, "archive_store": archive_store, "pane_store": pane_store}
+    if getattr(h, "kind", None) == "ssh":
+        notes += _not_passed_on(session, opts)
     target_cwd = cwd or (facts.cwd if facts else None) or session.cwd
-    if not target_cwd:
+    if not target_cwd and getattr(h, "kind", None) != "http":  # which knows its folder
         raise ValueError("cannot infer cwd — pass cwd=...")
-    result = h.resume(session.claude_session_id, cwd=target_cwd, name=name, **opts)
+    result = h.resume(
+        session.claude_session_id, cwd=target_cwd or "", name=name, **opts
+    )
     if notes and isinstance(result, ccli.SpawnResult):
         import dataclasses
 
         warning = "; ".join([*notes, *([result.warning] if result.warning else [])])
         result = dataclasses.replace(result, warning=warning)
     return result
+
+
+def _not_passed_on(session: Session, opts: Mapping) -> list[str]:
+    """What the transcript says ``session`` was launched with and ``opts`` do not ask for."""
+    path = session.transcript_path
+    if path is None or not Path(path).is_file():
+        return []
+    facts = cfs.launch_facts(Path(path))
+    mode = "bypassPermissions" if facts.bypass_seen else facts.permission_mode
+    had = {"model": facts.model, "permission_mode": mode}
+    lost = [f"{k}={v}" for k, v in had.items() if v and opts.get(k) is None]
+    if lost and lost != ["permission_mode=default"]:
+        return [f"resumed without what its transcript had: {', '.join(lost)}"]
+    return []
 
 
 def launch_opts(
@@ -525,14 +544,12 @@ def resume_shell_command(
 
 
 def _host_for(session: Session, hosts: Optional[Mapping[str, object]]) -> object:
-    """Resolve ``session.host`` to a concrete Host instance."""
-    if hosts is None:
-        hosts = _default_hosts()
-    h = hosts.get(session.host)
-    if h is None:
-        # Fall back to a default local host when the session's host name
-        # isn't in the registry — keeps single-host CLI calls working.
-        from xa.hosts import LocalHost
-
-        h = LocalHost(name=session.host)
-    return h
+    """The host of ``hosts`` (default: this machine as ``local``) that ``session`` is on.
+    ``ValueError`` when it is none of them: this machine must not stand in for another."""
+    known = _default_hosts() if hosts is None else hosts
+    if session.host not in known:
+        raise ValueError(
+            f"the session is on the host {session.host!r}, which is not one of "
+            f"{list(known)}: pass hosts= with it"
+        )
+    return known[session.host]

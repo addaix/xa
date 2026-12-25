@@ -238,6 +238,7 @@ class SSHHost:
 
         # Best-effort — don't blow up when the remote tree is partly empty.
         ok = True
+        self._last_sync_error = None
         for rel, dest in [("projects", projects_dest), ("sessions", sessions_dest)]:
             try:
                 result = self._run(self._rsync_cmd(rel, dest), timeout=120.0)
@@ -417,7 +418,14 @@ class SSHHost:
             f"{shlex.quote(self.tmux_bin)} new-session -d -s {shlex.quote(name)} "
             f'env HOME="$HOME" sh -c \'exec "$SHELL" -c "$1"\' sh {shlex.quote(line)}'
         )
-        result = self._run(self._ssh_cmd(remote_cmd))
+        try:
+            result = self._run(self._ssh_cmd(remote_cmd))
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(
+                f"no answer in {e.timeout:g} s; the session may or may not have started"
+            ) from None
+        except OSError as e:
+            raise RuntimeError(str(e)) from None
         if result.returncode != 0:
             raise RuntimeError(result.stderr.strip())
 

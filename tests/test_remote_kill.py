@@ -311,8 +311,40 @@ def test_an_ssh_resume_passes_on_what_was_asked(tmp_path, monkeypatch):
     asked = {"model": "opus", "effort": "high", "permission_mode": "plan"}
     sess.resume(session, hosts={"dev": host}, url_timeout_sec=1.0, **asked)
     sess.resume(session, hosts={"dev": host}, model=None)
+    sess.resume(session, hosts={"dev": host}, allow_bypass=True)
     flags = "--resume a-b --permission-mode plan --model opus --effort high"
-    assert [" ".join(a) for a in started] == [flags, "--resume a-b"]
+    allowed = "--resume a-b --allow-dangerously-skip-permissions"
+    assert [" ".join(a) for a in started] == [flags, "--resume a-b", allowed]
+
+
+def test_an_ssh_resume_names_what_it_does_not_bring_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(SSHHost, "_start", lambda self, name, **k: None)
+    transcript = tmp_path / "a-b.jsonl"
+    rows = [
+        {"type": "permission-mode", "permissionMode": "bypassPermissions"},
+        {"type": "user", "permissionMode": "bypassPermissions", "cwd": "/w"},
+        {"type": "assistant", "message": {"model": "claude-opus-5-6"}},
+    ]
+    transcript.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path)
+    session = replace(
+        _session("a-b", host="dev", state="transcript_only"), transcript_path=transcript
+    )
+    resume = lambda **k: sess.resume(session, hosts={"dev": host}, **k).warning  # noqa: E731
+    lost = "its transcript had: model=claude-opus-5-6, permission_mode=bypassPermissions"
+    assert lost in resume()
+    assert "transcript had" not in resume(model="opus", permission_mode="plan")
+
+
+def test_an_ssh_start_without_an_answer_is_an_error_that_xa_reports(tmp_path, monkeypatch):
+    def late(self, argv, **k):
+        raise subprocess.TimeoutExpired(argv, 60)
+
+    monkeypatch.setattr(SSHHost, "_run", late)
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path)
+    for start in (host.spawn, host.resume):
+        with pytest.raises(RuntimeError, match="in 60 s; the session may or may not"):
+            start("a-b", cwd="/w")
 
 
 # --------------------------------------------------------------------------- #
@@ -352,14 +384,48 @@ def test_a_server_that_breaks_off_is_an_error_that_xa_reports(monkeypatch, error
 
     monkeypatch.setattr("xa.hosts.http.urlrequest.urlopen", cut)
     host = HTTPHost("phone", base_url="https://x.invalid")
-    with pytest.raises(RuntimeError, match="DELETE /sessions/a-b → no whole answer"):
+    with pytest.raises(RuntimeError, match="a-b → no whole answer; it may or may not"):
         sess.kill_session(_session("a-b", host="phone", pid=7), hosts={"phone": host})
+
+
+@pytest.mark.parametrize("answer", ["<html>sign in</html>", None, {}, {"killed": ""}])
+def test_a_server_that_does_not_say_what_it_ended_ended_nothing(monkeypatch, answer):
+    monkeypatch.setattr(HTTPHost, "_request", lambda *a, **k: answer)
+    host = HTTPHost("phone", base_url="https://x.invalid")
+    with pytest.raises(RuntimeError, match="does not say that it ended"):
+        sess.kill_session(_session("a-b", host="phone", pid=7), hosts={"phone": host})
+
+
+def test_a_start_is_waited_for_longer_than_the_server_waits_for_the_link(monkeypatch):
+    waited = []
+
+    def answer(req, *, timeout):
+        waited.append((req.get_method(), timeout))
+        raise TimeoutError("late")
+
+    monkeypatch.setattr("xa.hosts.http.urlrequest.urlopen", answer)
+    host = HTTPHost("phone", base_url="https://x.invalid", timeout=5)
+    for ask in (
+        lambda: host.resume("a-b", cwd="/w"),
+        lambda: host.spawn("n", cwd="/w"),
+        lambda: list(host.iter_sessions()),
+    ):
+        with pytest.raises(RuntimeError, match="no whole answer"):
+            ask()
+    assert waited == [("POST", 150), ("POST", 150), ("GET", 5)]
+
+
+def test_a_server_resumes_a_session_whose_folder_it_did_not_say(monkeypatch):
+    monkeypatch.setattr(HTTPHost, "_request", lambda *a, **k: {"name": "r", "cwd": "/w"})
+    hosts = {"phone": HTTPHost("phone", base_url="https://x.invalid")}
+    session = _session("a-b", host="phone", state="transcript_only", cwd=None)
+    assert sess.resume(session, hosts=hosts).cwd == "/w"
 
 
 def test_a_server_is_not_asked_for_a_folder_it_cannot_take(monkeypatch):
     asked = []
     monkeypatch.setattr(
-        HTTPHost, "_request", lambda self, m, p, body=None: asked.append(p) or {}
+        HTTPHost, "_request", lambda self, m, p, **k: asked.append(p) or {}
     )
     hosts = {"phone": HTTPHost("phone", base_url="https://x.invalid")}
     session = _session("a-b", host="phone", state="transcript_only", cwd="/w")
@@ -383,6 +449,13 @@ def test_a_session_of_a_host_not_given_is_not_ended_here(monkeypatch):
         sess.kill_session(_session("a-b", host="dev", pid=77))
 
 
+def test_a_session_of_a_host_not_given_is_not_resumed_here(monkeypatch):
+    monkeypatch.setattr(LocalHost, "resume", lambda *a, **k: pytest.fail("it was"))
+    for hosts in (None, {"local": LocalHost()}):
+        with pytest.raises(ValueError, match="'dev', which is not one of"):
+            sess.resume(_session("a-b", host="dev"), hosts=hosts)
+
+
 class _Host:
     """A host of ``rows``; ``asked`` counts its listings, ``ended`` holds its kills."""
 
@@ -403,6 +476,7 @@ class _Host:
 
     def resume(self, session_id, *, cwd, **opts):
         self.resumed.append(session_id)
+        self.opts = {"cwd": cwd, **opts}
         return ccli.SpawnResult(
             name="r", cwd=cwd, claude_pid=None, claude_session_id=session_id,
             bridge_session_id=None, url=None, url_source=None, warning=None,
@@ -445,6 +519,39 @@ def test_this_machine_answers_first_for_an_id_as_the_table_shows_it(configured, 
     assert dev.ended == [A]
 
 
+@pytest.mark.parametrize("given", [A, A[:8], A[:6]])
+def test_the_length_of_the_start_does_not_change_which_machine_resumes(
+    configured, capsys, given
+):
+    here = _Host("here", _session(A, state="transcript_only"), kind="local")
+    _, dev = configured(here, _Host("dev", _session(A, pid=7)))
+    cli.info_cmd(given)
+    cli.resume_cmd(given)
+    assert "host:            here" in capsys.readouterr().out
+    assert (here.resumed, dev.resumed) == ([A], [])
+
+
+def test_resume_passes_every_option_on_and_names_the_host(configured, capsys, monkeypatch):
+    from xa import claude_env as cenv
+
+    monkeypatch.setattr(cenv, "bypass_refused", lambda *a, **k: True)  # root, here
+    profile = object()
+    monkeypatch.setattr(cli, "_telemetry_profile", lambda name: name and profile)
+    here = _Host("here", _session(B, state="transcript_only"), kind="local")
+    _, dev = configured(here, _Host("dev", _session(A, state="transcript_only")))
+    asked = dict(name="n", cwd="/other", timeout=5.0, model="opus", effort="high")
+    cli.resume_cmd(A, permission_mode="bypass", **asked)
+    assert "host:            dev" in capsys.readouterr().out
+    passed = dict(name="n", cwd="/other", url_timeout_sec=5.0, model="opus", effort="high")
+    bypass = dict(permission_mode="bypassPermissions", allow_bypass=False)
+    assert dev.opts == passed | bypass
+    with pytest.raises(SystemExit) as e:  # which claude refuses to root on this machine
+        cli.resume_cmd(B, permission_mode="bypass")
+    assert e.value.code == 2 and here.resumed == []
+    cli.resume_cmd(B, permission_mode="plan", telemetry="t")
+    assert here.opts["permission_mode"] == "plan" and here.opts["telemetry"] is profile
+
+
 def test_a_short_start_is_compared_with_every_host(configured, capsys):
     here = _Host("here", _session(A, state="transcript_only"), kind="local")
     _, dev = configured(here, _Host("dev", _session(B, pid=7)))
@@ -481,13 +588,30 @@ def test_a_session_run_twice_is_not_ended_by_a_guess(configured, capsys):
     assert dev.ended == box.ended == []
 
 
-def test_a_host_that_does_not_answer_is_named_and_left_out(configured, capsys):
-    _, dev = configured(
-        _Host("off", fails=RuntimeError("no route")), _Host("dev", _session(A, pid=7))
-    )
+@pytest.mark.parametrize("error", [RuntimeError("no route"), KeyError("cwd")])
+def test_a_host_that_does_not_answer_is_named_and_left_out(configured, capsys, error):
+    _, dev = configured(_Host("off", fails=error), _Host("dev", _session(A, pid=7)))
     cli.kill_cmd(A)
     assert dev.ended == [A]
-    assert "warn: host 'off' left out: no route" in capsys.readouterr().err
+    assert f"warn: host 'off' left out: {error!r}" in capsys.readouterr().err
+
+
+def test_an_ssh_host_that_is_off_is_named(configured, capsys, monkeypatch, tmp_path):
+    off = subprocess.CompletedProcess([], 255, "", "no route to host")
+    monkeypatch.setattr(SSHHost, "_run", lambda self, argv, **k: off)
+    configured(SSHHost("dev", host="devbox", cache_dir=tmp_path))
+    with pytest.raises(SystemExit):
+        cli.info_cmd(A)
+    said = capsys.readouterr().err
+    assert "host 'dev' could not be read now" in said and "no route to host" in said
+
+
+def test_one_host_with_two_sessions_of_that_start_is_no_reason_to_go_on(configured):
+    rows = _session(A, pid=7), _session(B, pid=8)
+    _, dev = configured(_Host("box", *rows), _Host("dev", _session(A, pid=7)))
+    with pytest.raises(SystemExit) as e:
+        cli.kill_cmd("aaaa")
+    assert e.value.code == 2 and dev.ended == []
 
 
 def test_a_pick_acts_on_the_row_that_was_picked(configured, monkeypatch, capsys):
@@ -515,6 +639,15 @@ def test_resume_with_a_home_keeps_the_programs_of_the_config(monkeypatch, tmp_pa
     host = hosts["mine"]
     assert (host.claude_bin, host.tmux_bin) == ("my-claude", "my-tmux")
     assert host.claude_home == tmp_path != mine.claude_home
+
+
+def test_two_machines_that_gave_the_same_pid_are_two_processes(configured, capsys):
+    rows = [replace(_session(A, pid=7), bridge_session_id=b) for b in ("x", "y")]
+    dev, box = configured(_Host("dev", rows[0]), _Host("box", rows[1]))
+    with pytest.raises(SystemExit):
+        cli.kill_cmd(A)
+    assert "xa pick --host" in capsys.readouterr().err
+    assert dev.ended == box.ended == []
 
 
 @needs_tmux

@@ -119,8 +119,8 @@ def _find_session(
     This machine is looked at first, and a match there of at least the characters the
     tables show is the answer: another machine may take a minute, or be off. A shorter
     start is compared with every host's sessions. With ``live``, one that has ended here
-    is looked for on the others. A host that cannot be asked is named on stderr and left
-    out. ``LookupError`` when several sessions fit, or when (``live``) one runs on several
+    is looked for on the others. A host that cannot be asked is named on stderr; what is
+    known of it is its last copy, if any. ``LookupError`` when several sessions fit, or when (``live``) one runs on several
     hosts as different processes.
     """
     here = [h for h in hosts.values() if _is_local(h)]
@@ -134,25 +134,34 @@ def _find_session(
             continue
         try:
             s = sess.get_session(session_id, hosts=[host])
-        except LookupError:
+        except sess.AmbiguousSession:
             raise
         except Exception as e:  # whatever another machine answers
-            print(f"warn: host '{host.name}' left out: {e}", file=sys.stderr)
+            print(f"warn: host '{host.name}' left out: {e!r}", file=sys.stderr)
             continue
+        if (err := getattr(host, "_last_sync_error", None)) is not None:
+            print(
+                f"warn: host '{host.name}' could not be read now, so its last copy was "
+                f"used: {err or 'no reason given'}",
+                file=sys.stderr,
+            )
         if s is not None:
             found.append(s)
     if len(found) < 2:
         return found[0] if found else None
-    found = [s for s in found if s.id == session_id] or found
     if len(ids := {s.id for s in found}) > 1:
         shown = ", ".join(sorted(i[:12] for i in ids))
         raise LookupError(f"Ambiguous session id '{session_id}' matches: {shown}")
-    found.sort(key=lambda s: s.state != "live")  # stable: this machine's first
+    if not live:
+        return found[0]  # this machine's, however few characters were given
     running = [s for s in found if s.state == "live"]
-    if live and len({s.live_pid for s in running}) > 1:
+    if len({(s.live_pid, s.bridge_session_id) for s in running}) > 1:
         where = ", ".join(s.host for s in running)
-        raise LookupError(f"session '{session_id}' runs on several hosts: {where}")
-    return found[0]
+        raise LookupError(
+            f"session '{session_id}' runs on several hosts: {where} "
+            "(`xa pick --host <name>` acts on the one you pick)"
+        )
+    return next(iter(running), found[0])
 
 
 def list_cmd(
@@ -350,8 +359,24 @@ def _home_path(home: "Optional[str]") -> Path:
     return Path(home).expanduser() if home else cfs.DEFAULT_CLAUDE_HOME
 
 
-def _explicit_permission_mode(mode: "Optional[str]") -> "Optional[str]":
-    """``--permission-mode`` in claude's spelling, refused early where claude would refuse it."""
+def _refuse_bypass_to_root(mode: "Optional[str]") -> None:
+    """Exit 2 for a bypass that claude would refuse on this machine."""
+    from xa import claude_env as cenv
+
+    if mode == cenv.BYPASS_MODE and cenv.bypass_refused():
+        print(
+            f"error: Claude Code refuses {cenv.BYPASS_FLAG} to root; set "
+            f"{cenv.SANDBOX_VAR}=1 where the session starts, or pick another mode.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+
+def _explicit_permission_mode(
+    mode: "Optional[str]", *, here: bool = True
+) -> "Optional[str]":
+    """``--permission-mode`` in claude's spelling, refused early where claude would refuse
+    it when the session starts ``here``."""
     if mode is None:
         return None
     from xa import claude_env as cenv
@@ -361,13 +386,8 @@ def _explicit_permission_mode(mode: "Optional[str]") -> "Optional[str]":
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
-    if picked == cenv.BYPASS_MODE and cenv.bypass_refused():
-        print(
-            f"error: Claude Code refuses {cenv.BYPASS_FLAG} to root; set "
-            f"{cenv.SANDBOX_VAR}=1 where the session starts, or pick another mode.",
-            file=sys.stderr,
-        )
-        sys.exit(2)
+    if here:
+        _refuse_bypass_to_root(picked)
     return picked
 
 
@@ -658,7 +678,8 @@ def resume_cmd(
     Each comes back in its original cwd, under its account, with its model
     (when its family differs from the account default) and permission mode
     (``--dangerously-skip-permissions`` included) read from its transcript;
-    any of these flags overrides the transcript.
+    any of these flags overrides the transcript. On an SSH host only the flags you
+    give are passed on, and a warning names what the transcript had.
 
     ``--since-shutdown`` finds the sessions that were alive at the last
     shutdown and lists them (a dry run); add ``--apply`` to resume them all.
@@ -678,7 +699,8 @@ def resume_cmd(
     :param telemetry: Name of a ``[telemetry.<name>]`` profile in the xa config: export the resumed sessions' OTLP traces there (off by default; local sessions only).
     """
     claude_home = _home_path(home)
-    mode = _explicit_permission_mode(permission_mode)
+    # of a session given by its id, the machine is not known yet (_resume)
+    mode = _explicit_permission_mode(permission_mode, here=since_shutdown)
     profile = _telemetry_profile(telemetry)
     if since_shutdown:
         if profile is not None:
@@ -757,6 +779,8 @@ def _resume(session_ids, hosts: "dict", *, json_out: bool = False, **opts) -> No
             print(f"error: no session matching '{session_id}'", file=sys.stderr)
             failed = True
             continue
+        if _is_local(hosts.get(s.host)):
+            _refuse_bypass_to_root(opts.get("permission_mode"))
         try:
             result = sess.resume(s, hosts=hosts, **_archive_stores(), **opts)
         except (ValueError, FileNotFoundError, RuntimeError) as e:
@@ -767,6 +791,8 @@ def _resume(session_ids, hosts: "dict", *, json_out: bool = False, **opts) -> No
             print(json.dumps(asdict(result), default=str))
             continue
         print(f"name:            {result.name}")
+        if not _is_local(hosts.get(s.host)):
+            print(f"host:            {s.host}")
         print(f"cwd:             {result.cwd}")
         if result.claude_session_id:
             print(f"session_id:      {result.claude_session_id}")
@@ -896,7 +922,9 @@ def _resume_since_shutdown(
 
 
 def kill_cmd(session_id: str) -> None:
-    """Kill the tmux session backing a live Claude Code session.
+    """End one live Claude Code session, on whichever configured host it runs.
+
+    Its tmux session closes with it when it ran nothing else.
 
     :param session_id: Full UUID or unique prefix, or the name of a tmux session of this machine.
     """
