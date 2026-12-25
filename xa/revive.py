@@ -479,25 +479,16 @@ def local_panes(*, claude_home: Path = cfs.DEFAULT_CLAUDE_HOME) -> Iterator[Pane
 
 
 def panes_as_named_now(refs: Optional[Iterable[PaneRef]] = None) -> Iterator[PaneRef]:
-    """``refs`` (default :func:`local_panes`), each with the target its pane has now.
-
-    A session file keeps the name the tmux session had when claude started. After a
-    rename, the pane is the one with the same ids that this claude runs in: the ids alone
-    could be a pane of another tmux server.
+    """``refs`` (default :func:`local_panes`), each with the target its pane has now
+    (:func:`xa.tmux.pane_finder`): a session file keeps the one of the start. One whose
+    target is another program's pane is left out, since nothing may be typed there.
     """
     refs = list(local_panes() if refs is None else refs)
-    panes = tm.list_panes() if refs else []
-    listed = {p.target for p in panes}
+    find = tm.pane_finder() if refs else None
     for ref in refs:
-        ids = ref.target.rpartition(":")[2]
-        for p in panes if ref.target not in listed else ():
-            if p.target.rpartition(":")[2] == ids and ref.claude_pid in (
-                p.pid,
-                *tm.descendants(p.pid),
-            ):
-                ref = replace(ref, target=p.target)
-                break
-        yield ref
+        target = find(ref.claude_pid, ref.target)
+        if target is not None:
+            yield replace(ref, target=target)
 
 
 def has_live_claude(ref: PaneRef) -> bool:

@@ -53,7 +53,12 @@ class PaneAddress:
 
 
 class PaneProvider(Protocol):
-    """Where panes live. Implementations: :class:`TmuxPanes`, :class:`ITermPanes`."""
+    """Where panes live. Implementations: :class:`TmuxPanes`, :class:`ITermPanes`.
+
+    One whose refs can go stale may also have ``locate(address) -> Optional[str]``: the ref
+    that reaches the pane now, ``None`` when it is known to be over. Without it, a ref is
+    good for as long as the pane is.
+    """
 
     name: str
 
@@ -104,11 +109,13 @@ class TmuxPanes:
         made = tm.new_session(name, command=command, binary=self.binary)
         return PaneAddress(self.name, name, made=made)
 
-    def has_ended(self, address: PaneAddress) -> bool:
-        """Whether the session :meth:`create` made is known to be over."""
-        return address.made is not None and tm.session_ended(
-            address.made, binary=self.binary
-        )
+    def locate(self, address) -> Optional[str]:
+        """By what :meth:`create` made, so under the name its session has now."""
+        made = getattr(address, "made", None)
+        if made is None:
+            return address.ref
+        answered, name = tm.session_made(made, binary=self.binary)
+        return name if answered else address.ref
 
     def capture(self, ref, *, lines=200) -> str:
         return tm.capture_pane(ref, lines=lines, binary=self.binary)

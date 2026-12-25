@@ -69,6 +69,7 @@ class LocalHost:
 
         live_by_cs_id: dict[str, dict] = {}
         tmux_by_pid: dict[int, tm.TmuxSession] = {}
+        find_pane = tm.pane_finder(binary=self.tmux_bin) if include_live else None
         if include_live:
             for eph in cfs.iter_ephemeral_sessions(claude_home=self.claude_home):
                 cs = eph.get("sessionId")
@@ -85,26 +86,21 @@ class LocalHost:
         def _tmux_target_for(eph: dict) -> tuple[Optional[str], Optional[str]]:
             """Return ``(tmux_name, tmux_pane)`` for an ephemeral session.
 
-            ``tmux_name`` (session-scoped: kill decisions, attach hints)
-            comes from the pid walk, or from the session part of the
-            pane ref newer claudes record in the ephemeral file.
-            ``tmux_pane`` is that full pane ref ("name:@w.%p") — the only
+            ``tmux_name`` is session-scoped: kill decisions, attach hints.
+            ``tmux_pane`` is the full pane ref ("name:@w.%p") — the only
             target that reliably addresses the *claude* pane in a
-            multi-window workspace.
+            multi-window workspace. Newer claudes record it in the ephemeral
+            file: both then come from the pane the claude runs in now
+            (:func:`xa.tmux.pane_finder`). For the others the name comes from
+            the pid walk, and there is no pane.
             """
             pane_ref = eph.get("tmux")
-            tmux_pane = (
-                pane_ref if isinstance(pane_ref, str) and ":" in pane_ref else None
-            )
-            pid = eph.get("pid")
-            tmux_row = tmux_by_pid.get(pid) if isinstance(pid, int) else None
-            if tmux_row is not None:
-                if tmux_pane:  # recorded at the start: the session may be renamed since
-                    tmux_pane = f"{tmux_row.name}:{tmux_pane.rpartition(':')[2]}"
-                return tmux_row.name, tmux_pane
-            if tmux_pane:
-                return tmux_pane.split(":", 1)[0] or None, tmux_pane
-            return None, None
+            pid = eph.get("pid") if isinstance(eph.get("pid"), int) else None
+            if isinstance(pane_ref, str) and ":" in pane_ref:
+                now = find_pane(pid, pane_ref)
+                return (now.rpartition(":")[0] or None, now) if now else (None, None)
+            tmux_row = tmux_by_pid.get(pid)
+            return (tmux_row.name if tmux_row else None), None
 
         def _attention_for(
             eph: dict, tmux_name: Optional[str], tmux_pane: Optional[str]

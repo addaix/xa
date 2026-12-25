@@ -112,9 +112,8 @@ def test_a_whole_name_and_a_pane_ref_still_reach_their_session(pair):
 
 
 @pytest.fixture
-def ends_at_once(pair, tmp_path, monkeypatch):
-    """What ``xa spawn --name <ended>`` leaves when its claude ends at once, beside
-    ``other``, which a connected claude runs in."""
+def connected(pair, tmp_path, monkeypatch):
+    """``pair``, with a connected claude running in ``other``."""
     home = tmp_path / ".claude"
     (home / "sessions").mkdir(parents=True)
     pid = tm.pane_pid(pair.other)
@@ -129,22 +128,27 @@ def ends_at_once(pair, tmp_path, monkeypatch):
         )
     )
     monkeypatch.setattr(cfs, "_looks_like_claude", lambda p, **k: p == pid)
+    return SimpleNamespace(**vars(pair), home=home, pid=pid)
+
+
+@pytest.fixture
+def ends_at_once(connected, tmp_path, monkeypatch):
+    """What ``xa spawn --name <ended>`` leaves when its claude ends at once."""
     monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
     monkeypatch.setattr(ccli, "launch_command", lambda *a, **k: "true")
     events = st.JsonLinesStore(tmp_path / "events.jsonl")
     panes = st.FileStore(tmp_path / "panes", suffix=".log")
     before = time.time()
     result = ccli.spawn_session(
-        pair.ended,
+        connected.ended,
         cwd=str(tmp_path),
-        claude_home=home,
+        claude_home=connected.home,
         url_timeout_sec=60,
         archive_store=events,
         pane_store=panes,
     )
     return SimpleNamespace(
-        **vars(pair),
-        home=home,
+        **vars(connected),
         result=result,
         took=time.time() - before,
         events=events,
@@ -198,51 +202,92 @@ MADE = (77, "$3")
 
 
 @pytest.mark.parametrize(
-    "listed, ended",
+    "listed, now",
     [
-        (None, False),  # tmux did not answer
-        ([], True),
-        ([(77, "$3", "renamed")], False),
-        ([(77, "$4", "api")], True),  # another one took its name
-        ([(88, "$3", "api")], True),  # and another server its number
+        (None, "api"),  # tmux did not answer: not an end
+        ([], None),
+        ([(77, "$3", "renamed")], "renamed"),
+        ([(77, "$4", "api")], None),  # another one took its name
+        ([(88, "$3", "api")], None),  # and another server its number
     ],
 )
-def test_a_session_has_ended_when_tmux_no_longer_has_it(monkeypatch, listed, ended):
-    def known(**kwargs):
-        return listed and [
-            tm.TmuxSession(n, 1, 1, False, server_pid=p, session_id=i)
-            for p, i, n in listed
-        ] or listed  # fmt: skip
+def test_a_session_is_followed_by_what_tmux_made(monkeypatch, listed, now):
+    rows = listed and [
+        tm.TmuxSession(name, 1, 1, False, server_pid=pid, session_id=sid)
+        for pid, sid, name in listed
+    ]
+    monkeypatch.setattr(tm, "known_sessions", lambda **k: rows)
+    address = pn.PaneAddress("tmux", "api", made=MADE)
+    assert pn.TmuxPanes().locate(address) == now
 
-    monkeypatch.setattr(tm, "known_sessions", known)
-    assert tm.session_ended(MADE) is ended
+
+@pytest.mark.parametrize(
+    "said, made",
+    [
+        ("77 $3\n", MADE),
+        ("a hook's line\n77 $3\n", MADE),  # of the person's own tmux
+        ("", None),
+    ],
+)
+def test_what_tmux_made_is_read_from_its_own_line(monkeypatch, said, made):
+    done = subprocess.CompletedProcess([], 0, said, "")
+    monkeypatch.setattr(tm, "_run", lambda *a, **k: done)
+    assert tm.new_session("api", command="cat") == made
 
 
 @needs_tmux
-def test_a_new_session_is_known_by_what_tmux_calls_it(pair):
-    """The identity a listing gives, also for a name tmux writes its own way."""
-    name = f"{pair.ended}.v1"
-    made = tm.new_session(name, command="cat")
+@pytest.mark.parametrize("name", ["{}.v1", "{} \u00e9t\u00e9"])
+def test_a_new_session_is_located_whatever_tmux_calls_it(pair, monkeypatch, name):
+    """Also in a locale without UTF-8, where tmux lists other letters than it was given."""
+    monkeypatch.setenv("LC_ALL", "C")
+    panes = pn.TmuxPanes()
+    address = panes.create(name.format(pair.ended), command="echo mine; exec cat")
     try:
-        (row,) = [
-            s for s in tm.known_sessions() if (s.server_pid, s.session_id) == made
-        ]
-        assert not tm.session_ended(made)
-        tm.rename_session(row.name, pair.ended)
-        assert not tm.session_ended(made)
+        deadline = time.time() + 10
+        while "mine" not in panes.capture(panes.locate(address)):
+            assert time.time() < deadline
+            time.sleep(0.05)
+        tm.rename_session(panes.locate(address), pair.ended)
+        assert panes.locate(address) == pair.ended
         tm.kill_session(pair.ended)
-        assert tm.session_ended(made)
+        assert panes.locate(address) is None
     finally:
         _tmux("kill-session", "-t", f"={pair.ended}:")
 
 
+@needs_tmux
+def test_a_session_renamed_while_its_spawn_waits_is_still_the_one_reported(
+    connected, tmp_path, monkeypatch
+):
+    """Its name goes to another session, a connected one, in the meantime."""
+    c = connected
+    monkeypatch.setattr(ccli, "supported_cli_flags", lambda *a, **k: frozenset())
+    monkeypatch.setattr(ccli, "launch_command", lambda *a, **k: "exec cat")
+    pending = ccli.prepare_spawn(
+        f"{c.ended}-new", cwd=str(tmp_path), claude_home=c.home, url_timeout_sec=1
+    )
+    mine = tm.pane_pid(pending.name)
+    monkeypatch.setattr(cfs, "_looks_like_claude", lambda p, **k: p in (mine, c.pid))
+    tm.rename_session(pending.name, c.ended)
+    tm.rename_session(c.other, pending.name)
+    try:
+        result = ccli.complete_spawn(pending)
+        assert (result.claude_pid, result.url) == (mine, None)
+        assert "ended" not in result.warning
+        tm.kill_session(c.ended)
+        assert "ended" in ccli.complete_spawn(pending).warning
+    finally:
+        _tmux("kill-session", "-t", f"={c.ended}:")
+        tm.rename_session(pending.name, c.other)
+
+
 class _Tabs:
-    """A provider that is not tmux, and cannot say whether a pane is over."""
+    """A provider that is not tmux, and cannot say where a pane is now."""
 
     name = "tabs"
 
     def create(self, name, *, command, cwd=None):
-        return pn.PaneAddress(self.name, "TAB")
+        return SimpleNamespace(provider=self.name, ref="TAB")
 
     def pane_pids(self, ref):
         return []
@@ -254,18 +299,17 @@ class _Tabs:
         raise pn.PaneUnsupported
 
 
-@pytest.mark.parametrize(
-    "provider", ["tabs", "tmux with another binary", "tmux, by ref"]
-)
-def test_a_wait_goes_on_when_the_end_is_not_known(tmp_path, monkeypatch, provider):
+@pytest.mark.parametrize("which", ["tabs", "another tmux", "a tmux of its own kind"])
+def test_a_wait_goes_on_when_the_end_is_not_known(tmp_path, monkeypatch, which):
     """The provider that made the pane is asked, by what it made."""
     panes = _Tabs()
-    if provider != "tabs":
-        made = MADE if "binary" in provider else None
+    if which != "tabs":
         panes = pn.TmuxPanes(binary="other-tmux")
-        monkeypatch.setattr(tm, "new_session", lambda *a, **k: made)
+        monkeypatch.setattr(tm, "new_session", lambda *a, **k: MADE)
         monkeypatch.setattr(tm, "pane_pids", lambda *a, **k: [])
         monkeypatch.setattr(tm, "capture_pane", lambda *a, **k: "")
+    if which == "a tmux of its own kind":  # its addresses do not say what tmux made
+        panes.create = _Tabs().create
     row = tm.TmuxSession("n", 1, 1, False, server_pid=77, session_id="$3")
     monkeypatch.setattr(
         tm, "known_sessions", lambda *, binary: [row] if binary == "other-tmux" else []
@@ -278,38 +322,88 @@ def test_a_wait_goes_on_when_the_end_is_not_known(tmp_path, monkeypatch, provide
     assert time.time() - before >= 1 and "ended" not in result.warning
 
 
-@needs_tmux
-def test_a_pane_is_found_under_the_new_name_of_its_session(pair, tmp_path, monkeypatch):
-    ids = _tmux(
-        "list-panes", "-s", "-t", f"={pair.other}:", "-F", "#{window_id}.#{pane_id}"
-    )
-    pid = tm.pane_pid(pair.other)
-    monkeypatch.setattr(cfs, "_looks_like_claude", lambda p, **k: p == pid)
+# --- the pane a claude runs in, now ----------------------------------------------------
+
+
+@pytest.fixture
+def two_claudes(tmp_path, monkeypatch):
+    """A tmux session with two claudes, one of them below a shell, and the listing's and
+    ``xa revive``'s view of them: ``seen(recorded)``, where ``recorded`` makes each one's
+    session file from the ids of its pane (``@1.%2``)."""
+    name = f"xa-test-{uuid.uuid4().hex[:8]}"
+    tm.new_session(name, command="exec sleep 300")
+    _tmux("new-window", "-d", "-t", f"={name}:", "sh -c 'sleep 301 & wait'")
+    fmt = "#{window_id}.#{pane_id} #{pane_pid}"
+    rows = [
+        line.split() for line in _tmux("list-panes", "-s", "-t", f"={name}:", "-F", fmt).splitlines()
+    ]  # fmt: skip
+    (ids1, pid1), (ids2, shell) = rows
+    deadline = time.time() + 10
+    while not (below := tm.descendants(int(shell))) and time.time() < deadline:
+        time.sleep(0.05)
+    claudes = {ids1: int(pid1), ids2: below[0]}
+    monkeypatch.setattr(cfs, "_looks_like_claude", lambda p, **k: p in claudes.values())
+    local_panes = rv.local_panes
+    monkeypatch.setattr(rv, "local_panes", lambda: local_panes(claude_home=tmp_path))
     (tmp_path / "sessions").mkdir()
-    eph = {
-        "pid": pid,
-        "sessionId": "s",
-        "tmux": f"{pair.ended}:{ids}",
-    }  # before the rename
-    (tmp_path / "sessions" / f"{pid}.json").write_text(json.dumps(eph))
-    now = f"{pair.other}:{ids}"
-    assert [
-        r.target for r in rv.panes_as_named_now(rv.local_panes(claude_home=tmp_path))
-    ] == [now]
-    (row,) = LocalHost(claude_home=tmp_path).iter_sessions()
-    assert (row.tmux_name, row.tmux_pane, row.pane_ref) == (pair.other, now, now)
+
+    def seen(recorded):
+        for ids, pid in claudes.items():
+            eph = {"pid": pid, "sessionId": f"s{pid}", "tmux": recorded(ids)}
+            (tmp_path / "sessions" / f"{pid}.json").write_text(json.dumps(eph))
+        listed = {s.tmux_pane for s in LocalHost(claude_home=tmp_path).iter_sessions()}
+        names = {s.tmux_name for s in LocalHost(claude_home=tmp_path).iter_sessions()}
+        return names, listed, set(rv.SessionPanes())
+
+    yield SimpleNamespace(name=name, claudes=claudes, seen=seen)
+    _tmux("kill-session", "-t", f"={name}:")
 
 
 @needs_tmux
-def test_a_pane_of_another_tmux_with_the_same_ids_is_not_taken(pair, tmp_path):
-    ids = _tmux(
-        "list-panes", "-s", "-t", f"={pair.other}:", "-F", "#{window_id}.#{pane_id}"
+def test_panes_are_found_under_the_new_name_of_their_session(two_claudes):
+    t = two_claudes
+    now = {f"{t.name}:{ids}" for ids in t.claudes}
+    assert t.seen(lambda ids: f"{t.name}:{ids}") == ({t.name}, now, now)
+    assert t.seen(lambda ids: f"before:{ids}") == ({t.name}, now, now)
+
+
+@needs_tmux
+def test_a_moved_pane_is_found_where_it_is(two_claudes):
+    t = two_claudes
+    ids = list(t.claudes)[0]
+    _tmux(
+        "join-pane",
+        "-d",
+        "-s",
+        ids.split(".")[1],
+        "-t",
+        list(t.claudes)[1].split(".")[1],
     )
-    (tmp_path / "sessions").mkdir()
-    eph = {"pid": os.getpid(), "sessionId": "s", "tmux": f"elsewhere:{ids}"}
-    (tmp_path / "sessions" / "1.json").write_text(json.dumps(eph))
-    (ref,) = rv.panes_as_named_now(rv.local_panes(claude_home=tmp_path))
-    assert ref.target == f"elsewhere:{ids}"
+    names, listed, revived = t.seen(lambda ids: f"{t.name}:{ids}")
+    assert listed == revived and len(listed) == 2
+    assert f"{t.name}:{ids}" not in listed and names == {t.name}
+
+
+@needs_tmux
+@pytest.mark.parametrize("same_name", [True, False])
+def test_a_pane_another_program_runs_in_is_never_taken(
+    two_claudes, tmp_path, monkeypatch, same_name
+):
+    """A claude in a tmux server of its own: its pane may have the very ref of one here."""
+    t = two_claudes
+    ids = list(t.claudes)[0]
+    recorded = f"{t.name if same_name else 'elsewhere'}:{ids}"
+    find = tm.pane_finder()
+    assert find(os.getpid(), recorded) == (None if same_name else recorded)
+    assert find(None, recorded) == (None if same_name else recorded)
+    ref = rv.PaneRef(target=recorded, claude_pid=os.getpid())
+    left = [r.target for r in rv.panes_as_named_now([ref])]
+    assert left == ([] if same_name else [recorded])
+
+
+def test_a_tmux_that_does_not_answer_leaves_a_pane_as_recorded(monkeypatch):
+    monkeypatch.setattr(tm, "list_panes", lambda **k: [])
+    assert tm.pane_finder()(1, "api:@0.%0") == "api:@0.%0"
 
 
 def test_an_ssh_host_names_a_session_whole(tmp_path, monkeypatch):
