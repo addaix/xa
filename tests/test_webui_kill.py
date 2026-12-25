@@ -1,5 +1,5 @@
-"""The web page's Kill, with its own functions run by node against the real service, with
-and without a captcha."""
+"""The web page's Kill: its own functions and click handler, run by node. What ``/captcha``
+answers is the real service's, with and without a captcha."""
 
 from __future__ import annotations
 
@@ -25,16 +25,23 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs node
 
 #: The page's functions around a stand-in for the browser. ``fetch`` answers from ``answers``.
 HARNESS = r"""
-const { answers, typed, submit } = JSON.parse(process.argv[2]);
+const { answers, typed, submit, late } = JSON.parse(process.argv[2]);
 const sent = [], said = [], elements = {};
 const element = () => ({ style: {}, dataset: {}, value: "", open: false,
   showModal() { this.open = true; }, close() { this.open = false; } });
-globalThis.document = { getElementById: (id) => (elements[id] ??= element()) };
+let clicked;
+globalThis.document = { getElementById: (id) => (elements[id] ??= element()),
+  addEventListener: (what, does) => { clicked = does; } };
+const click = (id, dataset = {}) => {
+  const button = { id, dataset, closest: (what) => what === "button" ? button : null };
+  return clicked({ target: button });
+};
 const rel = (path) => path;
 const setStatus = (text, bad) => said.push([text, !!bad]);
 const load = async () => {};
 globalThis.fetch = async (path, { method = "GET", body } = {}) => {
   sent.push([method, path, body ? JSON.parse(body) : null]);
+  if (late && sent.length === 1) await new Promise((done) => setTimeout(done, 50));
   const [status, answer] = answers[`${method} ${path}`];
   return { status, ok: status < 400, statusText: "", headers: new Map([["content-type",
     "application/json"]]), json: async () => answer };
@@ -42,12 +49,15 @@ globalThis.fetch = async (path, { method = "GET", body } = {}) => {
 /* the page's functions */
 (async () => {
   document.getElementById("delDialog").dataset.token = "of an earlier kill";
-  await askKill("a/b", "my session");
+  const first = click("", { kill: "a/b", killname: "my session" });
+  if (late) await click("", { kill: "c", killname: "the other" });
+  await first;
   const dialog = document.getElementById("delDialog"), asked = dialog.open;
   const letters = document.getElementById("delCaptcha").style.display !== "none";
   document.getElementById("delAnswer").value = typed;
-  if (submit) await submitKill();
-  console.log(JSON.stringify({ sent, said, asked, letters, open: dialog.open }));
+  const about = document.getElementById("delName").textContent;
+  if (submit) await click("delSubmit");
+  console.log(JSON.stringify({ sent, said, asked, letters, about, open: dialog.open }));
 })();
 """
 
@@ -55,10 +65,13 @@ globalThis.fetch = async (path, { method = "GET", body } = {}) => {
 def _functions(*names: str) -> str:
     page = PAGE.read_text(encoding="utf-8")
     found = [re.search(rf"^async function {n}\(.*?^}}", page, re.M | re.S) for n in names]
-    return "\n".join(m[0] for m in found)
+    clicks = re.search(r'^document\.addEventListener\("click", .*?^}\);', page, re.M | re.S)
+    return "\n".join(m[0] for m in (*found, clicks))
 
 
-def _kill(tmp_path, *, captcha=None, typed="", kill=(200, {"killed": "x"}), submit=True):
+def _kill(
+    tmp_path, *, captcha=None, typed="", kill=(200, {"killed": "x"}), submit=True, late=False
+):
     """What the page does and says, with what a server run so answers to ``/captcha``."""
     home = tmp_path / ".claude"
     (home / "projects").mkdir(parents=True, exist_ok=True)
@@ -70,7 +83,8 @@ def _kill(tmp_path, *, captcha=None, typed="", kill=(200, {"killed": "x"}), subm
         include_webui=True,
     )
     got = TestClient(api).get("/captcha")
-    answers = {"GET /captcha": (got.status_code, got.json()), "DELETE /sessions/a%2Fb": kill}
+    answers = {"GET /captcha": (got.status_code, got.json())}
+    answers |= {"DELETE /sessions/a%2Fb": kill, "DELETE /sessions/c": kill}
     script = tmp_path / "page.js"
     script.write_text(
         HARNESS.replace(
@@ -78,17 +92,18 @@ def _kill(tmp_path, *, captcha=None, typed="", kill=(200, {"killed": "x"}), subm
         ),
         encoding="utf-8",
     )
-    given = json.dumps({"answers": answers, "typed": typed, "submit": submit})
+    given = {"answers": answers, "typed": typed, "submit": submit, "late": late}
     done = subprocess.run(
-        ["node", str(script), given], capture_output=True, text=True, encoding="utf-8"
-    )
+        ["node", str(script), json.dumps(given)],
+        capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout), got
 
 
 def test_without_a_captcha_kill_or_cancel_is_the_whole_question(tmp_path):
     did, _ = _kill(tmp_path, submit=False)
-    assert did["asked"] and not did["letters"]
+    assert did["asked"] and not did["letters"] and did["about"] == "my session"
     assert [method for method, *_ in did["sent"]] == ["GET"]  # nothing ended yet
     did, _ = _kill(tmp_path)
     assert did["sent"][-1] == ["DELETE", "/sessions/a%2Fb", {}]
@@ -100,6 +115,14 @@ def test_with_a_captcha_the_letters_are_asked_and_sent(tmp_path):
     assert did["asked"] and did["letters"]
     sent = {"captcha_token": got.json()["token"], "captcha_answer": "ABCD"}
     assert did["sent"][-1] == ["DELETE", "/sessions/a%2Fb", sent]
+
+
+@pytest.mark.parametrize("captcha", [None, svc.Captcha(key="k")])
+def test_an_open_question_does_not_turn_into_one_about_another_session(tmp_path, captcha):
+    """Two Kills are clicked, and the first one's answer comes last."""
+    did, _ = _kill(tmp_path, captcha=captcha, late=True)
+    assert did["about"] == "the other"
+    assert [path for method, path, _ in did["sent"] if method == "DELETE"] == ["/sessions/c"]
 
 
 def test_a_refused_kill_keeps_the_question_open(tmp_path):

@@ -420,6 +420,7 @@ async function askKill(target, label) {
     if (e.status !== 404) { setStatus("captcha failed: " + e.message, true); return; }
   }
   const dlg = document.getElementById("delDialog");
+  if (dlg.open) return; // it asks about another session: that must not change under a finger
   document.getElementById("delName").textContent = label;
   document.getElementById("delCaptcha").style.display = captcha ? "" : "none";
   document.getElementById("delChallenge").textContent = captcha ? captcha.challenge : "";
