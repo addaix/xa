@@ -530,6 +530,19 @@
 
 
 
+<div class="viewcode-block" id="names_for">
+<a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.names_for">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">names_for</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What tmux may call a session that was to be called ``name``: that, or, as</span>
+<span class="sd">    versions 3.2 to 3.6 write it, with ``_`` for each ``.`` and ``:``.</span>
+
+<span class="sd">    &gt;&gt;&gt; names_for('api.v1'), names_for('api')</span>
+<span class="sd">    (('api.v1', 'api_v1'), ('api',))</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[.:]"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">,</span> <span class="n">name</span><span class="p">))))</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">kill_session</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TMUX_BIN</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"kill-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">session_target</span><span class="p">(</span><span class="n">name</span><span class="p">)])</span>
     <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
@@ -895,7 +908,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=c61c636a"></script>
+</div><script src="../../_static/documentation_options.js?v=6f5c170c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -727,9 +727,10 @@
 <span class="w">    </span><span class="sd">"""Is ``live`` the archived session ``meta``?</span>
 
 <span class="sd">    By tmux's own ids when both have them. An event without them (an older xa, or a tmux</span>
-<span class="sd">    that did not answer when the session started) is matched by name and creation time, or</span>
-<span class="sd">    by the name alone when it has no time. A rename is written before it is made, so until</span>
-<span class="sd">    then, or if it failed, the session answers to an old name.</span>
+<span class="sd">    that did not answer when the session started) is matched by name, as given or as tmux</span>
+<span class="sd">    may write it, and creation time, or by the name alone when it has no time. A rename is</span>
+<span class="sd">    written before it is made, so until then, or if it failed, the session answers to an</span>
+<span class="sd">    old name.</span>
 <span class="sd">    """</span>
     <span class="n">created</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_created_ts"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"tmux_session_id"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">live</span><span class="o">.</span><span class="n">session_id</span><span class="p">:</span>
@@ -738,7 +739,8 @@
             <span class="n">live</span><span class="o">.</span><span class="n">server_pid</span><span class="p">,</span>
             <span class="n">live</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
         <span class="p">)</span> <span class="ow">and</span> <span class="n">created</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">live</span><span class="o">.</span><span class="n">created</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">live</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]:</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>  <span class="c1"># anything, in a damaged row</span>
+    <span class="k">if</span> <span class="n">live</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="n">tm</span><span class="o">.</span><span class="n">names_for</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="p">()):</span>
         <span class="k">return</span> <span class="n">created</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">live</span><span class="o">.</span><span class="n">created</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">created</span><span class="p">))</span> <span class="o">&lt;=</span> <span class="mi">2</span>
     <span class="k">return</span> <span class="n">live</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">created</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">live</span><span class="o">.</span><span class="n">created</span><span class="p">)</span>
 
@@ -1115,7 +1117,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=c61c636a"></script>
+</div><script src="../../_static/documentation_options.js?v=6f5c170c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

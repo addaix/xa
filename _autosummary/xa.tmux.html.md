@@ -32,6 +32,7 @@ Key gotchas encoded below:
 | [`known_sessions`](#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none.        |
 | [`list_panes`](#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                                                                                                                                            |
 | [`list_sessions`](#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if the server isn't running or did not answer ([`known_sessions()`](#xa.tmux.known_sessions) tells the two apart).                        |
+| [`names_for`](#xa.tmux.names_for)(name)                                  | What tmux may call a session that was to be called `name`: that, or, as versions 3.2 to 3.6 write it, with `_` for each `.` and `:`.                                                                    |
 | [`new_session`](#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.                                                                                                                                 |
 | [`pane_count`](#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                                                                                                                                         |
 | [`pane_current_path`](#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                                                                                                                                              |
@@ -159,6 +160,19 @@ answer ([`known_sessions()`](#xa.tmux.known_sessions) tells the two apart).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxSession`](#xa.tmux.TmuxSession)]
+
+### xa.tmux.names_for(name)
+
+What tmux may call a session that was to be called `name`: that, or, as
+versions 3.2 to 3.6 write it, with `_` for each `.` and `:`.
+
+```pycon
+>>> names_for('api.v1'), names_for('api')
+(('api.v1', 'api_v1'), ('api',))
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
 ### xa.tmux.new_session(name, `*`, command, binary='tmux')
 

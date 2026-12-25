@@ -1,4 +1,4 @@
-> built 2026-12-25 08:13 UTC from a5a0006 (main) · xa 0.1.50. Details: build_info.json
+> built 2026-12-25 08:36 UTC from 1d670bc (main) · xa 0.1.51. Details: build_info.json
 
 # index.html.md
 
@@ -5129,6 +5129,7 @@ Key gotchas encoded below:
 | [`known_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions)(\*[, binary])                     | All live tmux sessions, or `None` when tmux could not be asked (it timed out, it is not installed, it refused): then nothing is known of any session, which is not the same as there being none.        |
 | [`list_panes`](_autosummary/xa.tmux.html.md#xa.tmux.list_panes)(\*[, binary])                         | Every pane on the server, or `[]` when no server is running.                                                                                                                                            |
 | [`list_sessions`](_autosummary/xa.tmux.html.md#xa.tmux.list_sessions)(\*[, binary])                      | Return all live tmux sessions; empty list if the server isn't running or did not answer ([`known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions) tells the two apart).                        |
+| [`names_for`](_autosummary/xa.tmux.html.md#xa.tmux.names_for)(name)                                  | What tmux may call a session that was to be called `name`: that, or, as versions 3.2 to 3.6 write it, with `_` for each `.` and `:`.                                                                    |
 | [`new_session`](_autosummary/xa.tmux.html.md#xa.tmux.new_session)(name, \*, command[, binary])         | Create a detached tmux session running `command` as its pane's program.                                                                                                                                 |
 | [`pane_count`](_autosummary/xa.tmux.html.md#xa.tmux.pane_count)(name, \*[, binary])                   | Number of panes (across all windows) in the session; 0 if gone.                                                                                                                                         |
 | [`pane_current_path`](_autosummary/xa.tmux.html.md#xa.tmux.pane_current_path)(name, \*[, binary])            | Working directory of the targeted pane's program, or None.                                                                                                                                              |
@@ -5256,6 +5257,19 @@ answer ([`known_sessions()`](_autosummary/xa.tmux.html.md#xa.tmux.known_sessions
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)]
+
+### xa.tmux.names_for(name)
+
+What tmux may call a session that was to be called `name`: that, or, as
+versions 3.2 to 3.6 write it, with `_` for each `.` and `:`.
+
+```pycon
+>>> names_for('api.v1'), names_for('api')
+(('api.v1', 'api_v1'), ('api',))
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
 ### xa.tmux.new_session(name, `*`, command, binary='tmux')
 
@@ -5542,7 +5556,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 08:13 UTC** from commit a5a0006 on branch main, for **xa 0.1.50** (from pyproject.toml).
+This documentation was built on **2026-12-25 08:36 UTC** from commit 1d670bc on branch main, for **xa 0.1.51** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5551,9 +5565,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a5a00068b89804a07ff902b6f2d30fa3bdf2f7f3 |
+| Commit              | 1d670bc68ae696d030deb2915e21786cca4c0ff6 |
 | Branch              | main                                     |
-| Tags at this commit | 0.1.50                                   |
+| Tags at this commit | 0.1.51                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/xa             |
 
@@ -5562,9 +5576,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51753182279                                                                   |
+| Run          | 51756078164                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fa988c0e61e84772a11e2dff3047da1b928cad8a (in the history of the built commit) |
+| Event commit | 6951ba77dcf645ae01ef1fc0ac9611384ebfd76a (in the history of the built commit) |
 
 ## Tools
 
@@ -5589,13 +5603,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.50, the same as the documented version.
+Latest release: 0.1.51, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout a5a00068b89804a07ff902b6f2d30fa3bdf2f7f3
+git checkout 1d670bc68ae696d030deb2915e21786cca4c0ff6
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -23,6 +23,7 @@ xa.tmux
       known_sessions
       list_panes
       list_sessions
+      names_for
       new_session
       pane_count
       pane_current_path
