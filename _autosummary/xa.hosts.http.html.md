@@ -25,6 +25,15 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Client for a remote `xa serve` instance.
 
+#### kill_session(session)
+
+End `session`, named by its own id: the server then ends what belongs to it
+alone, and leaves a tmux workspace it shares with others. Returns what the server
+says it ended.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### sync(`*`, force=False)
 
 HTTP sessions are fetched fresh on each listing — no separate sync.

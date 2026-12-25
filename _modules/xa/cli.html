@@ -313,8 +313,12 @@
     <span class="k">return</span> <span class="n">_fmt_duration</span><span class="p">(</span><span class="n">delta</span><span class="p">)</span> <span class="o">+</span> <span class="s2">" ago"</span>
 
 
+<span class="c1">#: How much of a session id the tables show, and so what a person types back.</span>
+<span class="n">_SHORT_ID_CHARS</span> <span class="o">=</span> <span class="mi">8</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_short_id</span><span class="p">(</span><span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">session_id</span><span class="p">[:</span><span class="n">_SHORT_ID_CHARS</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_truncate</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -362,6 +366,79 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_hosts</span>
 
         <span class="k">return</span> <span class="n">default_hosts</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_local</span><span class="p">(</span><span class="n">host</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"local"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_local_host</span><span class="p">(</span><span class="n">hosts</span><span class="p">:</span> <span class="s2">"dict"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""This machine's entry of the config, ``None`` when it names only others."""</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hosts</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">_is_local</span><span class="p">(</span><span class="n">h</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_find_session</span><span class="p">(</span>
+    <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hosts</span><span class="p">:</span> <span class="s2">"dict"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">live</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Optional[sess.Session]"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The session of ``hosts`` with this id, or whose id alone starts so.</span>
+
+<span class="sd">    This machine is looked at first, and a match there of at least the characters the</span>
+<span class="sd">    tables show is the answer: another machine may take a minute, or be off. A shorter</span>
+<span class="sd">    start is compared with every host's sessions. With ``live``, one that has ended here</span>
+<span class="sd">    is looked for on the others. A host that cannot be asked is named on stderr; what is</span>
+<span class="sd">    known of it is its last copy, if any. When this machine has none, a live one goes</span>
+<span class="sd">    first. ``LookupError`` when several sessions fit, or when (``live``) one runs on</span>
+<span class="sd">    several hosts as different processes.</span>
+<span class="sd">    """</span>
+    <span class="n">here</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hosts</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">_is_local</span><span class="p">(</span><span class="n">h</span><span class="p">)]</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">hosts</span><span class="o">=</span><span class="n">here</span><span class="p">)</span> <span class="k">if</span> <span class="n">here</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">enough</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">_SHORT_ID_CHARS</span>
+    <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">enough</span> <span class="ow">and</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">live</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">s</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">ambiguous</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">host</span> <span class="ow">in</span> <span class="n">hosts</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">_is_local</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">hosts</span><span class="o">=</span><span class="p">[</span><span class="n">host</span><span class="p">])</span>
+        <span class="k">except</span> <span class="n">sess</span><span class="o">.</span><span class="n">AmbiguousSession</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># another host may have one of that very id</span>
+            <span class="n">ambiguous</span> <span class="o">=</span> <span class="n">ambiguous</span> <span class="ow">or</span> <span class="n">e</span>
+            <span class="k">continue</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># whatever another machine answers</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"warn: host '</span><span class="si">{</span><span class="n">host</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">' left out: </span><span class="si">{</span><span class="n">e</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">err</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="s2">"_last_sync_error"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"warn: host '</span><span class="si">{</span><span class="n">host</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">' could not be read now, only its last copy, "</span>
+                <span class="sa">f</span><span class="s2">"if there is one: </span><span class="si">{</span><span class="n">err</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'no reason given'</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ambiguous</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">exact</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">session_id</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">ambiguous</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">exact</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ambiguous</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">exact</span> <span class="ow">or</span> <span class="n">found</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span> <span class="o">:=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span><span class="p">})</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">shown</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">i</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">))</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Ambiguous session id '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">' matches: </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">running</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">live</span><span class="p">:</span>  <span class="c1"># this machine's, however few characters were given</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">_is_local</span><span class="p">(</span><span class="n">hosts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">host</span><span class="p">))</span> <span class="k">else</span> <span class="p">[</span><span class="o">*</span><span class="n">running</span><span class="p">,</span> <span class="o">*</span><span class="n">found</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+        <span class="p">)</span>
+    <span class="c1"># one process may be seen through two hosts, and one of them not know its link yet</span>
+    <span class="n">links</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">bridge_session_id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">running</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">bridge_session_id</span><span class="p">}</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">({</span><span class="n">s</span><span class="o">.</span><span class="n">live_pid</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">running</span><span class="p">})</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">links</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">host</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">running</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"session '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">' runs on several hosts: </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="s2">"(`xa pick --host &lt;name&gt;` acts on the one you pick)"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">running</span><span class="p">),</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 
 
 <div class="viewcode-block" id="list_cmd">
@@ -442,14 +519,19 @@
 <span class="sd">    :param json_out: Emit a single JSON object.</span>
 <span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">s</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="n">_find_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">_configured_hosts</span><span class="p">())</span>
     <span class="k">except</span> <span class="ne">LookupError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: no session matching '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">'"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">_show</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">json_out</span><span class="o">=</span><span class="n">json_out</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_show</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="s2">"sess.Session"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">json_out</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Print one session's metadata and forensics."""</span>
     <span class="n">forensics</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">cfs</span><span class="o">.</span><span class="n">transcript_forensics</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">transcript_path</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">transcript_path</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="p">)</span>
@@ -499,8 +581,7 @@
                 <span class="s2">"user_interrupted: yes  (marker is ambiguous — also fires on bridge drops)"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">forensics</span><span class="o">.</span><span class="n">final_assistant_text</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"final_msg:       </span><span class="si">{</span><span class="n">_truncate</span><span class="p">(</span><span class="n">forensics</span><span class="o">.</span><span class="n">final_assistant_text</span><span class="p">,</span><span class="w"> </span><span class="mi">200</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
-
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"final_msg:       </span><span class="si">{</span><span class="n">_truncate</span><span class="p">(</span><span class="n">forensics</span><span class="o">.</span><span class="n">final_assistant_text</span><span class="p">,</span><span class="w"> </span><span class="mi">200</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="history_cmd">
@@ -564,8 +645,23 @@
     <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">home</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">home</span> <span class="k">else</span> <span class="n">cfs</span><span class="o">.</span><span class="n">DEFAULT_CLAUDE_HOME</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_explicit_permission_mode</span><span class="p">(</span><span class="n">mode</span><span class="p">:</span> <span class="s2">"Optional[str]"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Optional[str]"</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""``--permission-mode`` in claude's spelling, refused early where claude would refuse it."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_bypass_refusal</span><span class="p">(</span><span class="n">mode</span><span class="p">:</span> <span class="s2">"Optional[str]"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Optional[str]"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why claude would refuse ``mode`` on this machine (a bypass, to root), else ``None``."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_env</span> <span class="k">as</span> <span class="n">cenv</span>
+
+    <span class="k">if</span> <span class="n">mode</span> <span class="o">!=</span> <span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_MODE</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">cenv</span><span class="o">.</span><span class="n">bypass_refused</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Claude Code refuses </span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_FLAG</span><span class="si">}</span><span class="s2"> to root; set "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">SANDBOX_VAR</span><span class="si">}</span><span class="s2">=1 where the session starts, or pick another mode."</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_explicit_permission_mode</span><span class="p">(</span>
+    <span class="n">mode</span><span class="p">:</span> <span class="s2">"Optional[str]"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">here</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Optional[str]"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``--permission-mode`` in claude's spelling, refused early where claude would refuse</span>
+<span class="sd">    it when the session starts ``here``."""</span>
     <span class="k">if</span> <span class="n">mode</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_env</span> <span class="k">as</span> <span class="n">cenv</span>
@@ -575,12 +671,8 @@
     <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">picked</span> <span class="o">==</span> <span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_MODE</span> <span class="ow">and</span> <span class="n">cenv</span><span class="o">.</span><span class="n">bypass_refused</span><span class="p">():</span>
-        <span class="nb">print</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"error: Claude Code refuses </span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">BYPASS_FLAG</span><span class="si">}</span><span class="s2"> to root; set "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cenv</span><span class="o">.</span><span class="n">SANDBOX_VAR</span><span class="si">}</span><span class="s2">=1 where the session starts, or pick another mode."</span><span class="p">,</span>
-            <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
-        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">here</span> <span class="ow">and</span> <span class="p">(</span><span class="n">why</span> <span class="o">:=</span> <span class="n">_bypass_refusal</span><span class="p">(</span><span class="n">picked</span><span class="p">)):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">picked</span>
 
@@ -883,7 +975,8 @@
 <span class="sd">    Each comes back in its original cwd, under its account, with its model</span>
 <span class="sd">    (when its family differs from the account default) and permission mode</span>
 <span class="sd">    (``--dangerously-skip-permissions`` included) read from its transcript;</span>
-<span class="sd">    any of these flags overrides the transcript.</span>
+<span class="sd">    any of these flags overrides the transcript. On an SSH host only the flags you</span>
+<span class="sd">    give are passed on, and a warning names what the transcript had.</span>
 
 <span class="sd">    ``--since-shutdown`` finds the sessions that were alive at the last</span>
 <span class="sd">    shutdown and lists them (a dry run); add ``--apply`` to resume them all.</span>
@@ -903,7 +996,8 @@
 <span class="sd">    :param telemetry: Name of a ``[telemetry.&lt;name&gt;]`` profile in the xa config: export the resumed sessions' OTLP traces there (off by default; local sessions only).</span>
 <span class="sd">    """</span>
     <span class="n">claude_home</span> <span class="o">=</span> <span class="n">_home_path</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
-    <span class="n">mode</span> <span class="o">=</span> <span class="n">_explicit_permission_mode</span><span class="p">(</span><span class="n">permission_mode</span><span class="p">)</span>
+    <span class="c1"># of a session given by its id, the machine is not known yet (_resume)</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="n">_explicit_permission_mode</span><span class="p">(</span><span class="n">permission_mode</span><span class="p">,</span> <span class="n">here</span><span class="o">=</span><span class="n">since_shutdown</span><span class="p">)</span>
     <span class="n">profile</span> <span class="o">=</span> <span class="n">_telemetry_profile</span><span class="p">(</span><span class="n">telemetry</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">since_shutdown</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">profile</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -949,17 +1043,33 @@
         <span class="nb">print</span><span class="p">(</span><span class="s2">"error: --name applies to one session only"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 
-    <span class="n">hosts</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">hosts</span> <span class="o">=</span> <span class="n">_configured_hosts</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">home</span><span class="p">:</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+
         <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocalHost</span>
 
-        <span class="n">hosts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"local"</span><span class="p">:</span> <span class="n">LocalHost</span><span class="p">(</span><span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">)}</span>
+        <span class="c1"># this machine as the config has it (its programs, a Mac's tabs), in that home</span>
+        <span class="n">here</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">_local_host</span><span class="p">(</span><span class="n">hosts</span><span class="p">)</span> <span class="ow">or</span> <span class="n">LocalHost</span><span class="p">())</span>
+        <span class="n">here</span><span class="o">.</span><span class="n">claude_home</span> <span class="o">=</span> <span class="n">claude_home</span>
+        <span class="n">hosts</span> <span class="o">=</span> <span class="p">{</span><span class="n">here</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">here</span><span class="p">}</span>
+    <span class="n">opts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span> <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">mode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">opts</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">permission_mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">allow_bypass</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">profile</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">opts</span><span class="p">[</span><span class="s2">"telemetry"</span><span class="p">]</span> <span class="o">=</span> <span class="n">profile</span>
+    <span class="n">opts</span><span class="p">[</span><span class="s2">"url_timeout_sec"</span><span class="p">]</span> <span class="o">=</span> <span class="n">timeout</span>
+    <span class="n">_resume</span><span class="p">(</span><span class="n">session_ids</span><span class="p">,</span> <span class="n">hosts</span><span class="p">,</span> <span class="n">json_out</span><span class="o">=</span><span class="n">json_out</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_resume</span><span class="p">(</span><span class="n">session_ids</span><span class="p">,</span> <span class="n">hosts</span><span class="p">:</span> <span class="s2">"dict"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">json_out</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Resume each of these sessions of ``hosts`` with ``opts`` (:func:`xa.sessions.resume`)</span>
+<span class="sd">    and print what came of it; exit 1 when one could not be."""</span>
     <span class="n">failed</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">for</span> <span class="n">session_id</span> <span class="ow">in</span> <span class="n">session_ids</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">s</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span>
-                <span class="n">session_id</span><span class="p">,</span> <span class="n">hosts</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">hosts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">hosts</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
-            <span class="p">)</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="n">_find_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">hosts</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">LookupError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
             <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
@@ -967,29 +1077,23 @@
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: no session matching '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">'"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
             <span class="n">failed</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="k">continue</span>
-        <span class="n">opts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span> <span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">}</span>
-        <span class="k">if</span> <span class="n">mode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">opts</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">permission_mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">allow_bypass</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">profile</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">opts</span><span class="p">[</span><span class="s2">"telemetry"</span><span class="p">]</span> <span class="o">=</span> <span class="n">profile</span>
+        <span class="n">why</span> <span class="o">=</span> <span class="n">_bypass_refusal</span><span class="p">(</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"permission_mode"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">why</span> <span class="ow">and</span> <span class="n">_is_local</span><span class="p">(</span><span class="n">hosts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">host</span><span class="p">)):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+            <span class="n">failed</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">continue</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">resume</span><span class="p">(</span>
-                <span class="n">s</span><span class="p">,</span>
-                <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-                <span class="n">hosts</span><span class="o">=</span><span class="n">hosts</span><span class="p">,</span>
-                <span class="n">url_timeout_sec</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-                <span class="o">**</span><span class="n">_archive_stores</span><span class="p">(),</span>
-                <span class="o">**</span><span class="n">opts</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">resume</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">hosts</span><span class="o">=</span><span class="n">hosts</span><span class="p">,</span> <span class="o">**</span><span class="n">_archive_stores</span><span class="p">(),</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
             <span class="n">failed</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">json_out</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">asdict</span><span class="p">(</span><span class="n">result</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="o">**</span><span class="n">asdict</span><span class="p">(</span><span class="n">result</span><span class="p">),</span> <span class="s2">"host"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">host</span><span class="p">},</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
             <span class="k">continue</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"name:            </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_local</span><span class="p">(</span><span class="n">hosts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">host</span><span class="p">)):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"host:            </span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">host</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cwd:             </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">cwd</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"session_id:      </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">claude_session_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -1000,8 +1104,7 @@
         <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">warning</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"warning:         </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">warning</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">failed</span><span class="p">:</span>
-        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
-
+        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_fmt_clock</span><span class="p">(</span><span class="n">ts</span><span class="p">:</span> <span class="s2">"Optional[float]"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1020,14 +1123,7 @@
 <span class="w">    </span><span class="sd">"""The ``--since-shutdown`` half of :func:`resume_cmd`: list, or resume with ``apply``."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">recovery</span>
 
-    <span class="n">local</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-        <span class="p">(</span>
-            <span class="n">h</span>
-            <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">_configured_hosts</span><span class="p">()</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
-            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"local"</span>
-        <span class="p">),</span>
-        <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="n">local</span> <span class="o">=</span> <span class="n">_local_host</span><span class="p">(</span><span class="n">_configured_hosts</span><span class="p">())</span>
     <span class="n">claude_bin</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">local</span><span class="p">,</span> <span class="s2">"claude_bin"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">tmux_bin</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">local</span><span class="p">,</span> <span class="s2">"tmux_bin"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">scan</span> <span class="o">=</span> <span class="n">recovery</span><span class="o">.</span><span class="n">sessions_alive_at_shutdown</span><span class="p">(</span>
@@ -1129,37 +1225,47 @@
 <div class="viewcode-block" id="kill_cmd">
 <a class="viewcode-back" href="../../_autosummary/xa.cli.html#xa.cli.kill_cmd">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">kill_cmd</span><span class="p">(</span><span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Kill the tmux session backing a live Claude Code session.</span>
+<span class="w">    </span><span class="sd">"""End one live Claude Code session, on whichever configured host it runs.</span>
 
-<span class="sd">    :param session_id: Full UUID or unique prefix, or a tmux session name.</span>
+<span class="sd">    Its tmux session closes with it when it ran nothing else.</span>
+
+<span class="sd">    :param session_id: Full UUID or unique prefix, or the name of a tmux session of this machine.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xa</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux</span> <span class="k">as</span> <span class="n">tm</span>
 
+    <span class="n">hosts</span> <span class="o">=</span> <span class="n">_configured_hosts</span><span class="p">()</span>
     <span class="c1"># Try as a tmux session name first (direct short-circuit).</span>
-    <span class="n">live_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">()}</span>
+    <span class="n">tmux_bin</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_local_host</span><span class="p">(</span><span class="n">hosts</span><span class="p">),</span> <span class="s2">"tmux_bin"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">tm</span><span class="o">.</span><span class="n">DEFAULT_TMUX_BIN</span>
+    <span class="n">live_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tm</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)}</span>
     <span class="k">if</span> <span class="n">session_id</span> <span class="ow">in</span> <span class="n">live_names</span><span class="p">:</span>
-        <span class="n">tm</span><span class="o">.</span><span class="n">kill_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span>
+        <span class="n">tm</span><span class="o">.</span><span class="n">kill_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="n">tmux_bin</span><span class="p">)</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"killed: </span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span>
+    <span class="n">_kill</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">hosts</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_kill</span><span class="p">(</span><span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hosts</span><span class="p">:</span> <span class="s2">"dict"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""End the one live session of ``hosts`` that ``session_id`` names."""</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">s</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">get_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">)</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="n">_find_session</span><span class="p">(</span><span class="n">session_id</span><span class="p">,</span> <span class="n">hosts</span><span class="p">,</span> <span class="n">live</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">LookupError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"live"</span><span class="p">:</span>
+        <span class="n">copied</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"ssh"</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hosts</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">again</span> <span class="o">=</span> <span class="s2">" (`xa sync --force` reads the SSH hosts again)"</span> <span class="k">if</span> <span class="n">copied</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="nb">print</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"error: no live session matching '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">'"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"error: no live session matching '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">'</span><span class="si">{</span><span class="n">again</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">what</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">kill_session</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+        <span class="n">what</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">kill_session</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">hosts</span><span class="o">=</span><span class="n">hosts</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"killed: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> (session </span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
-
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"killed: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> (session </span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
 
 
 <span class="c1"># --------------------------------------------------------------------------- #</span>
@@ -1390,12 +1496,13 @@
         <span class="k">return</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">action</span> <span class="ow">or</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"q"</span><span class="p">:</span>
         <span class="k">return</span>
+    <span class="n">its_host</span> <span class="o">=</span> <span class="p">{</span><span class="n">chosen</span><span class="o">.</span><span class="n">host</span><span class="p">:</span> <span class="n">all_hosts</span><span class="p">[</span><span class="n">chosen</span><span class="o">.</span><span class="n">host</span><span class="p">]}</span>
     <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"info"</span><span class="p">:</span>
-        <span class="n">info_cmd</span><span class="p">(</span><span class="n">chosen</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="n">_show</span><span class="p">(</span><span class="n">chosen</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"resume"</span><span class="p">:</span>
-        <span class="n">resume_cmd</span><span class="p">(</span><span class="n">chosen</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="n">_resume</span><span class="p">([</span><span class="n">chosen</span><span class="o">.</span><span class="n">id</span><span class="p">],</span> <span class="n">its_host</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"kill"</span> <span class="ow">and</span> <span class="n">chosen</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span><span class="p">:</span>
-        <span class="n">kill_cmd</span><span class="p">(</span><span class="n">chosen</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="n">_kill</span><span class="p">(</span><span class="n">chosen</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">its_host</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown action: </span><span class="si">{</span><span class="n">action</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
@@ -1788,7 +1895,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6f5c170c"></script>
+</div><script src="../../_static/documentation_options.js?v=4fed8de7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

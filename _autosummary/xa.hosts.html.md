@@ -12,6 +12,11 @@ The protocol is duck-typed (`runtime_checkable`), so user extensions
 only need to implement the methods they actually use — unused methods
 can raise `NotImplementedError`.
 
+One method is optional, and a host should have it: `kill_session(session) -> str` ends
+that session alone and says what was ended. [`xa.sessions.kill_session()`](xa.sessions.html.md#xa.sessions.kill_session) gives it the
+session; a host without it gets `kill(tmux_name)`, which ends all that runs in that
+tmux session.
+
 ### Functions
 
 | [`default_hosts`](#xa.hosts.default_hosts)()   | The out-of-the-box registry: one local host, nothing else.   |
@@ -31,6 +36,15 @@ can raise `NotImplementedError`.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Client for a remote `xa serve` instance.
+
+#### kill_session(session)
+
+End `session`, named by its own id: the server then ends what belongs to it
+alone, and leaves a tmux workspace it shares with others. Returns what the server
+says it ended.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### sync(`*`, force=False)
 
@@ -101,6 +115,26 @@ Transcripts via rsync; actions via ssh exec.
   * **cache_dir** ([`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Where to stage the rsync’d tree locally.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
+
+#### kill_session(session)
+
+End the claude of `session` and nothing else: a tmux pane that ran only it
+closes, one where a person started it in their shell stays.
+
+The listing comes from a copy that may be an hour old, so the machine is asked
+first whether the pid is still that session’s claude. If not, nothing is ended and
+`RuntimeError` says why. That claude is asked to stop; this does not wait for it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### resume(claude_session_id, `*`, cwd, \*\*opts)
+
+Resume a session there; `model`, `effort`, `permission_mode` and
+`allow_bypass` go to that claude, which must know the flags they need.
+
+* **Return type:**
+  [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
 #### spawn(name, `*`, cwd, \*\*opts)
 

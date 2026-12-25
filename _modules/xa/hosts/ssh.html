@@ -309,12 +309,49 @@
 <span class="p">)</span>
 
 
+<span class="c1">#: Ends the claude of one session: ``$1`` is its account's home, ``$2`` the pid and ``$3`` the</span>
+<span class="c1">#: session id. The record that claude keeps there must still name that session, and be the</span>
+<span class="c1">#: record of the process that has the pid now: by when it started (as ``/proc``, or ``ps`` on</span>
+<span class="c1">#: a Mac, says it), or by its name when the record does not say when. It is asked to stop</span>
+<span class="c1">#: (TERM), as a local kill does: the script does not wait until it has.</span>
+<span class="n">_KILL_SESSION</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">refuse() { echo "$1" &gt;&amp;2; exit 3; };</span>
+<span class="s2">record="$1/sessions/$2.json";</span>
+<span class="s2">says() { grep -Eq "$1" "$record"; };</span>
+<span class="s2">[ -f "$record" ] || refuse "the process $2 has ended";</span>
+<span class="s2">says '"sessionId": *"'"$3"'"' || refuse "the record of the process $2 does not name this session";</span>
+<span class="s2">kill -0 "$2" 2&gt;/dev/null || ps -p "$2" &gt;/dev/null 2&gt;&amp;1 || refuse "the process $2 has ended";</span>
+<span class="s2">if says '"procStart": *[^ n]'; then</span>
+<span class="s2">same=;</span>
+<span class="s2">for start in</span>
+<span class="s2">"$(sed "s/.*) //" "/proc/$2/stat" 2&gt;/dev/null | cut -d " " -f 20)"</span>
+<span class="s2">"$(LC_ALL=C ps -p "$2" -o lstart= 2&gt;/dev/null | sed "s/ *$//")"</span>
+<span class="s2">"$(LC_ALL=C TZ=UTC ps -p "$2" -o lstart= 2&gt;/dev/null | sed "s/ *$//")";</span>
+<span class="s2">do [ -n "$start" ] &amp;&amp; says '"procStart": *"?'"$start"'(["},]|$)' &amp;&amp; same=1; done;</span>
+<span class="s2">[ "$same" ] || refuse "nothing shows that the process $2 is still the recorded one";</span>
+<span class="s2">else</span>
+<span class="s2">name="$(ps -p "$2" -o comm= 2&gt;/dev/null)";</span>
+<span class="s2">case "${name##*/}" in claude|claude.exe) ;;</span>
+<span class="s2">*) refuse "nothing shows that the process $2 is still a claude";; esac;</span>
+<span class="s2">fi;</span>
+<span class="s2">kill "$2"</span>
+<span class="s2">"""</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span>
+<span class="c1">#: What that script exits with when it ended nothing.</span>
+<span class="n">_REFUSED</span> <span class="o">=</span> <span class="mi">3</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_quoted</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``value`` as one word for the login shell of a remote machine, whichever that is:</span>
 <span class="sd">    fish reads a backslash between quotes in its own way, so there may be none."""</span>
     <span class="k">if</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">value</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> with a backslash cannot be sent over ssh: </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_started</span><span class="p">(</span><span class="n">eph</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""When the claude of the record ``eph`` started; 0 when that is not said."""</span>
+    <span class="n">at</span> <span class="o">=</span> <span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"startedAt"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">at</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="k">else</span> <span class="mi">0</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_remote_path</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -471,6 +508,7 @@
 
         <span class="c1"># Best-effort — don't blow up when the remote tree is partly empty.</span>
         <span class="n">ok</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_last_sync_error</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">rel</span><span class="p">,</span> <span class="n">dest</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"projects"</span><span class="p">,</span> <span class="n">projects_dest</span><span class="p">),</span> <span class="p">(</span><span class="s2">"sessions"</span><span class="p">,</span> <span class="n">sessions_dest</span><span class="p">)]:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rsync_cmd</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span> <span class="n">dest</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">120.0</span><span class="p">)</span>
@@ -543,22 +581,20 @@
         <span class="k">if</span> <span class="n">include_live</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">eph</span> <span class="ow">in</span> <span class="n">cfs</span><span class="o">.</span><span class="n">iter_ephemeral_sessions</span><span class="p">(</span><span class="n">claude_home</span><span class="o">=</span><span class="n">cached_home</span><span class="p">):</span>
                 <span class="n">cs</span> <span class="o">=</span> <span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessionId"</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">cs</span><span class="p">:</span>
+                <span class="c1"># a claude that crashed leaves its record: the later start is the live one</span>
+                <span class="k">if</span> <span class="n">cs</span> <span class="ow">and</span> <span class="n">_started</span><span class="p">(</span><span class="n">eph</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">_started</span><span class="p">(</span><span class="n">live_by_cs_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cs</span><span class="p">,</span> <span class="p">{})):</span>
                     <span class="n">live_by_cs_id</span><span class="p">[</span><span class="n">cs</span><span class="p">]</span> <span class="o">=</span> <span class="n">eph</span>
             <span class="n">live_tmux_rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remote_tmux_list</span><span class="p">()</span>
 
-        <span class="c1"># We can't walk /proc on the remote cheaply, so match tmux ↔ ephemeral</span>
-        <span class="c1"># by cwd (best-effort): for each tmux session, pick the ephemeral</span>
-        <span class="c1"># whose cwd best matches the tmux activity. In practice we only need</span>
-        <span class="c1"># *some* tmux_name attribution, and per-machine it tends to be</span>
-        <span class="c1"># unambiguous (one claude per cwd).</span>
-        <span class="k">def</span><span class="w"> </span><span class="nf">_pick_tmux</span><span class="p">(</span><span class="n">eph</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">]:</span>
-            <span class="c1"># If only one tmux session exists, attribute any live eph to it.</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">live_tmux_rows</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="k">return</span> <span class="n">live_tmux_rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="c1"># Otherwise, we simply return None — the UI still shows the URL</span>
-            <span class="c1"># from the ephemeral file; the tmux_name is advisory.</span>
-            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">tmux_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">row</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">live_tmux_rows</span><span class="p">}</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_tmux_name</span><span class="p">(</span><span class="n">eph</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">            </span><span class="sd">"""The tmux session that ``eph``'s claude recorded it runs in, if the machine</span>
+<span class="sd">            still has one of that name. An older claude records none, and then none is</span>
+<span class="sd">            named: another session's would be a guess."""</span>
+            <span class="n">ref</span> <span class="o">=</span> <span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux"</span><span class="p">)</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="k">return</span> <span class="n">name</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">tmux_names</span> <span class="k">else</span> <span class="kc">None</span>
 
         <span class="n">emitted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">cfs</span><span class="o">.</span><span class="n">iter_transcript_files</span><span class="p">(</span>
@@ -569,7 +605,6 @@
             <span class="n">cs_id</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">claude_session_id</span>
             <span class="k">if</span> <span class="n">cs_id</span> <span class="ow">and</span> <span class="n">cs_id</span> <span class="ow">in</span> <span class="n">live_by_cs_id</span><span class="p">:</span>
                 <span class="n">eph</span> <span class="o">=</span> <span class="n">live_by_cs_id</span><span class="p">[</span><span class="n">cs_id</span><span class="p">]</span>
-                <span class="n">tmux_row</span> <span class="o">=</span> <span class="n">_pick_tmux</span><span class="p">(</span><span class="n">eph</span><span class="p">)</span>
                 <span class="n">bridge</span> <span class="o">=</span> <span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bridgeSessionId"</span><span class="p">)</span>
                 <span class="k">yield</span> <span class="n">replace</span><span class="p">(</span>
                     <span class="n">base</span><span class="p">,</span>
@@ -577,7 +612,7 @@
                     <span class="n">live_pid</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">)</span>
                     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">),</span> <span class="nb">int</span><span class="p">)</span>
                     <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-                    <span class="n">tmux_name</span><span class="o">=</span><span class="n">tmux_row</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">tmux_row</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                    <span class="n">tmux_name</span><span class="o">=</span><span class="n">_tmux_name</span><span class="p">(</span><span class="n">eph</span><span class="p">),</span>
                     <span class="n">bridge_session_id</span><span class="o">=</span><span class="n">bridge</span><span class="p">,</span>
                     <span class="n">url</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ccli</span><span class="o">.</span><span class="n">CLAUDE_WEB_BASE</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">bridge</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">bridge</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
                     <span class="n">url_source</span><span class="o">=</span><span class="s2">"session_file"</span> <span class="k">if</span> <span class="n">bridge</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
@@ -600,7 +635,7 @@
                 <span class="n">project_slug</span><span class="o">=</span><span class="n">cfs</span><span class="o">.</span><span class="n">encode_project_slug</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
                 <span class="n">state</span><span class="o">=</span><span class="s2">"live"</span><span class="p">,</span>
                 <span class="n">live_pid</span><span class="o">=</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">eph</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">),</span> <span class="nb">int</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-                <span class="n">tmux_name</span><span class="o">=</span><span class="p">(</span><span class="n">_pick_tmux</span><span class="p">(</span><span class="n">eph</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">_pick_tmux</span><span class="p">(</span><span class="n">eph</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">),</span>
+                <span class="n">tmux_name</span><span class="o">=</span><span class="n">_tmux_name</span><span class="p">(</span><span class="n">eph</span><span class="p">),</span>
                 <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                 <span class="n">summary</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                 <span class="n">first_user_message</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -654,7 +689,14 @@
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tmux_bin</span><span class="p">)</span><span class="si">}</span><span class="s2"> new-session -d -s </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
             <span class="sa">f</span><span class="s1">'env HOME="$HOME" sh -c </span><span class="se">\'</span><span class="s1">exec "$SHELL" -c "$1"</span><span class="se">\'</span><span class="s1"> sh </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span>
         <span class="p">)</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ssh_cmd</span><span class="p">(</span><span class="n">remote_cmd</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ssh_cmd</span><span class="p">(</span><span class="n">remote_cmd</span><span class="p">))</span>
+        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"no answer in </span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s; the session may or may not have started"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
 
@@ -684,10 +726,21 @@
         <span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="SSHHost.resume">
+<a class="viewcode-back" href="../../../_autosummary/xa.hosts.ssh.html#xa.SSHHost.resume">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">resume</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">claude_session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Resume a session there; ``model``, ``effort``, ``permission_mode`` and</span>
+<span class="sd">        ``allow_bypass`` go to that claude, which must know the flags they need."""</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"resumed-</span><span class="si">{</span><span class="n">claude_session_id</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">asked</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"model"</span><span class="p">,</span> <span class="s2">"effort"</span><span class="p">,</span> <span class="s2">"permission_mode"</span><span class="p">,</span> <span class="s2">"allow_bypass"</span><span class="p">)</span>
+        <span class="n">argv</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">ccli</span><span class="o">.</span><span class="n">_claude_argv</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">claude_bin</span><span class="p">,</span>
+            <span class="n">supported</span><span class="o">=</span><span class="n">ccli</span><span class="o">.</span><span class="n">ALL_FLAGS</span><span class="p">,</span>
+            <span class="n">resume_id</span><span class="o">=</span><span class="n">claude_session_id</span><span class="p">,</span>
+            <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">opts</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">asked</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">opts</span><span class="p">},</span>
+        <span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">claude_args</span><span class="o">=</span><span class="p">(</span><span class="s2">"--resume"</span><span class="p">,</span> <span class="n">claude_session_id</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_start</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">claude_args</span><span class="o">=</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
         <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh resume failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">return</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">(</span>
@@ -699,7 +752,8 @@
             <span class="n">url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
             <span class="n">url_source</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
             <span class="n">warning</span><span class="o">=</span><span class="s2">"SSH resume initiated — run `xa sync` then `xa list` to see the URL."</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="p">)</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">kill</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]{1,48}$"</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
@@ -710,6 +764,43 @@
         <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ssh_cmd</span><span class="p">(</span><span class="n">remote_cmd</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh kill failed: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<div class="viewcode-block" id="SSHHost.kill_session">
+<a class="viewcode-back" href="../../../_autosummary/xa.hosts.ssh.html#xa.SSHHost.kill_session">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">kill_session</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="s2">"Session"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>  <span class="c1"># noqa: F821</span>
+<span class="w">        </span><span class="sd">"""End the claude of ``session`` and nothing else: a tmux pane that ran only it</span>
+<span class="sd">        closes, one where a person started it in their shell stays.</span>
+
+<span class="sd">        The listing comes from a copy that may be an hour old, so the machine is asked</span>
+<span class="sd">        first whether the pid is still that session's claude. If not, nothing is ended and</span>
+<span class="sd">        ``RuntimeError`` says why. That claude is asked to stop; this does not wait for it.</span>
+<span class="sd">        """</span>
+        <span class="n">pid</span><span class="p">,</span> <span class="n">sid</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">live_pid</span><span class="p">,</span> <span class="n">session</span><span class="o">.</span><span class="n">id</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="n">pid</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[0-9A-Za-z-]+"</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the session's record names no process that can be ended"</span><span class="p">)</span>
+        <span class="n">home</span> <span class="o">=</span> <span class="n">_remote_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">remote_claude_home</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"remote_claude_home"</span><span class="p">)</span>
+        <span class="n">script</span> <span class="o">=</span> <span class="n">_quoted</span><span class="p">(</span><span class="n">_KILL_SESSION</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"the script"</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ssh_cmd</span><span class="p">(</span><span class="sa">f</span><span class="s2">"sh -c </span><span class="si">{</span><span class="n">script</span><span class="si">}</span><span class="s2"> sh </span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">pid</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
+        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"ssh kill on </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: no answer in </span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s; "</span>
+                <span class="s2">"the session may or may not have ended"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh kill on </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="n">why</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="n">_REFUSED</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"nothing was ended on </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="s2">"(`xa sync --force` reads its sessions again)"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ssh kill on </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> pid:</span><span class="si">{</span><span class="n">pid</span><span class="si">}</span><span class="s2">"</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">capture_pane</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lines</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9_.-]{1,48}$"</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
@@ -749,7 +840,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f5c170c"></script>
+</div><script src="../../../_static/documentation_options.js?v=4fed8de7"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

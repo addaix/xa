@@ -23,6 +23,17 @@ composes them into a host-agnostic API.
 | [`Session`](#xa.sessions.Session)(id, claude_session_id, ...[, ...])   | Canonical session record — valid across hosts and states.   |
 |-----------------------------------------------------------------------------------------------|-------------------------------------------------------------|
 
+### Exceptions
+
+| [`AmbiguousSession`](#xa.sessions.AmbiguousSession)   | The start of an id that several sessions have.   |
+|---------------------------------------------------------------------|--------------------------------------------------|
+
+### *exception* xa.sessions.AmbiguousSession
+
+Bases: [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#LookupError)
+
+The start of an id that several sessions have.
+
 ### *class* xa.sessions.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None, pane_provider=None, pane_ref=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -41,7 +52,7 @@ Where this session’s pane is, or `None` (a session with no terminal).
 
 Find one session by full ID or unique prefix.
 
-Raises `LookupError` if the prefix is ambiguous.
+Raises [`AmbiguousSession`](#xa.sessions.AmbiguousSession) (a `LookupError`) if several have the prefix.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](#xa.sessions.Session)]
@@ -65,9 +76,12 @@ Kills the backing tmux session only when it is *dedicated* to this
 claude (single pane, claude verified in it) — a claude living in one
 window of a shared multi-window workspace must not take the whole
 workspace down, so there we SIGTERM the identity-verified pid
-instead. Remote hosts keep the name-kill contract (their server
-applies its own scoping). Returns a short description of what was
-killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
+instead. A remote host is given the session itself (its `kill_session`)
+and ends that one alone; a host of your own that only has `kill(name)` is
+given the tmux name. `session.host` must be one of `hosts` (default: this
+machine as `local`), since a pid says nothing on another machine. Returns a
+short description of what was killed (e.g. `"tmux:mysess"` / `"pid:1234"` /
+`"iterm:<session id>"`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -116,8 +130,9 @@ started with `--dangerously-skip-permissions` comes back with it.
 fact had to be dropped (bypass refused to root), the result’s `warning`
 says so.
 
-Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way. So it is with `archive_store` and
+Only for a local host: a remote one gets exactly what the caller set. Another xa
+server reads its own transcript the same way; an SSH host does not, so there the
+`warning` names what the transcript had and was not asked for. Local too are `archive_store` and
 `pane_store`, where a resume on this machine is recorded (see
 [`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session)): only for a pane in tmux, the only one
 [`xa.archive.reconcile()`](xa.archive.html.md#xa.archive.reconcile) can ask about.

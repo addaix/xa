@@ -275,6 +275,11 @@
 <span class="sd">The protocol is duck-typed (``runtime_checkable``), so user extensions</span>
 <span class="sd">only need to implement the methods they actually use — unused methods</span>
 <span class="sd">can raise ``NotImplementedError``.</span>
+
+<span class="sd">One method is optional, and a host should have it: ``kill_session(session) -&gt; str`` ends</span>
+<span class="sd">that session alone and says what was ended. :func:`xa.sessions.kill_session` gives it the</span>
+<span class="sd">session; a host without it gets ``kill(tmux_name)``, which ends all that runs in that</span>
+<span class="sd">tmux session.</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -363,7 +368,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6f5c170c"></script>
+</div><script src="../../_static/documentation_options.js?v=4fed8de7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

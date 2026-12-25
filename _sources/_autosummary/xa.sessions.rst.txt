@@ -23,3 +23,9 @@ xa.sessions
    
       Session
    
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      AmbiguousSession
+   

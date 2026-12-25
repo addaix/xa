@@ -105,6 +105,15 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Client for a remote `xa serve` instance.
 
+#### kill_session(session)
+
+End `session`, named by its own id: the server then ends what belongs to it
+alone, and leaves a tmux workspace it shares with others. Returns what the server
+says it ended.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### sync(`*`, force=False)
 
 HTTP sessions are fetched fresh on each listing — no separate sync.
@@ -199,6 +208,26 @@ Transcripts via rsync; actions via ssh exec.
   * **cache_dir** ([`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Where to stage the rsync’d tree locally.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
+
+#### kill_session(session)
+
+End the claude of `session` and nothing else: a tmux pane that ran only it
+closes, one where a person started it in their shell stays.
+
+The listing comes from a copy that may be an hour old, so the machine is asked
+first whether the pid is still that session’s claude. If not, nothing is ended and
+`RuntimeError` says why. That claude is asked to stop; this does not wait for it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### resume(claude_session_id, `*`, cwd, \*\*opts)
+
+Resume a session there; `model`, `effort`, `permission_mode` and
+`allow_bypass` go to that claude, which must know the flags they need.
+
+* **Return type:**
+  [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
 
 #### spawn(name, `*`, cwd, \*\*opts)
 
@@ -348,7 +377,7 @@ Claude Code turns every character that is not a letter, digit or `-` into
 
 Find one session by full ID or unique prefix.
 
-Raises `LookupError` if the prefix is ambiguous.
+Raises `AmbiguousSession` (a `LookupError`) if several have the prefix.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](xa.sessions.html.md#xa.sessions.Session)]
@@ -423,9 +452,12 @@ Kills the backing tmux session only when it is *dedicated* to this
 claude (single pane, claude verified in it) — a claude living in one
 window of a shared multi-window workspace must not take the whole
 workspace down, so there we SIGTERM the identity-verified pid
-instead. Remote hosts keep the name-kill contract (their server
-applies its own scoping). Returns a short description of what was
-killed (e.g. `"tmux:mysess"` / `"pid:1234"` / `"iterm:<session id>"`).
+instead. A remote host is given the session itself (its `kill_session`)
+and ends that one alone; a host of your own that only has `kill(name)` is
+given the tmux name. `session.host` must be one of `hosts` (default: this
+machine as `local`), since a pid says nothing on another machine. Returns a
+short description of what was killed (e.g. `"tmux:mysess"` / `"pid:1234"` /
+`"iterm:<session id>"`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -559,8 +591,9 @@ started with `--dangerously-skip-permissions` comes back with it.
 fact had to be dropped (bypass refused to root), the result’s `warning`
 says so.
 
-Only for a local host: a remote one gets exactly what the caller set, and
-its own xa reads its own transcript the same way. So it is with `archive_store` and
+Only for a local host: a remote one gets exactly what the caller set. Another xa
+server reads its own transcript the same way; an SSH host does not, so there the
+`warning` names what the transcript had and was not asked for. Local too are `archive_store` and
 `pane_store`, where a resume on this machine is recorded (see
 [`xa.claude_cli.spawn_session()`](xa.claude_cli.html.md#xa.claude_cli.spawn_session)): only for a pane in tmux, the only one
 [`xa.archive.reconcile()`](xa.archive.html.md#xa.archive.reconcile) can ask about.

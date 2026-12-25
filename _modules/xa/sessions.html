@@ -513,6 +513,13 @@
 <span class="c1"># --------------------------------------------------------------------------- #</span>
 
 
+<div class="viewcode-block" id="AmbiguousSession">
+<a class="viewcode-back" href="../../_autosummary/xa.sessions.html#xa.AmbiguousSession">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">AmbiguousSession</span><span class="p">(</span><span class="ne">LookupError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The start of an id that several sessions have."""</span></div>
+
+
+
 <div class="viewcode-block" id="get_session">
 <a class="viewcode-back" href="../../_autosummary/xa.sessions.html#xa.get_session">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_session</span><span class="p">(</span>
@@ -523,7 +530,7 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Session</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Find one session by full ID or unique prefix.</span>
 
-<span class="sd">    Raises ``LookupError`` if the prefix is ambiguous.</span>
+<span class="sd">    Raises :class:`AmbiguousSession` (a ``LookupError``) if several have the prefix.</span>
 <span class="sd">    """</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">list_sessions</span><span class="p">(</span>
         <span class="n">hosts</span><span class="o">=</span><span class="n">hosts</span><span class="p">,</span>
@@ -536,10 +543,12 @@
     <span class="n">prefix</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">session_id</span><span class="p">)]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">prefix</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">({</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">prefix</span><span class="p">})</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>  <span class="c1"># one session may have several transcripts</span>
         <span class="n">names</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">prefix</span><span class="p">[:</span><span class="mi">5</span><span class="p">])</span>
         <span class="n">more</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">5</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">" (+</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">5</span><span class="si">}</span><span class="s2"> more)"</span>
-        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Ambiguous session id '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">' matches: </span><span class="si">{</span><span class="n">names</span><span class="si">}{</span><span class="n">more</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">AmbiguousSession</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Ambiguous session id '</span><span class="si">{</span><span class="n">session_id</span><span class="si">}</span><span class="s2">' matches: </span><span class="si">{</span><span class="n">names</span><span class="si">}{</span><span class="n">more</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">prefix</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
@@ -557,9 +566,12 @@
 <span class="sd">    claude (single pane, claude verified in it) — a claude living in one</span>
 <span class="sd">    window of a shared multi-window workspace must not take the whole</span>
 <span class="sd">    workspace down, so there we SIGTERM the identity-verified pid</span>
-<span class="sd">    instead. Remote hosts keep the name-kill contract (their server</span>
-<span class="sd">    applies its own scoping). Returns a short description of what was</span>
-<span class="sd">    killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` / ``"iterm:&lt;session id&gt;"``).</span>
+<span class="sd">    instead. A remote host is given the session itself (its ``kill_session``)</span>
+<span class="sd">    and ends that one alone; a host of your own that only has ``kill(name)`` is</span>
+<span class="sd">    given the tmux name. ``session.host`` must be one of ``hosts`` (default: this</span>
+<span class="sd">    machine as ``local``), since a pid says nothing on another machine. Returns a</span>
+<span class="sd">    short description of what was killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` /</span>
+<span class="sd">    ``"iterm:&lt;session id&gt;"``).</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">state</span> <span class="o">!=</span> <span class="s2">"live"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"session is not live — nothing to kill"</span><span class="p">)</span>
@@ -605,6 +617,8 @@
             <span class="s2">"cannot kill safely: the session shares its tmux workspace and "</span>
             <span class="s2">"no verified claude pid is available"</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">kill_exactly</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kill_session"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">kill_exactly</span><span class="p">(</span><span class="n">session</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">session</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"session has no tmux name — nothing to kill"</span><span class="p">)</span>
     <span class="n">h</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">)</span>
@@ -634,8 +648,9 @@
 <span class="sd">    fact had to be dropped (bypass refused to root), the result's ``warning``</span>
 <span class="sd">    says so.</span>
 
-<span class="sd">    Only for a local host: a remote one gets exactly what the caller set, and</span>
-<span class="sd">    its own xa reads its own transcript the same way. So it is with ``archive_store`` and</span>
+<span class="sd">    Only for a local host: a remote one gets exactly what the caller set. Another xa</span>
+<span class="sd">    server reads its own transcript the same way; an SSH host does not, so there the</span>
+<span class="sd">    ``warning`` names what the transcript had and was not asked for. Local too are ``archive_store`` and</span>
 <span class="sd">    ``pane_store``, where a resume on this machine is recorded (see</span>
 <span class="sd">    :func:`xa.claude_cli.spawn_session`): only for a pane in tmux, the only one</span>
 <span class="sd">    :func:`xa.archive.reconcile` can ask about.</span>
@@ -646,6 +661,10 @@
     <span class="k">if</span> <span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"telemetry"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"local"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"telemetry applies to local sessions only: a remote host reads its own config"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"http"</span> <span class="ow">and</span> <span class="n">cwd</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"another xa server resumes a session in its own folder: leave cwd out"</span>
         <span class="p">)</span>
     <span class="n">facts</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">notes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -668,10 +687,14 @@
     <span class="n">in_tmux</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">pane_host</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="n">DFLT_PROVIDER</span><span class="p">)</span> <span class="o">==</span> <span class="n">DFLT_PROVIDER</span>
     <span class="k">if</span> <span class="n">archive_store</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"local"</span> <span class="ow">and</span> <span class="n">in_tmux</span><span class="p">:</span>
         <span class="n">opts</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">opts</span><span class="p">,</span> <span class="s2">"archive_store"</span><span class="p">:</span> <span class="n">archive_store</span><span class="p">,</span> <span class="s2">"pane_store"</span><span class="p">:</span> <span class="n">pane_store</span><span class="p">}</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"ssh"</span><span class="p">:</span>
+        <span class="n">notes</span> <span class="o">+=</span> <span class="n">_not_passed_on</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">opts</span><span class="p">)</span>
     <span class="n">target_cwd</span> <span class="o">=</span> <span class="n">cwd</span> <span class="ow">or</span> <span class="p">(</span><span class="n">facts</span><span class="o">.</span><span class="n">cwd</span> <span class="k">if</span> <span class="n">facts</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">session</span><span class="o">.</span><span class="n">cwd</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">target_cwd</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">target_cwd</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"http"</span><span class="p">:</span>  <span class="c1"># which knows its folder</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cannot infer cwd — pass cwd=..."</span><span class="p">)</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">resume</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">target_cwd</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">resume</span><span class="p">(</span>
+        <span class="n">session</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">target_cwd</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">opts</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">notes</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">ccli</span><span class="o">.</span><span class="n">SpawnResult</span><span class="p">):</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 
@@ -679,6 +702,23 @@
         <span class="n">result</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">warning</span><span class="o">=</span><span class="n">warning</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_not_passed_on</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Session</span><span class="p">,</span> <span class="n">opts</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What the transcript says ``session`` was launched with and ``opts`` do not ask for."""</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">session</span><span class="o">.</span><span class="n">transcript_path</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">facts</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">launch_facts</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="n">facts</span><span class="o">.</span><span class="n">permission_mode</span> <span class="k">if</span> <span class="n">facts</span><span class="o">.</span><span class="n">permission_mode</span> <span class="o">!=</span> <span class="s2">"default"</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">had</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="s2">"permission_mode"</span><span class="p">:</span> <span class="n">mode</span><span class="p">}</span>
+    <span class="n">lost</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">had</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">and</span> <span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"permission_mode"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"allow_bypass"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">facts</span><span class="o">.</span><span class="n">bypass_seen</span> <span class="ow">and</span> <span class="n">mode</span> <span class="o">!=</span> <span class="s2">"bypassPermissions"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">asked</span><span class="p">:</span>
+        <span class="n">lost</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"the bypass mode allowed"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">lost</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"resumed without what its transcript had: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lost</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="launch_opts">
@@ -803,17 +843,15 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_host_for</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Session</span><span class="p">,</span> <span class="n">hosts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Resolve ``session.host`` to a concrete Host instance."""</span>
-    <span class="k">if</span> <span class="n">hosts</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">hosts</span> <span class="o">=</span> <span class="n">_default_hosts</span><span class="p">()</span>
-    <span class="n">h</span> <span class="o">=</span> <span class="n">hosts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">host</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">h</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="c1"># Fall back to a default local host when the session's host name</span>
-        <span class="c1"># isn't in the registry — keeps single-host CLI calls working.</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">xa.hosts</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocalHost</span>
-
-        <span class="n">h</span> <span class="o">=</span> <span class="n">LocalHost</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">host</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">h</span>
+<span class="w">    </span><span class="sd">"""The host of ``hosts`` (default: this machine as ``local``) that ``session`` is on.</span>
+<span class="sd">    ``ValueError`` when it is none of them: this machine must not stand in for another."""</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">_default_hosts</span><span class="p">()</span> <span class="k">if</span> <span class="n">hosts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">hosts</span>
+    <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">host</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"the session is on the host </span><span class="si">{</span><span class="n">session</span><span class="o">.</span><span class="n">host</span><span class="si">!r}</span><span class="s2">, which is not one of "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">known</span><span class="p">)</span><span class="si">}</span><span class="s2">: pass hosts= with it"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">known</span><span class="p">[</span><span class="n">session</span><span class="o">.</span><span class="n">host</span><span class="p">]</span>
 </pre></div>
         </article>
       </div>
@@ -842,7 +880,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6f5c170c"></script>
+</div><script src="../../_static/documentation_options.js?v=4fed8de7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

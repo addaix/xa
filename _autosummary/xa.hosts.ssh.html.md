@@ -41,6 +41,26 @@ Transcripts via rsync; actions via ssh exec.
   * **stale_threshold_sec** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Re-sync when the cached copy is older than this. `0` means
     always sync.
 
+#### kill_session(session)
+
+End the claude of `session` and nothing else: a tmux pane that ran only it
+closes, one where a person started it in their shell stays.
+
+The listing comes from a copy that may be an hour old, so the machine is asked
+first whether the pid is still that session’s claude. If not, nothing is ended and
+`RuntimeError` says why. That claude is asked to stop; this does not wait for it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### resume(claude_session_id, `*`, cwd, \*\*opts)
+
+Resume a session there; `model`, `effort`, `permission_mode` and
+`allow_bypass` go to that claude, which must know the flags they need.
+
+* **Return type:**
+  [`SpawnResult`](xa.claude_cli.html.md#xa.claude_cli.SpawnResult)
+
 #### spawn(name, `*`, cwd, \*\*opts)
 
 Start `claude` in `cwd`, in a tmux session called `name`, over SSH

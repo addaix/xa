@@ -18,7 +18,7 @@ Entry point: `xa` (see `[project.scripts]` in `pyproject.toml`).
 | [`gen_secret_cmd`](#xa.cli.gen_secret_cmd)([length])                         | Print a cryptographically strong random hex secret.                                                                                              |
 | [`history_cmd`](#xa.cli.history_cmd)([search, limit, json_out])           | Grep over `~/.claude/history.jsonl`.                                                                                                             |
 | [`info_cmd`](#xa.cli.info_cmd)(session_id[, json_out])                 | Show full metadata + forensics for one session.                                                                                                  |
-| [`kill_cmd`](#xa.cli.kill_cmd)(session_id)                             | Kill the tmux session backing a live Claude Code session.                                                                                        |
+| [`kill_cmd`](#xa.cli.kill_cmd)(session_id)                             | End one live Claude Code session, on whichever configured host it runs.                                                                          |
 | [`list_cmd`](#xa.cli.list_cmd)([project, limit, include_forks, ...])   | List Claude Code sessions across configured hosts, newest first.                                                                                 |
 | [`main`](#xa.cli.main)()                                           | Entry point referenced by `pyproject.toml`'s `[project.scripts]`.                                                                                |
 | [`mk_parser`](#xa.cli.mk_parser)()                                      | The `xa` parser -- a plain [`argparse.ArgumentParser`](https://docs.python.org/3/library/argparse.html#argparse.ArgumentParser), built, not run. |
@@ -120,10 +120,12 @@ Show full metadata + forensics for one session.
 
 ### xa.cli.kill_cmd(session_id)
 
-Kill the tmux session backing a live Claude Code session.
+End one live Claude Code session, on whichever configured host it runs.
+
+Its tmux session closes with it when it ran nothing else.
 
 * **Parameters:**
-  **session_id** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Full UUID or unique prefix, or a tmux session name.
+  **session_id** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Full UUID or unique prefix, or the name of a tmux session of this machine.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -192,7 +194,8 @@ Resume past sessions (`claude --resume`) in new tmux panes, as they were launche
 Each comes back in its original cwd, under its account, with its model
 (when its family differs from the account default) and permission mode
 (`--dangerously-skip-permissions` included) read from its transcript;
-any of these flags overrides the transcript.
+any of these flags overrides the transcript. On an SSH host only the flags you
+give are passed on, and a warning names what the transcript had.
 
 `--since-shutdown` finds the sessions that were alive at the last
 shutdown and lists them (a dry run); add `--apply` to resume them all.

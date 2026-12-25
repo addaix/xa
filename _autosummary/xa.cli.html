@@ -305,7 +305,7 @@ and the <code class="docutils literal notranslate"><span class="pre">archive</sp
 <td><p>Show full metadata + forensics for one session.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.cli.kill_cmd" title="xa.cli.kill_cmd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kill_cmd</span></code></a>(session_id)</p></td>
-<td><p>Kill the tmux session backing a live Claude Code session.</p></td>
+<td><p>End one live Claude Code session, on whichever configured host it runs.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#xa.cli.list_cmd" title="xa.cli.list_cmd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_cmd</span></code></a>([project, limit, include_forks, ...])</p></td>
 <td><p>List Claude Code sessions across configured hosts, newest first.</p></td>
@@ -478,10 +478,11 @@ is to stdout with a trailing newline; pipe it into anything.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.cli.kill_cmd">
 <span class="sig-prename descclassname"><span class="pre">xa.cli.</span></span><span class="sig-name descname"><span class="pre">kill_cmd</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/cli.html#kill_cmd"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.cli.kill_cmd" title="Link to this definition">¶</a></dt>
-<dd><p>Kill the tmux session backing a live Claude Code session.</p>
+<dd><p>End one live Claude Code session, on whichever configured host it runs.</p>
+<p>Its tmux session closes with it when it ran nothing else.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>session_id</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Full UUID or unique prefix, or a tmux session name.</p>
+<dd class="field-odd"><p><strong>session_id</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Full UUID or unique prefix, or the name of a tmux session of this machine.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -577,7 +578,8 @@ crowsnest home with <code class="docutils literal notranslate"><span class="pre"
 <p>Each comes back in its original cwd, under its account, with its model
 (when its family differs from the account default) and permission mode
 (<code class="docutils literal notranslate"><span class="pre">--dangerously-skip-permissions</span></code> included) read from its transcript;
-any of these flags overrides the transcript.</p>
+any of these flags overrides the transcript. On an SSH host only the flags you
+give are passed on, and a warning names what the transcript had.</p>
 <p><code class="docutils literal notranslate"><span class="pre">--since-shutdown</span></code> finds the sessions that were alive at the last
 shutdown and lists them (a dry run); add <code class="docutils literal notranslate"><span class="pre">--apply</span></code> to resume them all.</p>
 <dl class="field-list simple">
@@ -827,7 +829,7 @@ environment and never a command line. Not for typing at a terminal.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6f5c170c"></script>
+</div><script src="../_static/documentation_options.js?v=4fed8de7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

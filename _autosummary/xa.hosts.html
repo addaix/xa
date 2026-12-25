@@ -283,6 +283,10 @@ over SSH, or behind another <code class="docutils literal notranslate"><span cla
 <p>The protocol is duck-typed (<code class="docutils literal notranslate"><span class="pre">runtime_checkable</span></code>), so user extensions
 only need to implement the methods they actually use — unused methods
 can raise <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.</p>
+<p>One method is optional, and a host should have it: <code class="docutils literal notranslate"><span class="pre">kill_session(session)</span> <span class="pre">-&gt;</span> <span class="pre">str</span></code> ends
+that session alone and says what was ended. <a class="reference internal" href="xa.sessions.html#xa.sessions.kill_session" title="xa.sessions.kill_session"><code class="xref py py-func docutils literal notranslate"><span class="pre">xa.sessions.kill_session()</span></code></a> gives it the
+session; a host without it gets <code class="docutils literal notranslate"><span class="pre">kill(tmux_name)</span></code>, which ends all that runs in that
+tmux session.</p>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -322,6 +326,19 @@ can raise <code class="docutils literal notranslate"><span class="pre">NotImplem
 <p>Client for a remote <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">serve</span></code> instance.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.hosts.HTTPHost.kill_session">
+<span class="sig-name descname"><span class="pre">kill_session</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/http.html#HTTPHost.kill_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.HTTPHost.kill_session" title="Link to this definition">¶</a></dt>
+<dd><p>End <code class="docutils literal notranslate"><span class="pre">session</span></code>, named by its own id: the server then ends what belongs to it
+alone, and leaves a tmux workspace it shares with others. Returns what the server
+says it ended.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="xa.hosts.HTTPHost.sync">
 <span class="sig-name descname"><span class="pre">sync</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/http.html#HTTPHost.sync"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.HTTPHost.sync" title="Link to this definition">¶</a></dt>
@@ -422,6 +439,33 @@ always sync.</p></li>
 </ul>
 </dd>
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.hosts.SSHHost.kill_session">
+<span class="sig-name descname"><span class="pre">kill_session</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/ssh.html#SSHHost.kill_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.SSHHost.kill_session" title="Link to this definition">¶</a></dt>
+<dd><p>End the claude of <code class="docutils literal notranslate"><span class="pre">session</span></code> and nothing else: a tmux pane that ran only it
+closes, one where a person started it in their shell stays.</p>
+<p>The listing comes from a copy that may be an hour old, so the machine is asked
+first whether the pid is still that session’s claude. If not, nothing is ended and
+<code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> says why. That claude is asked to stop; this does not wait for it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="xa.hosts.SSHHost.resume">
+<span class="sig-name descname"><span class="pre">resume</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claude_session_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">opts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/ssh.html#SSHHost.resume"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.SSHHost.resume" title="Link to this definition">¶</a></dt>
+<dd><p>Resume a session there; <code class="docutils literal notranslate"><span class="pre">model</span></code>, <code class="docutils literal notranslate"><span class="pre">effort</span></code>, <code class="docutils literal notranslate"><span class="pre">permission_mode</span></code> and
+<code class="docutils literal notranslate"><span class="pre">allow_bypass</span></code> go to that claude, which must know the flags they need.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="xa.claude_cli.html#xa.claude_cli.SpawnResult" title="xa.claude_cli.SpawnResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SpawnResult</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="xa.hosts.SSHHost.spawn">
 <span class="sig-name descname"><span class="pre">spawn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">opts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/hosts/ssh.html#SSHHost.spawn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.hosts.SSHHost.spawn" title="Link to this definition">¶</a></dt>
@@ -536,6 +580,7 @@ hold an SSH connection open for up to 2 minutes).</p>
             <ul>
 <li><a class="reference internal" href="#">xa.hosts</a><ul>
 <li><a class="reference internal" href="#xa.hosts.HTTPHost"><code class="docutils literal notranslate"><span class="pre">HTTPHost</span></code></a><ul>
+<li><a class="reference internal" href="#xa.hosts.HTTPHost.kill_session"><code class="docutils literal notranslate"><span class="pre">HTTPHost.kill_session()</span></code></a></li>
 <li><a class="reference internal" href="#xa.hosts.HTTPHost.sync"><code class="docutils literal notranslate"><span class="pre">HTTPHost.sync()</span></code></a></li>
 </ul>
 </li>
@@ -551,6 +596,8 @@ hold an SSH connection open for up to 2 minutes).</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#xa.hosts.SSHHost"><code class="docutils literal notranslate"><span class="pre">SSHHost</span></code></a><ul>
+<li><a class="reference internal" href="#xa.hosts.SSHHost.kill_session"><code class="docutils literal notranslate"><span class="pre">SSHHost.kill_session()</span></code></a></li>
+<li><a class="reference internal" href="#xa.hosts.SSHHost.resume"><code class="docutils literal notranslate"><span class="pre">SSHHost.resume()</span></code></a></li>
 <li><a class="reference internal" href="#xa.hosts.SSHHost.spawn"><code class="docutils literal notranslate"><span class="pre">SSHHost.spawn()</span></code></a></li>
 <li><a class="reference internal" href="#xa.hosts.SSHHost.sync"><code class="docutils literal notranslate"><span class="pre">SSHHost.sync()</span></code></a></li>
 </ul>
@@ -567,7 +614,7 @@ hold an SSH connection open for up to 2 minutes).</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6f5c170c"></script>
+</div><script src="../_static/documentation_options.js?v=4fed8de7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
