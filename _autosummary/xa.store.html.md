@@ -76,6 +76,9 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Append-only JSONL file with an `Iterable` reader.
 
+A line that was cut short (a full disk, a program killed while it wrote) is skipped,
+like any that is not a JSON object, and the next event starts on a line of its own.
+
 ```pycon
 >>> import tempfile, pathlib
 >>> with tempfile.TemporaryDirectory() as td:

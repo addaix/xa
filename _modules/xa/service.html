@@ -514,14 +514,11 @@
         <span class="n">d</span><span class="p">[</span><span class="s2">"transcript_path"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"transcript_path"</span><span class="p">])</span> <span class="k">if</span> <span class="n">d</span><span class="p">[</span><span class="s2">"transcript_path"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="c1"># Apply a label/hidden overlay if present. Lookup order goes from</span>
-        <span class="c1"># most session-specific to least: archive id (= claude session id</span>
-        <span class="c1"># for transcript-only sessions) → claude_session_id → tmux_name.</span>
-        <span class="c1"># tmux names get reused, so they're last to avoid an old session's</span>
-        <span class="c1"># label leaking onto a new one of the same name.</span>
+        <span class="c1"># Apply a label/hidden overlay if present, by the session's own ids:</span>
+        <span class="c1"># its tmux name may have been another session's.</span>
         <span class="n">ov</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="n">overlay_map</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">key</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">overlay_map</span><span class="p">:</span>
                     <span class="n">ov</span> <span class="o">=</span> <span class="n">overlay_map</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
                     <span class="k">break</span>
@@ -972,12 +969,16 @@
         <span class="c1"># Try to find a matching Session (live or transcript-only). If</span>
         <span class="c1"># none, we still accept the request and record the overlay —</span>
         <span class="c1"># archive-only records are identified by their hex id.</span>
+        <span class="c1"># A tmux name goes first: it may be the start of another's session id.</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">sess</span><span class="o">.</span><span class="n">list_sessions</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="s2">"live"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">)</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">tmux_name</span> <span class="o">==</span> <span class="nb">id</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">s</span> <span class="o">=</span> <span class="n">_resolve_session</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="n">s</span> <span class="ow">or</span> <span class="n">_resolve_session</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">LookupError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
 
-        <span class="n">keys_to_label</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="nb">id</span><span class="p">]</span>
+        <span class="c1"># Under its own ids: its tmux name may be another session's later.</span>
+        <span class="n">keys_to_label</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">s</span> <span class="k">else</span> <span class="p">[</span><span class="nb">id</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">s</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"live"</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span> <span class="ow">and</span> <span class="n">label</span><span class="p">:</span>
                 <span class="c1"># Written first: a reconcile that ran between the two would find the new</span>
@@ -1003,8 +1004,6 @@
                 <span class="n">keys_to_label</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">claude_session_id</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">claude_session_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">keys_to_label</span><span class="p">:</span>
                 <span class="n">keys_to_label</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">keys_to_label</span><span class="p">:</span>
-                <span class="n">keys_to_label</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">tmux_name</span><span class="p">)</span>
 
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys_to_label</span><span class="p">:</span>
             <span class="n">arch</span><span class="o">.</span><span class="n">append_label</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
@@ -1053,7 +1052,9 @@
         <span class="n">out</span> <span class="o">=</span> <span class="n">_record_dict</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">cwd</span> <span class="ow">and</span> <span class="n">rec</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">:</span>
             <span class="n">path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">transcript_path</span><span class="p">(</span>
-                <span class="n">rec</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span>
+                <span class="n">rec</span><span class="o">.</span><span class="n">cwd</span><span class="p">,</span>
+                <span class="n">rec</span><span class="o">.</span><span class="n">claude_session_id</span><span class="p">,</span>
+                <span class="n">claude_home</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">claude_home</span> <span class="ow">or</span> <span class="n">claude_home</span><span class="p">),</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">out</span><span class="p">[</span><span class="s2">"transcript_forensics"</span><span class="p">]</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="n">cfs</span><span class="o">.</span><span class="n">transcript_forensics</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>

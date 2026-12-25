@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-25T07:33:27Z",
+  "built_at": "2026-12-25T07:42:03Z",
   "package": {
     "name": "xa",
     "version": "0.1.47",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "83b4cfba0505c5ca157e08c9b627ce8dbd949847",
-    "short_commit": "83b4cfb",
+    "commit": "ea10397011eeb124e62f03450e5ae2664bf3ad76",
+    "short_commit": "ea10397",
     "branch": "main",
-    "tags": [
-      "0.1.47"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/xa",
-    "commit_url": "https://github.com/addaix/xa/commit/83b4cfba0505c5ca157e08c9b627ce8dbd949847",
+    "commit_url": "https://github.com/addaix/xa/commit/ea10397011eeb124e62f03450e5ae2664bf3ad76",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/xa",
-    "sha": "6a4371a81c0940c480886e268e8c65a2640f9858",
+    "sha": "ea10397011eeb124e62f03450e5ae2664bf3ad76",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51747914088",
-    "run_url": "https://github.com/addaix/xa/actions/runs/51747914088",
+    "run_id": "51749095579",
+    "run_url": "https://github.com/addaix/xa/actions/runs/51749095579",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -62,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.46",
-    "relation": "ahead",
+    "latest": "0.1.47",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout 83b4cfba0505c5ca157e08c9b627ce8dbd949847\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/xa && cd xa\ngit checkout ea10397011eeb124e62f03450e5ae2664bf3ad76\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.47) is ahead of the latest release on PyPI (0.1.46): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

@@ -58,7 +58,7 @@ xa — tools for managing remote Claude Code sessions.
 | [`SSHHost`](#xa.SSHHost)(name, \*, host[, user, ...])            | Transcripts via rsync; actions via ssh exec.                         |
 | [`Settings`](#xa.Settings)(cache_dir[, stale_threshold_sec, ...]) |                                                                      |
 
-### *class* xa.ArchiveRecord(id, name, cwd, created, url, gone, gone_detected, gone_reason, pane_log_bytes, claude_session_id, forensics, label=None, hidden=False)
+### *class* xa.ArchiveRecord(id, name, cwd, created, url, gone, gone_detected, gone_reason, pane_log_bytes, claude_session_id, forensics, label=None, hidden=False, claude_home=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -129,6 +129,9 @@ Duck-typed interface every transport satisfies.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Append-only JSONL file with an `Iterable` reader.
+
+A line that was cut short (a full disk, a program killed while it wrote) is skipped,
+like any that is not a JSON object, and the next event starts on a line of its own.
 
 ```pycon
 >>> import tempfile, pathlib
@@ -258,11 +261,12 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Summary of a transcript JSONL, cheap enough to compute for listings.
 
-### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None, tmux_program=None)
+### xa.append_created(events, `*`, id, name, cwd, claude_bin, tmux_created_ts=None, pane_log=None, resumed_from=None, resumed_claude_session_id=None, tmux_server_pid=None, tmux_session_id=None, tmux_program=None, claude_home=None)
 
 Record a session that started. `tmux_server_pid` and `tmux_session_id` say which
 one it is ([`xa.tmux.TmuxSession`](xa.tmux.html.md#xa.tmux.TmuxSession)), whatever it is called later;
-`tmux_program` is the name of that server’s process.
+`tmux_program` is the name of that server’s process. `claude_home` is the home of
+the account it runs under, where its transcript is.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -278,9 +282,10 @@ Mark an archived session as hidden (or un-hide it).
 
 Set or clear a user-supplied display label for a session.
 
-`id` can be an archive id, a tmux session name, or a
-`claude_session_id` — whatever key the caller will use to look it
-up later. Empty-string or `None` label clears any prior label.
+`id` can be an archive id, a `claude_session_id`, or the tmux name
+of a running session that xa started: the label is then that session’s,
+not of a later one with that name. Empty-string or `None` label clears
+any prior label.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -464,8 +469,13 @@ Shortcut: just the host registry.
 Fold `labeled` / `hidden` events into `{id: {label, hidden}}`.
 
 Later events win. Useful when rendering live sessions too — callers
-look up by whatever id they know (archive id, claude_session_id,
-tmux name) and apply the overlay if present.
+look up by the archive id or the claude_session_id and apply the
+overlay if present. An event whose id is a tmux name counts for the
+session that had that name when it was written, unless it only repeats
+the label given just before: up to 0.1.47 xa wrote each label under the
+session’s ids and then under its old tmux name. A label is of the
+whole conversation: set by any of its ids, it is found under each.
+Do not look up a tmux name: the next session may have it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -509,6 +519,9 @@ from an older list, and its `None` (tmux did not answer) writes nothing, since a
 `gone` event is never taken back. A session of another tmux server than the one
 asked is gone only once that server is. An empty list does not name its server, so
 `empty_server_pid` asks for one that says it has no session.
+
+A session’s transcript is read in the home it was recorded with; `claude_home` is for
+one whose event names none.
 
 The pane logs of the sessions that ran until now are kept to their limit too
 (`limit_pane_logs()`).

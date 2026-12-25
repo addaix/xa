@@ -350,10 +350,12 @@
     <span class="n">tmux_server_pid</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tmux_session_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tmux_program</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">claude_home</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Record a session that started. ``tmux_server_pid`` and ``tmux_session_id`` say which</span>
 <span class="sd">    one it is (:class:`xa.tmux.TmuxSession`), whatever it is called later;</span>
-<span class="sd">    ``tmux_program`` is the name of that server's process."""</span>
+<span class="sd">    ``tmux_program`` is the name of that server's process. ``claude_home`` is the home of</span>
+<span class="sd">    the account it runs under, where its transcript is."""</span>
     <span class="n">ev</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"ts"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
         <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"created"</span><span class="p">,</span>
@@ -369,6 +371,8 @@
         <span class="n">ev</span><span class="p">[</span><span class="s2">"tmux_session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tmux_session_id</span>
         <span class="k">if</span> <span class="n">tmux_program</span><span class="p">:</span>
             <span class="n">ev</span><span class="p">[</span><span class="s2">"tmux_program"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tmux_program</span>
+    <span class="k">if</span> <span class="n">claude_home</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ev</span><span class="p">[</span><span class="s2">"claude_home"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">claude_home</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">pane_log</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">ev</span><span class="p">[</span><span class="s2">"pane_log"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pane_log</span>
     <span class="k">if</span> <span class="n">resumed_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -449,9 +453,10 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">append_label</span><span class="p">(</span><span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Set or clear a user-supplied display label for a session.</span>
 
-<span class="sd">    ``id`` can be an archive id, a tmux session name, or a</span>
-<span class="sd">    ``claude_session_id`` — whatever key the caller will use to look it</span>
-<span class="sd">    up later. Empty-string or ``None`` label clears any prior label.</span>
+<span class="sd">    ``id`` can be an archive id, a ``claude_session_id``, or the tmux name</span>
+<span class="sd">    of a running session that xa started: the label is then that session's,</span>
+<span class="sd">    not of a later one with that name. Empty-string or ``None`` label clears</span>
+<span class="sd">    any prior label.</span>
 <span class="sd">    """</span>
     <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
         <span class="p">{</span>
@@ -680,36 +685,42 @@
     <span class="n">events</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">JsonLinesStore</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Fold event stream into ``{id: {name, old_names, cwd, tmux_created_ts,</span>
-<span class="sd">    tmux_server_pid, tmux_session_id, tmux_program, claude_session_id}}`` for sessions that have a ``created`` event but no ``gone``</span>
-<span class="sd">    event yet.</span>
+<span class="sd">    tmux_server_pid, tmux_session_id, tmux_program, claude_home, claude_session_id}}`` for</span>
+<span class="sd">    sessions that have a ``created`` event but no ``gone`` event yet.</span>
 <span class="sd">    """</span>
     <span class="n">alive</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
-        <span class="n">sid</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
-            <span class="k">continue</span>
-        <span class="n">kind</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"created"</span><span class="p">:</span>
-            <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
-                <span class="s2">"old_names"</span><span class="p">:</span> <span class="p">(),</span>
-                <span class="s2">"cwd"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">),</span>
-                <span class="s2">"tmux_created_ts"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_created_ts"</span><span class="p">),</span>
-                <span class="s2">"tmux_server_pid"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_server_pid"</span><span class="p">),</span>
-                <span class="s2">"tmux_session_id"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_session_id"</span><span class="p">),</span>
-                <span class="s2">"tmux_program"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_program"</span><span class="p">),</span>
-            <span class="p">}</span>
-        <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"url_acquired"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">alive</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"claude_session_id"</span><span class="p">):</span>
-                <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">][</span><span class="s2">"claude_session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"claude_session_id"</span><span class="p">]</span>
-        <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"renamed"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">alive</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
-                <span class="n">was</span> <span class="o">=</span> <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
-                <span class="n">was</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">was</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">],</span> <span class="n">was</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span>
-                <span class="n">was</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
-        <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"gone"</span><span class="p">:</span>
-            <span class="n">alive</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">_fold_alive</span><span class="p">(</span><span class="n">alive</span><span class="p">,</span> <span class="n">ev</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">alive</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fold_alive</span><span class="p">(</span><span class="n">alive</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">],</span> <span class="n">ev</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Bring ``alive`` (:func:`_index_alive`) up to date with the next event."""</span>
+    <span class="n">sid</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"created"</span><span class="p">:</span>
+        <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
+            <span class="s2">"old_names"</span><span class="p">:</span> <span class="p">(),</span>
+            <span class="s2">"cwd"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">),</span>
+            <span class="s2">"tmux_created_ts"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_created_ts"</span><span class="p">),</span>
+            <span class="s2">"tmux_server_pid"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_server_pid"</span><span class="p">),</span>
+            <span class="s2">"tmux_session_id"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_session_id"</span><span class="p">),</span>
+            <span class="s2">"tmux_program"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tmux_program"</span><span class="p">),</span>
+            <span class="s2">"claude_home"</span><span class="p">:</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"claude_home"</span><span class="p">),</span>
+        <span class="p">}</span>
+    <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"url_acquired"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">alive</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"claude_session_id"</span><span class="p">):</span>
+            <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">][</span><span class="s2">"claude_session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"claude_session_id"</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"renamed"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">alive</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
+            <span class="n">was</span> <span class="o">=</span> <span class="n">alive</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+            <span class="n">was</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">was</span><span class="p">[</span><span class="s2">"old_names"</span><span class="p">],</span> <span class="n">was</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span>
+            <span class="n">was</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"gone"</span><span class="p">:</span>
+        <span class="n">alive</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_same</span><span class="p">(</span><span class="n">meta</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">live</span><span class="p">:</span> <span class="n">tm</span><span class="o">.</span><span class="n">TmuxSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -808,6 +819,9 @@
 <span class="sd">    asked is gone only once that server is. An empty list does not name its server, so</span>
 <span class="sd">    ``empty_server_pid`` asks for one that says it has no session.</span>
 
+<span class="sd">    A session's transcript is read in the home it was recorded with; ``claude_home`` is for</span>
+<span class="sd">    one whose event names none.</span>
+
 <span class="sd">    The pane logs of the sessions that ran until now are kept to their limit too</span>
 <span class="sd">    (:func:`limit_pane_logs`).</span>
 <span class="sd">    """</span>
@@ -849,7 +863,8 @@
         <span class="n">cwd</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span>
         <span class="n">cs_id</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"claude_session_id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cwd</span> <span class="ow">and</span> <span class="n">cs_id</span><span class="p">:</span>
-            <span class="n">path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">transcript_path</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">cs_id</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">claude_home</span><span class="p">)</span>
+            <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">meta</span><span class="p">[</span><span class="s2">"claude_home"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">claude_home</span><span class="p">)</span>
+            <span class="n">path</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">transcript_path</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">cs_id</span><span class="p">,</span> <span class="n">claude_home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">try</span><span class="p">:</span>
                     <span class="n">forensics</span> <span class="o">=</span> <span class="n">cfs</span><span class="o">.</span><span class="n">transcript_forensics</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
@@ -924,8 +939,28 @@
     <span class="n">claude_session_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
     <span class="n">forensics</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span>
     <span class="n">label</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># user-set display label overlay</span>
-    <span class="n">hidden</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># user-set "hide from default view"</span></div>
+    <span class="n">hidden</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># user-set "hide from default view"</span>
+    <span class="n">claude_home</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># the home of the account it ran under</span></div>
 
+
+
+<span class="c1">#: Events about how a session is shown, whose id may be another key than an archive id.</span>
+<span class="n">_OVERLAY_EVENTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"labeled"</span><span class="p">,</span> <span class="s2">"hidden"</span><span class="p">)</span>
+
+<span class="c1">#: The most seconds between two events that one request wrote.</span>
+<span class="n">_ONE_REQUEST</span> <span class="o">=</span> <span class="mf">1.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_repeats</span><span class="p">(</span><span class="n">previous</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">ev</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether ``ev`` gives the label that ``previous``, the event before it, gave to</span>
+<span class="sd">    another id in the same request."""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">previous</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"labeled"</span>
+        <span class="ow">and</span> <span class="n">previous</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">previous</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">),</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">ev</span><span class="p">))</span>
+        <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="n">ev</span><span class="p">[</span><span class="s2">"ts"</span><span class="p">]</span> <span class="o">-</span> <span class="n">previous</span><span class="p">[</span><span class="s2">"ts"</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">_ONE_REQUEST</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="overlays">
@@ -934,22 +969,44 @@
 <span class="w">    </span><span class="sd">"""Fold ``labeled`` / ``hidden`` events into ``{id: {label, hidden}}``.</span>
 
 <span class="sd">    Later events win. Useful when rendering live sessions too — callers</span>
-<span class="sd">    look up by whatever id they know (archive id, claude_session_id,</span>
-<span class="sd">    tmux name) and apply the overlay if present.</span>
+<span class="sd">    look up by the archive id or the claude_session_id and apply the</span>
+<span class="sd">    overlay if present. An event whose id is a tmux name counts for the</span>
+<span class="sd">    session that had that name when it was written, unless it only repeats</span>
+<span class="sd">    the label given just before: up to 0.1.47 xa wrote each label under the</span>
+<span class="sd">    session's ids and then under its old tmux name. A label is of the</span>
+<span class="sd">    whole conversation: set by any of its ids, it is found under each.</span>
+<span class="sd">    Do not look up a tmux name: the next session may have it.</span>
 <span class="sd">    """</span>
-    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">changes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">claude_ids</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">alive</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">before</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
+        <span class="n">_fold_alive</span><span class="p">(</span><span class="n">alive</span><span class="p">,</span> <span class="n">ev</span><span class="p">)</span>
+        <span class="n">previous</span><span class="p">,</span> <span class="n">before</span> <span class="o">=</span> <span class="n">before</span><span class="p">,</span> <span class="n">ev</span>
         <span class="n">kind</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span>
         <span class="n">sid</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"labeled"</span><span class="p">:</span>
-            <span class="n">slot</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="p">{})</span>
-            <span class="n">label</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-            <span class="n">slot</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">=</span> <span class="n">label</span> <span class="k">if</span> <span class="n">label</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"hidden"</span><span class="p">:</span>
-            <span class="n">slot</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="p">{})</span>
-            <span class="n">slot</span><span class="p">[</span><span class="s2">"hidden"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hidden"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"url_acquired"</span> <span class="ow">and</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"claude_session_id"</span><span class="p">):</span>
+            <span class="n">claude_ids</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"claude_session_id"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">_OVERLAY_EVENTS</span><span class="p">:</span>
+            <span class="n">named</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">alive</span><span class="p">)</span> <span class="k">if</span> <span class="n">alive</span><span class="p">[</span><span class="n">a</span><span class="p">][</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="n">sid</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="c1"># the copy follows a label under a session's id, never one under a name</span>
+            <span class="n">by_name</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="n">previous</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">alive</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+            <span class="k">if</span> <span class="n">named</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">by_name</span> <span class="ow">and</span> <span class="n">_repeats</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">ev</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="n">changes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">named</span> <span class="ow">or</span> <span class="n">sid</span><span class="p">,</span> <span class="n">ev</span><span class="p">))</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">ev</span> <span class="ow">in</span> <span class="n">changes</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">ev</span><span class="p">[</span><span class="s2">"event"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hidden"</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">{})[</span><span class="s2">"hidden"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hidden"</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">claude_ids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">{})[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">archive_id</span><span class="p">,</span> <span class="n">claude_id</span> <span class="ow">in</span> <span class="n">claude_ids</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="s2">"label"</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">claude_id</span><span class="p">,</span> <span class="p">{}):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">archive_id</span><span class="p">,</span> <span class="p">{})[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="n">claude_id</span><span class="p">][</span><span class="s2">"label"</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">out</span></div>
 
 
@@ -961,7 +1018,7 @@
     <span class="n">by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
         <span class="n">sid</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">sid</span> <span class="ow">or</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_OVERLAY_EVENTS</span><span class="p">:</span>  <span class="c1"># may be of no record here</span>
             <span class="k">continue</span>
         <span class="n">rec</span> <span class="o">=</span> <span class="n">by_id</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
             <span class="n">sid</span><span class="p">,</span>
@@ -976,6 +1033,7 @@
                 <span class="s2">"gone_reason"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="s2">"claude_session_id"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="s2">"forensics"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"claude_home"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
             <span class="p">},</span>
         <span class="p">)</span>
         <span class="n">kind</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span>
@@ -983,6 +1041,7 @@
             <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
             <span class="n">rec</span><span class="p">[</span><span class="s2">"cwd"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">)</span>
             <span class="n">rec</span><span class="p">[</span><span class="s2">"created"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)</span>
+            <span class="n">rec</span><span class="p">[</span><span class="s2">"claude_home"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"claude_home"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"renamed"</span><span class="p">:</span>
             <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"url_acquired"</span><span class="p">:</span>
@@ -1003,12 +1062,7 @@
     <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ArchiveRecord</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">by_id</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
         <span class="n">ov</span> <span class="o">=</span> <span class="n">overlay</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">rec</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="p">{})</span>
-        <span class="c1"># Also honor an overlay keyed by the session's archive *name* —</span>
-        <span class="c1"># lets a "rename live" flow that didn't yet know the archive id</span>
-        <span class="c1"># survive a later lookup.</span>
-        <span class="k">if</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">overlay</span><span class="p">:</span>
-            <span class="n">ov</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">overlay</span><span class="p">[</span><span class="n">rec</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]],</span> <span class="o">**</span><span class="n">ov</span><span class="p">}</span>
-        <span class="c1"># And by claude_session_id — so overlays set on a transcript id</span>
+        <span class="c1"># Also by claude_session_id — so overlays set on a transcript id</span>
         <span class="c1"># follow the session into its archive record.</span>
         <span class="k">if</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"claude_session_id"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">rec</span><span class="p">[</span><span class="s2">"claude_session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">overlay</span><span class="p">:</span>
             <span class="n">ov</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">overlay</span><span class="p">[</span><span class="n">rec</span><span class="p">[</span><span class="s2">"claude_session_id"</span><span class="p">]],</span> <span class="o">**</span><span class="n">ov</span><span class="p">}</span>
@@ -1027,6 +1081,7 @@
                 <span class="n">forensics</span><span class="o">=</span><span class="n">rec</span><span class="p">[</span><span class="s2">"forensics"</span><span class="p">],</span>
                 <span class="n">label</span><span class="o">=</span><span class="n">ov</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">),</span>
                 <span class="n">hidden</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">ov</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hidden"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)),</span>
+                <span class="n">claude_home</span><span class="o">=</span><span class="n">rec</span><span class="p">[</span><span class="s2">"claude_home"</span><span class="p">],</span>
             <span class="p">)</span>
         <span class="p">)</span>
     <span class="n">out</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">created</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
