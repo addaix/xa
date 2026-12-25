@@ -225,7 +225,8 @@ def remote_control_at_startup(
     the key in project, local and managed settings, and a project-level
     ``false`` outranks a user-level ``true`` — so a ``True`` here is
     "configured on for this user", not a guarantee about a given session.
-    xa uses it to explain a missing URL, never to decide behavior.
+    xa uses it to explain a missing URL, and to tell whether one may come to a session
+    that is to have none, where the claude cannot be told so.
     """
     path = Path(claude_home) / "settings.json"
     try:
