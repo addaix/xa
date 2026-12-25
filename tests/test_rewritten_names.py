@@ -175,13 +175,13 @@ def test_a_damaged_row_does_not_stop_the_others(stores, name):
 
 @needs_tmux
 @pytest.mark.parametrize(
-    "folder", ["it's $HOME; x", "#{pid} #S", "100%Y %1c", "#[b", "é\\\\~"]
+    "folder", ["it's $HOME; x", "#{pid} #S", "100%Y %1c", "#[b", "é\\\\~", ""]
 )
 @pytest.mark.parametrize("by_id", [True, False])
 def test_a_pane_is_logged_in_a_folder_of_any_name(own_tmux, tmp_path, folder, by_id):
     made = tm.new_session("work", command=_SAYS, binary=own_tmux)
-    log = tmp_path / folder / "a.log"
-    log.parent.mkdir()
+    log = tmp_path / folder / ("a.log" if folder else "ends in lines\n\n")
+    log.parent.mkdir(exist_ok=True)
     if by_id:
         tm.pipe_made_to_file(made, path=log, binary=own_tmux)
     else:
@@ -336,4 +336,13 @@ def test_a_live_session_whose_record_lost_its_server_is_kept(stores):
     events, panes = stores
     row = {"id": "a", "name": "work", "tmux_created_ts": 1000, "tmux_session_id": "$7"}
     events.append({"event": "created", "tmux_server_pid": "x", **row})
+    assert arch.reconcile(events, panes, [_live("work")]) == []
+    assert arch.reconcile(events, panes, [_live("renamed by hand")]) == []
+
+
+@pytest.mark.parametrize("time", [1e400, float("nan"), 10**400, "x", []])
+def test_a_time_that_is_none_is_left_out(stores, time):
+    events, panes = stores
+    row = {"id": "a", "name": "work", "tmux_created_ts": time}
+    events.append({"event": "created", **row})
     assert arch.reconcile(events, panes, [_live("work")]) == []

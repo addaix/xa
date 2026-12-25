@@ -355,8 +355,12 @@ def _shell_path(path: Path) -> str:
     /a/b.log "$(printf '/a\\043b')"
     """
     raw = os.fsencode(path)
-    spelt = re.sub(rb"[^A-Za-z0-9_./-]", lambda c: b"\\%03o" % ord(c[0]), raw).decode()
-    return f"\"$(printf '{spelt}')\"" if "\\" in spelt else spelt
+    name = raw.rstrip(
+        b"\n"
+    )  # the shell drops newlines at the end of what a command says
+    ends = "\n" * (len(raw) - len(name))
+    spelt = re.sub(rb"[^A-Za-z0-9_./-]", lambda c: b"\\%03o" % ord(c[0]), name).decode()
+    return f"\"$(printf '{spelt}'){ends}\"" if ends or "\\" in spelt else spelt
 
 
 def _tmux_word(text: str) -> str:

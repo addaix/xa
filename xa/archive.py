@@ -457,8 +457,11 @@ def _fold_alive(alive: dict[str, dict], ev: dict) -> None:
             "cwd": ev.get("cwd"),
             "tmux_created_ts": ev.get("tmux_created_ts"),
             "tmux_server_pid": ev.get("tmux_server_pid"),
-            # one server's id says nothing without that server
+            # one server's id says nothing without that server; xa writes both or neither
             "tmux_session_id": ev.get("tmux_server_pid") and ev.get("tmux_session_id"),
+            "server_lost": bool(
+                ev.get("tmux_session_id") and not ev.get("tmux_server_pid")
+            ),
             "tmux_program": ev.get("tmux_program"),
             "claude_home": ev.get("claude_home"),
         }
@@ -499,7 +502,8 @@ def _same(meta: dict, live: tm.TmuxSession) -> bool:
 def _held(alive: Iterable[dict], live: Iterable[tm.TmuxSession]) -> set:
     """Those of the ``live`` sessions that an archived one is by tmux's own ids: one that
     has only a name is another. Its time must be known too, since after a reboot the ids of
-    a record without one may be those of another session."""
+    a record without one may be those of another session. A record of a name alone does not
+    say its server: beside a holder of that name on the one asked, it counts as over."""
     known = [m for m in alive if m["tmux_session_id"] and m["tmux_created_ts"]]
     return {s for s in live if s.session_id and any(_same(m, s) for m in known)}
 
@@ -538,6 +542,8 @@ def _is_over(
     if any(_same(meta, s) for s in live):
         return False
     server = meta["tmux_server_pid"]
+    if meta["server_lost"]:  # it may live on another server than the one asked
+        return False
     if not server or server in asked:
         return True
     recorded = {"program": meta["tmux_program"]} if meta["tmux_program"] else {}
