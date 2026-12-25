@@ -697,8 +697,8 @@ def build_api(
         except LookupError as e:
             raise HTTPException(400, str(e))
 
-        # Not under its tmux name, which another session may have later.
-        keys_to_label: list[str] = [] if s and id == s.tmux_name else [id]
+        # Under its own ids: its tmux name may be another session's later.
+        keys_to_label: list[str] = [] if s else [id]
         if s is not None:
             if s.state == "live" and s.tmux_name and label:
                 # Written first: a reconcile that ran between the two would find the new

@@ -45,7 +45,8 @@ class _Machine:
 
         self.events, panes = stores
         self.live: dict[str, int] = {}
-        monkeypatch.setattr(sess, "list_sessions", lambda **k: self._rows())
+        monkeypatch.setattr(sess, "list_sessions", self._list)
+        self.home = tmp_path
         monkeypatch.setattr(tm, "known_sessions", lambda **k: self._tmux())
         monkeypatch.setattr(tm, "rename_session", self._rename)
         self.client = TestClient(
@@ -56,6 +57,10 @@ class _Machine:
 
     def _rename(self, old, new, **k):
         self.live[new] = self.live.pop(old)
+
+    def _list(self, *, claude_home, limit=100, **k):
+        assert claude_home == self.home
+        return self._rows()[: limit or None]
 
     def _tmux(self):
         return [
@@ -78,9 +83,8 @@ class _Machine:
             for name, n in self.live.items()
         ]
 
-    def start(self, name, n, *, claude=None):
+    def start(self, name, n):
         self.live[name] = n
-        claude = claude or f"sid-{n}"
         ids = {"id": f"aaaaa{n}", "name": name}
         arch.append_created(
             self.events,
@@ -91,7 +95,9 @@ class _Machine:
             tmux_server_pid=77,
             tmux_session_id=f"${n}",
         )
-        arch.append_url_acquired(self.events, **ids, url=URL, claude_session_id=claude)
+        arch.append_url_acquired(
+            self.events, **ids, url=URL, claude_session_id=f"sid-{n}"
+        )
 
     def label(self, id, label):
         reply = self.client.patch(f"/sessions/{id}/label", json={"label": label})
@@ -177,6 +183,44 @@ def test_labels_written_by_an_older_xa_stay_with_their_session(machine):
         {"old-work": "old-work", "work": None},
         {"aaaaa1": "old-work", "aaaaa2": None},
     )
+
+
+def test_an_older_xas_second_copy_of_a_label_goes_to_no_other_session(machine):
+    """``work`` was renamed by hand, which the log does not say, and a new one got its name."""
+    machine.start("work", 1)
+    machine.label("work", "precious")
+    machine._rename("precious", "work")
+    arch.append_renamed(machine.events, id="aaaaa1", old_name="precious", name="work")
+    machine._rename("work", "foo")
+    machine.start("work", 2)
+    arch.append_renamed(machine.events, id="aaaaa2", old_name="work", name="x")
+    machine._rename("work", "x")
+    for key in ("sid-2", "work"):
+        arch.append_label(machine.events, id=key, label="x")
+    assert machine.labels() == (
+        {"foo": "precious", "x": "x"},
+        {"aaaaa1": "precious", "aaaaa2": "x"},
+    )
+
+
+def test_the_same_label_given_later_by_name_counts(stores):
+    events, panes = stores
+    for id in ("a", "b"):
+        arch.append_created(events, id=id, name=id * 2, cwd="/w", claude_bin="claude")
+    for ts, id in ((100.0, "aa"), (200.0, "bb")):
+        events.append({"ts": ts, "event": "labeled", "id": id, "label": "same"})
+    assert {r.label for r in arch.records(events, panes)} == {"same"}
+
+
+def test_a_hidden_record_hides_no_other_of_its_conversation(stores):
+    events, panes = stores
+    for id in ("a", "b"):
+        arch.append_created(events, id=id, name=id, cwd="/w", claude_bin="claude")
+        arch.append_url_acquired(events, id=id, name=id, claude_session_id="sid")
+        arch.append_gone(events, id=id, name=id, reason="abrupt")
+    arch.append_hidden(events, id="a", hidden=True)
+    hidden = {r.id: r.hidden for r in arch.records(events, panes)}
+    assert hidden == {"a": True, "b": False}
 
 
 def test_a_label_by_a_tmux_name_is_of_the_session_that_has_it_then(machine, stores):
@@ -342,7 +386,15 @@ def test_a_home_given_through_a_link_is_the_one_it_leads_to(stores, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "damage", ['{"ts":1,"event":"cre', '["no object"]\n', "7\n", '"text"', "\x00\x00"]
+    "damage",
+    [
+        '{"ts":1,"event":"cre',
+        '["no object"]\n',
+        "7\n",
+        '"text"',
+        "\x00\x00",
+        pytest.param("[" * 200_000 + "\n", id="deep"),
+    ],
 )
 def test_a_damaged_line_costs_no_other_event(stores, damage):
     events, panes = stores

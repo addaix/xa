@@ -648,6 +648,20 @@ class ArchiveRecord:
 #: Events about how a session is shown, whose id may be another key than an archive id.
 _OVERLAY_EVENTS = ("labeled", "hidden")
 
+#: The most seconds between two events that one request wrote.
+_ONE_REQUEST = 1.0
+
+
+def _repeats(previous: dict, ev: dict) -> bool:
+    """Whether ``ev`` gives the label that ``previous``, the event before it, gave to
+    another id in the same request."""
+    return (
+        previous.get("event") == ev.get("event") == "labeled"
+        and previous.get("id") != ev.get("id")
+        and previous.get("label") == ev.get("label")
+        and abs((ev.get("ts") or 0) - (previous.get("ts") or 0)) <= _ONE_REQUEST
+    )
+
 
 def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
     """Fold ``labeled`` / ``hidden`` events into ``{id: {label, hidden}}``.
@@ -655,15 +669,19 @@ def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
     Later events win. Useful when rendering live sessions too — callers
     look up by the archive id or the claude_session_id and apply the
     overlay if present. An event whose id is a tmux name counts for the
-    session that had that name when it was written. A label is of the
+    session that had that name when it was written, unless it only repeats
+    the label given just before: up to 0.1.47 xa wrote each label under the
+    session's ids and then under its old tmux name. A label is of the
     whole conversation: set by any of its ids, it is found under each.
     Do not look up a tmux name: the next session may have it.
     """
     changes: list[tuple[str, dict]] = []
     claude_ids: dict[str, str] = {}
     alive: dict[str, dict] = {}
+    before: dict = {}
     for ev in events:
         _fold_alive(alive, ev)
+        previous, before = before, ev
         kind = ev.get("event")
         sid = ev.get("id")
         if not sid:
@@ -671,8 +689,10 @@ def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
         if kind == "url_acquired" and ev.get("claude_session_id"):
             claude_ids[sid] = ev["claude_session_id"]
         if kind in _OVERLAY_EVENTS:
-            named = (a for a in reversed(alive) if alive[a]["name"] == sid)
-            changes.append((next(named, sid), ev))
+            named = next((a for a in reversed(alive) if alive[a]["name"] == sid), None)
+            if named and _repeats(previous, ev):
+                continue
+            changes.append((named or sid, ev))
     out: dict[str, dict] = {}
     for key, ev in changes:
         if ev["event"] == "hidden":
