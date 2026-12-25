@@ -203,13 +203,25 @@ def test_an_older_xas_second_copy_of_a_label_goes_to_no_other_session(machine):
     )
 
 
-def test_the_same_label_given_later_by_name_counts(stores):
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        ((100.0, "aa", "same"), (100.1, "bb", "same")),  # each by its name
+        ((100.0, "a", "same"), (200.0, "bb", "same")),  # later
+        ((100.0, "a", "one"), (100.1, "bb", "two")),  # another label
+        ((100.0, "a", "same"), (100.1, "b", "same")),  # each by its id
+        (("text", "a", "same"), (None, "bb", "same")),  # when is not known
+    ],
+)
+def test_a_label_given_to_a_second_session_is_no_copy(stores, first, second):
     events, panes = stores
     for id in ("a", "b"):
         arch.append_created(events, id=id, name=id * 2, cwd="/w", claude_bin="claude")
-    for ts, id in ((100.0, "aa"), (200.0, "bb")):
-        events.append({"ts": ts, "event": "labeled", "id": id, "label": "same"})
-    assert {r.label for r in arch.records(events, panes)} == {"same"}
+        arch.append_label(events, id=id, label=f"old-{id}")
+    for ts, id, label in (first, second):
+        events.append({"ts": ts, "event": "labeled", "id": id, "label": label})
+    labels = {r.id: r.label for r in arch.records(events, panes)}
+    assert labels == {"a": first[2], "b": second[2]}
 
 
 def test_a_hidden_record_hides_no_other_of_its_conversation(stores):

@@ -659,7 +659,8 @@ def _repeats(previous: dict, ev: dict) -> bool:
         previous.get("event") == ev.get("event") == "labeled"
         and previous.get("id") != ev.get("id")
         and previous.get("label") == ev.get("label")
-        and abs((ev.get("ts") or 0) - (previous.get("ts") or 0)) <= _ONE_REQUEST
+        and all(isinstance(e.get("ts"), (int, float)) for e in (previous, ev))
+        and abs(ev["ts"] - previous["ts"]) <= _ONE_REQUEST
     )
 
 
@@ -690,7 +691,9 @@ def overlays(events: st.JsonLinesStore) -> dict[str, dict]:
             claude_ids[sid] = ev["claude_session_id"]
         if kind in _OVERLAY_EVENTS:
             named = next((a for a in reversed(alive) if alive[a]["name"] == sid), None)
-            if named and _repeats(previous, ev):
+            # the copy follows a label under a session's id, never one under a name
+            by_name = any(m["name"] == previous.get("id") for m in alive.values())
+            if named and not by_name and _repeats(previous, ev):
                 continue
             changes.append((named or sid, ev))
     out: dict[str, dict] = {}
