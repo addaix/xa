@@ -413,6 +413,22 @@ def _resolved(home) -> Path:
     return Path(home).expanduser().resolve()
 
 
+def same_home(home, other) -> bool:
+    """Whether two paths name the home of one account: one folder, by whatever link, and
+    on a disk that does not tell letter case apart, in whatever case.
+
+    >>> same_home('/h/a', '/h/b/../a'), same_home('/h/a', '/h/b')
+    (True, False)
+    """
+    home, other = _resolved(home), _resolved(other)
+    if home == other:
+        return True
+    try:
+        return os.path.samefile(home, other)
+    except OSError:  # one is not there yet
+        return False
+
+
 def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
     """The names of :data:`CREDENTIAL_VARS` that ``environ`` (default ``os.environ``) holds
     for another account than ``home``'s: none when ``environ``'s own home is ``home``.
@@ -427,7 +443,7 @@ def foreign_credentials(home, *, environ: Optional[dict] = None) -> list[str]:
     if not held:
         return []
     try:
-        same = _resolved(home) == _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME)
+        same = same_home(home, environ.get(HOME_ENV_VAR) or DFLT_HOME)
     except (RuntimeError, OSError):  # a "~name" nobody has, links in a circle
         same = False
     return [] if same else held
@@ -465,14 +481,13 @@ def child_env(
     if home is None:
         return env
     env.pop(XA_HOME_VAR, None)
-    target = _resolved(home)
-    if target != _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME):
+    if not same_home(home, environ.get(HOME_ENV_VAR) or DFLT_HOME):
         for k in (_PROFILE_VAR, *CREDENTIAL_VARS):
             env.pop(k, None)
-    if target == _resolved(DFLT_HOME):
+    if same_home(home, DFLT_HOME):
         env.pop(HOME_ENV_VAR, None)
     else:
-        env[HOME_ENV_VAR] = str(target)
+        env[HOME_ENV_VAR] = str(_resolved(home))
     return env
 
 
@@ -648,9 +663,7 @@ def account_env_tokens(
     ['env', '-u', 'CLAUDE_PROFILE', '-u', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR=/h/b']
     """
     known = os.environ if environ is None else environ
-    switch = bool(known) and _resolved(home) != _resolved(
-        known.get(HOME_ENV_VAR) or DFLT_HOME
-    )
+    switch = bool(known) and not same_home(home, known.get(HOME_ENV_VAR) or DFLT_HOME)
     tokens = env_prefix(
         child_env(environ, home=home),
         environ=environ,

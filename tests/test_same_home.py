@@ -1,0 +1,116 @@
+"""One account's home is one home, by whatever path it is given."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from xa import claude_env as cenv
+from xa import claude_fs as cfs
+from xa import sessions as sess
+from xa import trust
+
+links = pytest.mark.skipif(sys.platform == "win32", reason="a link needs a right there")
+
+#: Invented.
+TOKEN = {"CLAUDE_CODE_OAUTH_TOKEN": "t"}
+
+
+@pytest.fixture
+def user(tmp_path, monkeypatch):
+    """The folder of a user with the default home and a second one."""
+    folder = tmp_path.resolve() / "user"
+    for home in (".claude", "second"):
+        (folder / home).mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(folder))
+    monkeypatch.setenv("USERPROFILE", str(folder))
+    return folder
+
+
+@pytest.fixture
+def no_letter_case(monkeypatch):
+    """A disk that does not tell letter case apart, as a Mac's: only ``samefile`` knows."""
+
+    def samefile(a, b):
+        for path in (a, b):
+            if str(path).lower() not in there:
+                raise FileNotFoundError(path)
+        return str(a).lower() == str(b).lower()
+
+    there: set[str] = set()
+    monkeypatch.setattr(os.path, "samefile", samefile)
+    return there
+
+
+def test_a_home_in_another_letter_case_is_the_same_account(user, no_letter_case):
+    default, second = user / ".claude", user / "second"
+    no_letter_case.update(str(p).lower() for p in (default, second))
+    assert cenv.same_home(user / "Second", second)
+    assert not cenv.same_home(user / "Second", default)
+    mine = {"CLAUDE_CONFIG_DIR": str(second), **TOKEN}
+    assert cenv.foreign_credentials(user / "SECOND", environ=mine) == []
+    assert cenv.child_env(mine, home=user / "SECOND").items() >= TOKEN.items()
+    line = cenv.account_env_tokens(user / "SECOND", environ=mine)
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in line
+    assert "CLAUDE_CONFIG_DIR" not in cenv.child_env({}, home=user / ".Claude")
+    assert trust.claude_config_path(user / ".Claude") == user / ".claude.json"
+
+
+def test_a_home_that_is_not_there_yet_is_no_other(user):
+    assert cenv.same_home(user / "new", user / "x" / ".." / "new")
+    assert not cenv.same_home(user / "new", user / ".claude")
+    env = cenv.child_env(TOKEN, home=user / "new")
+    assert env == {"CLAUDE_CONFIG_DIR": str(user / "new")}
+
+
+@links
+def test_the_trust_answer_goes_where_the_session_reads_it(user):
+    (user / "link").symlink_to(user / ".claude")
+    for home in (user / "link", user / "second" / ".." / ".claude", "~/.claude"):
+        assert "CLAUDE_CONFIG_DIR" not in cenv.child_env({}, home=home)
+        trust.preseed_trust(user, claude_home=home)
+    config = json.loads((user / ".claude.json").read_text())
+    assert config["projects"] == {str(user): {"hasTrustDialogAccepted": True}}
+    assert list((user / ".claude").iterdir()) == []
+
+
+@links
+def test_the_trust_answer_with_a_default_home_that_is_a_link(user):
+    (user / "disk").mkdir()
+    (user / ".claude").rmdir()
+    (user / ".claude").symlink_to(user / "disk")
+    for home in (user / "disk", user / ".claude"):
+        assert trust.claude_config_path(home) == user / ".claude.json"
+
+
+def test_the_trust_answer_of_a_second_home(user):
+    assert trust.claude_config_path("~/second") == user / "second" / ".claude.json"
+
+
+@pytest.mark.parametrize("given", [None, "second"])
+def test_a_resume_compares_the_model_with_the_home_it_runs_under(user, given):
+    """The second home's default is of another family than the session's model."""
+    for home, model in ((".claude", "opus"), ("second", "sonnet")):
+        (user / home / "settings.json").write_text(json.dumps({"model": model}))
+    transcript = user / "s.jsonl"
+    turn = {"role": "assistant", "model": "claude-opus-5-5", "content": []}
+    transcript.write_text(
+        json.dumps({"type": "assistant", "cwd": str(user), "message": turn}) + "\n"
+    )
+    assert cfs.launch_facts(transcript).model == "claude-opus-5-5"
+    started = {}
+    host = SimpleNamespace(
+        kind="local",
+        claude_home=user / ".claude",
+        resume=lambda sid, **opts: started.update(opts),
+    )
+    session = SimpleNamespace(
+        claude_session_id="sid", host="local", transcript_path=transcript, cwd=str(user)
+    )
+    opts = {"claude_home": user / given} if given else {}
+    sess.resume(session, hosts={"local": host}, **opts)
+    assert started["model"] == ("claude-opus-5-5" if given else None)
