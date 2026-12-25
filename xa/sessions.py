@@ -235,6 +235,10 @@ def iter_local_sessions(
 # --------------------------------------------------------------------------- #
 
 
+class AmbiguousSession(LookupError):
+    """The start of an id that several sessions have."""
+
+
 def get_session(
     session_id: str,
     *,
@@ -243,7 +247,7 @@ def get_session(
 ) -> Optional[Session]:
     """Find one session by full ID or unique prefix.
 
-    Raises ``LookupError`` if the prefix is ambiguous.
+    Raises :class:`AmbiguousSession` (a ``LookupError``) if several have the prefix.
     """
     rows = list_sessions(
         hosts=hosts,
@@ -256,10 +260,12 @@ def get_session(
     prefix = [s for s in rows if s.id.startswith(session_id)]
     if not prefix:
         return None
-    if len(prefix) > 1:
+    if len({s.id for s in prefix}) > 1:  # one session may have several transcripts
         names = ", ".join(s.id[:12] for s in prefix[:5])
         more = "" if len(prefix) <= 5 else f" (+{len(prefix) - 5} more)"
-        raise LookupError(f"Ambiguous session id '{session_id}' matches: {names}{more}")
+        raise AmbiguousSession(
+            f"Ambiguous session id '{session_id}' matches: {names}{more}"
+        )
     return prefix[0]
 
 
@@ -274,9 +280,12 @@ def kill_session(
     claude (single pane, claude verified in it) — a claude living in one
     window of a shared multi-window workspace must not take the whole
     workspace down, so there we SIGTERM the identity-verified pid
-    instead. Remote hosts keep the name-kill contract (their server
-    applies its own scoping). Returns a short description of what was
-    killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` / ``"iterm:<session id>"``).
+    instead. A remote host is given the session itself (its ``kill_session``)
+    and ends that one alone; a host of your own that only has ``kill(name)`` is
+    given the tmux name. ``session.host`` must be one of ``hosts`` (default: this
+    machine as ``local``), since a pid says nothing on another machine. Returns a
+    short description of what was killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` /
+    ``"iterm:<session id>"``).
     """
     if session.state != "live":
         raise ValueError("session is not live — nothing to kill")
@@ -322,6 +331,8 @@ def kill_session(
             "cannot kill safely: the session shares its tmux workspace and "
             "no verified claude pid is available"
         )
+    if (kill_exactly := getattr(h, "kill_session", None)) is not None:
+        return kill_exactly(session)
     if not session.tmux_name:
         raise ValueError("session has no tmux name — nothing to kill")
     h.kill(session.tmux_name)
@@ -348,8 +359,9 @@ def resume(
     fact had to be dropped (bypass refused to root), the result's ``warning``
     says so.
 
-    Only for a local host: a remote one gets exactly what the caller set, and
-    its own xa reads its own transcript the same way. So it is with ``archive_store`` and
+    Only for a local host: a remote one gets exactly what the caller set. Another xa
+    server reads its own transcript the same way; an SSH host does not, so there the
+    ``warning`` names what the transcript had and was not asked for. Local too are ``archive_store`` and
     ``pane_store``, where a resume on this machine is recorded (see
     :func:`xa.claude_cli.spawn_session`): only for a pane in tmux, the only one
     :func:`xa.archive.reconcile` can ask about.
@@ -360,6 +372,10 @@ def resume(
     if opts.get("telemetry") is not None and getattr(h, "kind", None) != "local":
         raise ValueError(
             "telemetry applies to local sessions only: a remote host reads its own config"
+        )
+    if getattr(h, "kind", None) == "http" and cwd not in (None, session.cwd):
+        raise ValueError(
+            "another xa server resumes a session in its own folder: leave cwd out"
         )
     facts = None
     notes: list[str] = []
@@ -382,16 +398,37 @@ def resume(
     in_tmux = getattr(pane_host, "name", DFLT_PROVIDER) == DFLT_PROVIDER
     if archive_store is not None and getattr(h, "kind", None) == "local" and in_tmux:
         opts = {**opts, "archive_store": archive_store, "pane_store": pane_store}
+    if getattr(h, "kind", None) == "ssh":
+        notes += _not_passed_on(session, opts)
     target_cwd = cwd or (facts.cwd if facts else None) or session.cwd
-    if not target_cwd:
+    if not target_cwd and getattr(h, "kind", None) != "http":  # which knows its folder
         raise ValueError("cannot infer cwd — pass cwd=...")
-    result = h.resume(session.claude_session_id, cwd=target_cwd, name=name, **opts)
+    result = h.resume(
+        session.claude_session_id, cwd=target_cwd or "", name=name, **opts
+    )
     if notes and isinstance(result, ccli.SpawnResult):
         import dataclasses
 
         warning = "; ".join([*notes, *([result.warning] if result.warning else [])])
         result = dataclasses.replace(result, warning=warning)
     return result
+
+
+def _not_passed_on(session: Session, opts: Mapping) -> list[str]:
+    """What the transcript says ``session`` was launched with and ``opts`` do not ask for."""
+    path = session.transcript_path
+    if path is None or not Path(path).is_file():
+        return []
+    facts = cfs.launch_facts(Path(path))
+    mode = facts.permission_mode if facts.permission_mode != "default" else None
+    had = {"model": facts.model, "permission_mode": mode}
+    lost = [f"{k}={v}" for k, v in had.items() if v and opts.get(k) is None]
+    asked = opts.get("permission_mode") is not None or opts.get("allow_bypass")
+    if facts.bypass_seen and mode != "bypassPermissions" and not asked:
+        lost.append("the bypass mode allowed")
+    if not lost:
+        return []
+    return [f"resumed without what its transcript had: {', '.join(lost)}"]
 
 
 def launch_opts(
@@ -510,14 +547,12 @@ def resume_shell_command(
 
 
 def _host_for(session: Session, hosts: Optional[Mapping[str, object]]) -> object:
-    """Resolve ``session.host`` to a concrete Host instance."""
-    if hosts is None:
-        hosts = _default_hosts()
-    h = hosts.get(session.host)
-    if h is None:
-        # Fall back to a default local host when the session's host name
-        # isn't in the registry — keeps single-host CLI calls working.
-        from xa.hosts import LocalHost
-
-        h = LocalHost(name=session.host)
-    return h
+    """The host of ``hosts`` (default: this machine as ``local``) that ``session`` is on.
+    ``ValueError`` when it is none of them: this machine must not stand in for another."""
+    known = _default_hosts() if hosts is None else hosts
+    if session.host not in known:
+        raise ValueError(
+            f"the session is on the host {session.host!r}, which is not one of "
+            f"{list(known)}: pass hosts= with it"
+        )
+    return known[session.host]

@@ -70,7 +70,7 @@ Don't leave side effects in `~/.claude/` or `~/.xa/`. Use `tmp_path` fixtures an
 4. Add a test in `tests/test_cli.py` (subprocess + `XA_CLAUDE_HOME` if it touches discovery).
 
 **Add a new Host backend.**
-1. Create `xa/hosts/<kind>.py` implementing the duck-typed `Host` protocol (name, kind, `iter_sessions`, `spawn`, `resume`, `kill`, `capture_pane`, `sync`).
+1. Create `xa/hosts/<kind>.py` implementing the duck-typed `Host` protocol (name, kind, `iter_sessions`, `spawn`, `resume`, `kill`, `capture_pane`, `sync`), and `kill_session(session)`, which ends that session alone (without it `kill` gets the tmux name and ends all that runs there).
 2. Register in `xa.hosts.__init__`'s re-exports.
 3. Extend `xa.config._build_host` to handle the new `kind`.
 4. Add tests mirroring `test_hosts_<existing>.py`.

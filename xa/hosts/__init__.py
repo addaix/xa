@@ -9,6 +9,11 @@ over SSH, or behind another ``xa`` server over HTTPS.
 The protocol is duck-typed (``runtime_checkable``), so user extensions
 only need to implement the methods they actually use — unused methods
 can raise ``NotImplementedError``.
+
+One method is optional, and a host should have it: ``kill_session(session) -> str`` ends
+that session alone and says what was ended. :func:`xa.sessions.kill_session` gives it the
+session; a host without it gets ``kill(tmux_name)``, which ends all that runs in that
+tmux session.
 """
 
 from __future__ import annotations

@@ -17,14 +17,21 @@ from __future__ import annotations
 
 import base64
 import json
+from http.client import HTTPException
 from typing import Any, Iterator, Literal, Optional
 from urllib import request as urlrequest
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 
 from xa.claude_cli import SpawnResult
 
 
 AuthKind = Literal["basic", "bearer", None]
+
+
+#: Seconds to wait for an answer to a start or a resume: the server waits up to 120 for the
+#: session's link before it gives one.
+_START_TIMEOUT = 150.0
 
 
 class HTTPHost:
@@ -63,7 +70,15 @@ class HTTPHost:
             return {"Authorization": f"Bearer {self.token}"}
         return {}
 
-    def _request(self, method: str, path: str, *, body: Optional[dict] = None) -> Any:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        body: Optional[dict] = None,
+        at_least: float = 0.0,
+    ) -> Any:
+        """The server's answer, waited for ``timeout`` seconds or ``at_least`` these."""
         url = self.base_url + path
         data: Optional[bytes] = None
         headers = {"Accept": "application/json", **self._auth_header()}
@@ -72,7 +87,7 @@ class HTTPHost:
             headers["Content-Type"] = "application/json"
         req = urlrequest.Request(url, data=data, method=method, headers=headers)
         try:
-            with urlrequest.urlopen(req, timeout=self.timeout) as resp:
+            with urlrequest.urlopen(req, timeout=max(self.timeout, at_least)) as resp:
                 raw = resp.read()
                 ctype = resp.headers.get("Content-Type", "")
                 if "application/json" in ctype:
@@ -84,6 +99,9 @@ class HTTPHost:
             )
         except URLError as e:
             raise RuntimeError(f"{method} {path} → network error: {e.reason}")
+        except (OSError, HTTPException) as e:  # once connected: cut off, or too slow
+            done = "" if method == "GET" else "; it may or may not have done it"
+            raise RuntimeError(f"{method} {path} → no whole answer{done}: {e!r}")
 
     # ------------------------------------------------------------------ #
     # discovery
@@ -154,6 +172,10 @@ class HTTPHost:
     # actions
     # ------------------------------------------------------------------ #
 
+    def _check_started(self, body: Any) -> None:
+        if not isinstance(body, dict):
+            raise RuntimeError(f"{self.name} does not say that it started the session")
+
     def spawn(self, name: str, *, cwd: str, **opts) -> SpawnResult:
         # ``wait: true`` keeps the synchronous contract this method
         # promises (URL in the return value) now that the server defaults
@@ -168,7 +190,9 @@ class HTTPHost:
                 "effort": opts.get("effort"),
                 "wait": True,
             },
+            at_least=_START_TIMEOUT,
         )
+        self._check_started(body)
         return SpawnResult(
             name=body.get("name", name),
             cwd=body.get("cwd", cwd),
@@ -196,7 +220,9 @@ class HTTPHost:
                 # its own transcript for how the session was launched.
                 "permission_mode": opts.get("permission_mode"),
             },
+            at_least=_START_TIMEOUT,
         )
+        self._check_started(body)
         return SpawnResult(
             name=body.get("name", ""),
             cwd=body.get("cwd", cwd),
@@ -210,7 +236,18 @@ class HTTPHost:
         )
 
     def kill(self, name: str) -> None:
-        self._request("DELETE", f"/sessions/{name}", body={})
+        self._request("DELETE", f"/sessions/{quote(name, safe='')}", body={})
+
+    def kill_session(self, session: "Session") -> str:  # noqa: F821
+        """End ``session``, named by its own id: the server then ends what belongs to it
+        alone, and leaves a tmux workspace it shares with others. Returns what the server
+        says it ended."""
+        path = f"/sessions/{quote(session.id, safe='')}"
+        body = self._request("DELETE", path, body={})
+        ended = body.get("killed") if isinstance(body, dict) else None
+        if not ended:
+            raise RuntimeError(f"{self.name} does not say that it ended the session")
+        return str(ended)
 
     def capture_pane(self, name: str, *, lines: int = 200) -> str:
         info = self._request("GET", f"/sessions/{name}/info")

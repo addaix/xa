@@ -43,12 +43,49 @@ _EXEC_UNDER_HOME = (
 )
 
 
+#: Ends the claude of one session: ``$1`` is its account's home, ``$2`` the pid and ``$3`` the
+#: session id. The record that claude keeps there must still name that session, and be the
+#: record of the process that has the pid now: by when it started (as ``/proc``, or ``ps`` on
+#: a Mac, says it), or by its name when the record does not say when. It is asked to stop
+#: (TERM), as a local kill does: the script does not wait until it has.
+_KILL_SESSION = """
+refuse() { echo "$1" >&2; exit 3; };
+record="$1/sessions/$2.json";
+says() { grep -Eq "$1" "$record"; };
+[ -f "$record" ] || refuse "the process $2 has ended";
+says '"sessionId": *"'"$3"'"' || refuse "the record of the process $2 does not name this session";
+kill -0 "$2" 2>/dev/null || ps -p "$2" >/dev/null 2>&1 || refuse "the process $2 has ended";
+if says '"procStart": *[^ n]'; then
+same=;
+for start in
+"$(sed "s/.*) //" "/proc/$2/stat" 2>/dev/null | cut -d " " -f 20)"
+"$(LC_ALL=C ps -p "$2" -o lstart= 2>/dev/null | sed "s/ *$//")"
+"$(LC_ALL=C TZ=UTC ps -p "$2" -o lstart= 2>/dev/null | sed "s/ *$//")";
+do [ -n "$start" ] && says '"procStart": *"?'"$start"'(["},]|$)' && same=1; done;
+[ "$same" ] || refuse "nothing shows that the process $2 is still the recorded one";
+else
+name="$(ps -p "$2" -o comm= 2>/dev/null)";
+case "${name##*/}" in claude|claude.exe) ;;
+*) refuse "nothing shows that the process $2 is still a claude";; esac;
+fi;
+kill "$2"
+""".strip().replace("\n", " ")
+#: What that script exits with when it ended nothing.
+_REFUSED = 3
+
+
 def _quoted(value: str, *, what: str) -> str:
     """``value`` as one word for the login shell of a remote machine, whichever that is:
     fish reads a backslash between quotes in its own way, so there may be none."""
     if "\\" in value:
         raise ValueError(f"{what} with a backslash cannot be sent over ssh: {value!r}")
     return shlex.quote(value)
+
+
+def _started(eph: dict) -> float:
+    """When the claude of the record ``eph`` started; 0 when that is not said."""
+    at = eph.get("startedAt")
+    return at if isinstance(at, (int, float)) else 0
 
 
 def _remote_path(path: str, *, what: str) -> str:
@@ -201,6 +238,7 @@ class SSHHost:
 
         # Best-effort — don't blow up when the remote tree is partly empty.
         ok = True
+        self._last_sync_error = None
         for rel, dest in [("projects", projects_dest), ("sessions", sessions_dest)]:
             try:
                 result = self._run(self._rsync_cmd(rel, dest), timeout=120.0)
@@ -272,22 +310,20 @@ class SSHHost:
         if include_live:
             for eph in cfs.iter_ephemeral_sessions(claude_home=cached_home):
                 cs = eph.get("sessionId")
-                if cs:
+                # a claude that crashed leaves its record: the later start is the live one
+                if cs and _started(eph) >= _started(live_by_cs_id.get(cs, {})):
                     live_by_cs_id[cs] = eph
             live_tmux_rows = self._remote_tmux_list()
 
-        # We can't walk /proc on the remote cheaply, so match tmux ↔ ephemeral
-        # by cwd (best-effort): for each tmux session, pick the ephemeral
-        # whose cwd best matches the tmux activity. In practice we only need
-        # *some* tmux_name attribution, and per-machine it tends to be
-        # unambiguous (one claude per cwd).
-        def _pick_tmux(eph: dict) -> Optional[tm.TmuxSession]:
-            # If only one tmux session exists, attribute any live eph to it.
-            if len(live_tmux_rows) == 1:
-                return live_tmux_rows[0]
-            # Otherwise, we simply return None — the UI still shows the URL
-            # from the ephemeral file; the tmux_name is advisory.
-            return None
+        tmux_names = {row.name for row in live_tmux_rows}
+
+        def _tmux_name(eph: dict) -> Optional[str]:
+            """The tmux session that ``eph``'s claude recorded it runs in, if the machine
+            still has one of that name. An older claude records none, and then none is
+            named: another session's would be a guess."""
+            ref = eph.get("tmux")
+            name = ref.rpartition(":")[0] if isinstance(ref, str) else ""
+            return name if name in tmux_names else None
 
         emitted: set[str] = set()
         for path in cfs.iter_transcript_files(
@@ -298,7 +334,6 @@ class SSHHost:
             cs_id = base.claude_session_id
             if cs_id and cs_id in live_by_cs_id:
                 eph = live_by_cs_id[cs_id]
-                tmux_row = _pick_tmux(eph)
                 bridge = eph.get("bridgeSessionId")
                 yield replace(
                     base,
@@ -306,7 +341,7 @@ class SSHHost:
                     live_pid=eph.get("pid")
                     if isinstance(eph.get("pid"), int)
                     else None,
-                    tmux_name=tmux_row.name if tmux_row else None,
+                    tmux_name=_tmux_name(eph),
                     bridge_session_id=bridge,
                     url=f"{ccli.CLAUDE_WEB_BASE}/{bridge}" if bridge else None,
                     url_source="session_file" if bridge else None,
@@ -329,7 +364,7 @@ class SSHHost:
                 project_slug=cfs.encode_project_slug(cwd) if cwd else "",
                 state="live",
                 live_pid=eph.get("pid") if isinstance(eph.get("pid"), int) else None,
-                tmux_name=(_pick_tmux(eph).name if _pick_tmux(eph) else None),
+                tmux_name=_tmux_name(eph),
                 name=None,
                 summary=None,
                 first_user_message=None,
@@ -383,7 +418,14 @@ class SSHHost:
             f"{shlex.quote(self.tmux_bin)} new-session -d -s {shlex.quote(name)} "
             f'env HOME="$HOME" sh -c \'exec "$SHELL" -c "$1"\' sh {shlex.quote(line)}'
         )
-        result = self._run(self._ssh_cmd(remote_cmd))
+        try:
+            result = self._run(self._ssh_cmd(remote_cmd))
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(
+                f"no answer in {e.timeout:g} s; the session may or may not have started"
+            ) from None
+        except OSError as e:
+            raise RuntimeError(str(e)) from None
         if result.returncode != 0:
             raise RuntimeError(result.stderr.strip())
 
@@ -411,9 +453,18 @@ class SSHHost:
         )
 
     def resume(self, claude_session_id: str, *, cwd: str, **opts) -> ccli.SpawnResult:
+        """Resume a session there; ``model``, ``effort``, ``permission_mode`` and
+        ``allow_bypass`` go to that claude, which must know the flags they need."""
         name = opts.get("name") or f"resumed-{claude_session_id[:8]}"
+        asked = ("model", "effort", "permission_mode", "allow_bypass")
+        argv, _ = ccli._claude_argv(
+            self.claude_bin,
+            supported=ccli.ALL_FLAGS,
+            resume_id=claude_session_id,
+            **{k: opts[k] for k in asked if k in opts},
+        )
         try:
-            self._start(name, cwd=cwd, claude_args=("--resume", claude_session_id))
+            self._start(name, cwd=cwd, claude_args=argv[1:])
         except RuntimeError as e:
             raise RuntimeError(f"ssh resume failed: {e}") from None
         return ccli.SpawnResult(
@@ -436,6 +487,40 @@ class SSHHost:
         result = self._run(self._ssh_cmd(remote_cmd))
         if result.returncode != 0:
             raise RuntimeError(f"ssh kill failed: {result.stderr.strip()}")
+
+    def kill_session(self, session: "Session") -> str:  # noqa: F821
+        """End the claude of ``session`` and nothing else: a tmux pane that ran only it
+        closes, one where a person started it in their shell stays.
+
+        The listing comes from a copy that may be an hour old, so the machine is asked
+        first whether the pid is still that session's claude. If not, nothing is ended and
+        ``RuntimeError`` says why. That claude is asked to stop; this does not wait for it.
+        """
+        pid, sid = session.live_pid, session.id
+        if not (
+            isinstance(pid, int) and pid > 1 and re.fullmatch(r"[0-9A-Za-z-]+", sid)
+        ):
+            raise ValueError("the session's record names no process that can be ended")
+        home = _remote_path(self.remote_claude_home, what="remote_claude_home")
+        script = _quoted(_KILL_SESSION, what="the script")
+        try:
+            result = self._run(self._ssh_cmd(f"sh -c {script} sh {home} {pid} {sid}"))
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(
+                f"ssh kill on {self.name}: no answer in {e.timeout:g} s; "
+                "the session may or may not have ended"
+            ) from None
+        except OSError as e:
+            raise RuntimeError(f"ssh kill on {self.name} failed: {e}") from None
+        why = result.stderr.strip() or f"exit {result.returncode}"
+        if result.returncode == _REFUSED:
+            raise RuntimeError(
+                f"nothing was ended on {self.name}: {why} "
+                "(`xa sync --force` reads its sessions again)"
+            )
+        if result.returncode != 0:
+            raise RuntimeError(f"ssh kill on {self.name} failed: {why}")
+        return f"{self.name} pid:{pid}"
 
     def capture_pane(self, name: str, *, lines: int = 200) -> str:
         if not re.match(r"^[A-Za-z0-9_.-]{1,48}$", name):
