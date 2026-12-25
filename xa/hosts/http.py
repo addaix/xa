@@ -20,6 +20,7 @@ import json
 from typing import Any, Iterator, Literal, Optional
 from urllib import request as urlrequest
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 
 from xa.claude_cli import SpawnResult
 
@@ -210,7 +211,16 @@ class HTTPHost:
         )
 
     def kill(self, name: str) -> None:
-        self._request("DELETE", f"/sessions/{name}", body={})
+        self._request("DELETE", f"/sessions/{quote(name, safe='')}", body={})
+
+    def kill_session(self, session: "Session") -> str:  # noqa: F821
+        """End ``session``, named by its own id: the server then ends what belongs to it
+        alone, and leaves a tmux workspace it shares with others. Returns what the server
+        says it ended."""
+        path = f"/sessions/{quote(session.id, safe='')}"
+        body = self._request("DELETE", path, body={})
+        ended = body.get("killed") if isinstance(body, dict) else None
+        return str(ended or session.id)
 
     def capture_pane(self, name: str, *, lines: int = 200) -> str:
         info = self._request("GET", f"/sessions/{name}/info")

@@ -323,13 +323,15 @@ xa pick
 | `xa fork <session> --split 'a=item, item; b=item' [--dry-run]` | One new session per group, each briefed with its items, the source's id and how to open a copy of it (`--split` also takes a file of `## name` headings and `- item` lines) |
 | `xa resume <id>…` | `claude --resume` in a new tmux pane, in the original cwd, model and permission mode |
 | `xa resume --since-shutdown [--apply]` | List the sessions alive at the last shutdown; `--apply` resumes them all |
-| `xa kill <id>` | End a live session |
+| `xa kill <id>` | End a live session: that one alone, on whichever configured host it runs |
 | `xa archive list` | Postmortem of every session `xa` started in tmux (`spawn`, `fork`, `resume`, the web page) |
 | `xa archive log <id>` | Raw pane log (the end of it, once it passed 8 MB while the session ran: `XA_PANE_LOG_MAX_MB`, 0 for no limit) |
 | `xa archive forensics <id>` | Death reason + last tool use |
 | `xa sync [--host H]` | Refresh SSH-host caches |
 | `xa serve …` | Run the HTTP service (secure-by-default) |
 | `xa gen-secret` | Cryptographically strong random hex string |
+
+`xa info`, `xa resume` and `xa kill` find a session on every configured host, this machine first (a start of an id shorter than the 8 characters of `xa list` is compared with all of them). On an SSH host `xa kill` first has that machine check that the process is still the session's claude, then ends the process: a pane that ran only it closes, a shell it was typed in stays. Another xa server ends the session by its id, and refuses when it runs with `--captcha`.
 
 Every command supports `--help`; every listing supports `--json-out`.
 

@@ -47,8 +47,12 @@ def _fmt_mtime(ts: Optional[float]) -> str:
     return _fmt_duration(delta) + " ago"
 
 
+#: How much of a session id the tables show, and so what a person types back.
+_SHORT_ID_CHARS = 8
+
+
 def _short_id(session_id: str) -> str:
-    return session_id[:8]
+    return session_id[:_SHORT_ID_CHARS]
 
 
 def _truncate(text: Optional[str], width: int) -> str:
@@ -96,6 +100,59 @@ def _configured_hosts() -> "dict":
         from xa.hosts import default_hosts
 
         return default_hosts()
+
+
+def _is_local(host) -> bool:
+    return getattr(host, "kind", None) == "local"
+
+
+def _local_host(hosts: "dict"):
+    """This machine's entry of the config, ``None`` when it names only others."""
+    return next((h for h in hosts.values() if _is_local(h)), None)
+
+
+def _find_session(
+    session_id: str, hosts: "dict", *, live: bool = False
+) -> "Optional[sess.Session]":
+    """The session of ``hosts`` with this id, or whose id alone starts so.
+
+    This machine is looked at first, and a match there of at least the characters the
+    tables show is the answer: another machine may take a minute, or be off. A shorter
+    start is compared with every host's sessions. With ``live``, one that has ended here
+    is looked for on the others. A host that cannot be asked is named on stderr and left
+    out. ``LookupError`` when several sessions fit, or when (``live``) one runs on several
+    hosts as different processes.
+    """
+    here = [h for h in hosts.values() if _is_local(h)]
+    s = sess.get_session(session_id, hosts=here) if here else None
+    enough = len(session_id) >= _SHORT_ID_CHARS
+    if s is not None and enough and (s.state == "live" or not live):
+        return s
+    found = [s] if s is not None else []
+    for host in hosts.values():
+        if _is_local(host):
+            continue
+        try:
+            s = sess.get_session(session_id, hosts=[host])
+        except LookupError:
+            raise
+        except Exception as e:  # whatever another machine answers
+            print(f"warn: host '{host.name}' left out: {e}", file=sys.stderr)
+            continue
+        if s is not None:
+            found.append(s)
+    if len(found) < 2:
+        return found[0] if found else None
+    found = [s for s in found if s.id == session_id] or found
+    if len(ids := {s.id for s in found}) > 1:
+        shown = ", ".join(sorted(i[:12] for i in ids))
+        raise LookupError(f"Ambiguous session id '{session_id}' matches: {shown}")
+    found.sort(key=lambda s: s.state != "live")  # stable: this machine's first
+    running = [s for s in found if s.state == "live"]
+    if live and len({s.live_pid for s in running}) > 1:
+        where = ", ".join(s.host for s in running)
+        raise LookupError(f"session '{session_id}' runs on several hosts: {where}")
+    return found[0]
 
 
 def list_cmd(
@@ -171,14 +228,18 @@ def info_cmd(session_id: str, json_out: bool = False) -> None:
     :param json_out: Emit a single JSON object.
     """
     try:
-        s = sess.get_session(session_id)
+        s = _find_session(session_id, _configured_hosts())
     except LookupError as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
     if s is None:
         print(f"error: no session matching '{session_id}'", file=sys.stderr)
         sys.exit(1)
+    _show(s, json_out=json_out)
 
+
+def _show(s: "sess.Session", *, json_out: bool = False) -> None:
+    """Print one session's metadata and forensics."""
     forensics = (
         cfs.transcript_forensics(s.transcript_path) if s.transcript_path else None
     )
@@ -663,17 +724,32 @@ def resume_cmd(
         print("error: --name applies to one session only", file=sys.stderr)
         sys.exit(2)
 
-    hosts = None
+    hosts = _configured_hosts()
     if home:
+        import copy
+
         from xa.hosts import LocalHost
 
-        hosts = {"local": LocalHost(claude_home=claude_home)}
+        # this machine as the config has it (its programs, a Mac's tabs), in that home
+        here = copy.copy(_local_host(hosts) or LocalHost())
+        here.claude_home = claude_home
+        hosts = {here.name: here}
+    opts = {"model": model, "effort": effort}
+    if mode is not None:
+        opts.update(permission_mode=mode, allow_bypass=False)
+    if profile is not None:
+        opts["telemetry"] = profile
+    opts["url_timeout_sec"] = timeout
+    _resume(session_ids, hosts, json_out=json_out, cwd=cwd, name=name, **opts)
+
+
+def _resume(session_ids, hosts: "dict", *, json_out: bool = False, **opts) -> None:
+    """Resume each of these sessions of ``hosts`` with ``opts`` (:func:`xa.sessions.resume`)
+    and print what came of it; exit 1 when one could not be."""
     failed = False
     for session_id in session_ids:
         try:
-            s = sess.get_session(
-                session_id, hosts=None if hosts is None else hosts.values()
-            )
+            s = _find_session(session_id, hosts)
         except LookupError as e:
             print(f"error: {e}", file=sys.stderr)
             sys.exit(2)
@@ -681,21 +757,8 @@ def resume_cmd(
             print(f"error: no session matching '{session_id}'", file=sys.stderr)
             failed = True
             continue
-        opts = {"model": model, "effort": effort}
-        if mode is not None:
-            opts.update(permission_mode=mode, allow_bypass=False)
-        if profile is not None:
-            opts["telemetry"] = profile
         try:
-            result = sess.resume(
-                s,
-                cwd=cwd,
-                name=name,
-                hosts=hosts,
-                url_timeout_sec=timeout,
-                **_archive_stores(),
-                **opts,
-            )
+            result = sess.resume(s, hosts=hosts, **_archive_stores(), **opts)
         except (ValueError, FileNotFoundError, RuntimeError) as e:
             print(f"error: {e}", file=sys.stderr)
             failed = True
@@ -733,14 +796,7 @@ def _resume_since_shutdown(
     """The ``--since-shutdown`` half of :func:`resume_cmd`: list, or resume with ``apply``."""
     from xa import recovery
 
-    local = next(
-        (
-            h
-            for h in _configured_hosts().values()
-            if getattr(h, "kind", None) == "local"
-        ),
-        None,
-    )
+    local = _local_host(_configured_hosts())
     claude_bin = getattr(local, "claude_bin", None)
     tmux_bin = getattr(local, "tmux_bin", None)
     scan = recovery.sessions_alive_at_shutdown(
@@ -842,19 +898,25 @@ def _resume_since_shutdown(
 def kill_cmd(session_id: str) -> None:
     """Kill the tmux session backing a live Claude Code session.
 
-    :param session_id: Full UUID or unique prefix, or a tmux session name.
+    :param session_id: Full UUID or unique prefix, or the name of a tmux session of this machine.
     """
     from xa import tmux as tm
 
+    hosts = _configured_hosts()
     # Try as a tmux session name first (direct short-circuit).
-    live_names = {t.name for t in tm.list_sessions()}
+    tmux_bin = getattr(_local_host(hosts), "tmux_bin", None) or tm.DEFAULT_TMUX_BIN
+    live_names = {t.name for t in tm.list_sessions(binary=tmux_bin)}
     if session_id in live_names:
-        tm.kill_session(session_id)
+        tm.kill_session(session_id, binary=tmux_bin)
         print(f"killed: {session_id}")
         return
+    _kill(session_id, hosts)
 
+
+def _kill(session_id: str, hosts: "dict") -> None:
+    """End the one live session of ``hosts`` that ``session_id`` names."""
     try:
-        s = sess.get_session(session_id)
+        s = _find_session(session_id, hosts, live=True)
     except LookupError as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(2)
@@ -865,7 +927,7 @@ def kill_cmd(session_id: str) -> None:
         )
         sys.exit(1)
     try:
-        what = sess.kill_session(s)
+        what = sess.kill_session(s, hosts=hosts)
     except (ValueError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
         sys.exit(1)
@@ -1086,12 +1148,13 @@ def pick_cmd(
         return
     if not action or action == "q":
         return
+    its_host = {chosen.host: all_hosts[chosen.host]}
     if action == "info":
-        info_cmd(chosen.id)
+        _show(chosen)
     elif action == "resume":
-        resume_cmd(chosen.id)
+        _resume([chosen.id], its_host)
     elif action == "kill" and chosen.state == "live":
-        kill_cmd(chosen.id)
+        _kill(chosen.id, its_host)
     else:
         print(f"unknown action: {action!r}", file=sys.stderr)
         sys.exit(1)

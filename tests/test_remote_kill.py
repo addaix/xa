@@ -1,0 +1,450 @@
+"""``xa kill``, ``info`` and ``resume`` reach a session on every configured host, and a kill
+ends that session alone: over SSH, through another xa server, and on this machine."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import time
+import uuid
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from xa import claude_cli as ccli
+from xa import claude_fs as cfs
+from xa import cli
+from xa import config as cfg
+from xa import sessions as sess
+from xa import tmux as tm
+from xa.hosts import HTTPHost, LocalHost, SSHHost
+
+needs_tmux = pytest.mark.skipif(
+    shutil.which("tmux") is None, reason="tmux not installed"
+)
+needs_sh = pytest.mark.skipif(os.name == "nt", reason="needs a POSIX shell and ps")
+
+
+def _session(id: str, *, host="local", state="live", pid=None, tmux=None, cwd="/w"):
+    return sess.Session(
+        id=id, claude_session_id=id, bridge_session_id=None, host=host, cwd=cwd,
+        project_slug="-w", state=state, live_pid=pid, tmux_name=tmux, name=None,
+        summary=None, first_user_message=None, turn_count=0, forked_from=None,
+        created=None, modified=None, url=None, url_source=None, transcript_path=None,
+    )  # fmt: skip
+
+
+def _ended(process, *, within=5.0) -> bool:
+    try:
+        process.wait(within)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
+
+
+# --------------------------------------------------------------------------- #
+# an SSH host
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def devbox(tmp_path, monkeypatch):
+    """An ssh host whose commands a shell here runs. ``run(record=...)`` starts a program
+    there, with a registry record of it, and gives ``(process, session)``."""
+    user = tmp_path / "the user"
+    home = user / ".claude"
+    (home / "sessions").mkdir(parents=True)
+    login = {**os.environ, "HOME": str(user)}
+    monkeypatch.setattr(
+        SSHHost,
+        "_run",
+        lambda self, argv, **k: subprocess.run(
+            ["sh", "-c", argv[-1]], env=login, capture_output=True, text=True
+        ),
+    )
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path / "cache")
+    monkeypatch.setattr(host, "sync", lambda **k: None)
+    host.cache_dir.mkdir(parents=True)
+    (host.cache_dir / "sessions").symlink_to(home / "sessions")
+    started = []
+
+    def run(**record):
+        process = subprocess.Popen(["sleep", "60"])
+        started.append(process)
+        sid = str(uuid.uuid4())
+        row = {"pid": process.pid, "sessionId": sid, "cwd": "/w", **record}
+        row = {k: v for k, v in row.items() if v is not None}
+        path = home / "sessions" / f"{process.pid}.json"
+        path.write_text(json.dumps(row, separators=(",", ":")))
+        return SimpleNamespace(
+            process=process, record=path, session=_session(sid, host="dev", pid=process.pid)
+        )
+
+    yield SimpleNamespace(host=host, run=run, home=home)
+    for process in started:
+        process.kill()
+        process.wait()
+
+
+def _start_of(pid: int) -> str:
+    """When ``pid`` started, as Claude Code records it on this platform."""
+    if Path("/proc/self/stat").exists():
+        return cfs._proc_starttime(pid)
+    return cfs._ps_field(pid, "lstart", env={"LC_ALL": "C"})
+
+
+def _record_start(run) -> None:
+    row = json.loads(run.record.read_text())
+    row["procStart"] = _start_of(run.process.pid)
+    run.record.write_text(json.dumps(row, separators=(",", ":")))
+
+
+@needs_sh
+def test_an_ssh_kill_ends_that_session_alone(devbox):
+    one, other = devbox.run(), devbox.run()
+    _record_start(one), _record_start(other)
+    said = sess.kill_session(one.session, hosts={"dev": devbox.host})
+    assert said == f"dev pid:{one.process.pid}"
+    assert _ended(one.process)
+    assert other.process.poll() is None
+
+
+@needs_sh
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Tokyo"])
+def test_an_ssh_kill_reads_a_start_as_a_mac_records_it(devbox, zone):
+    run = devbox.run()
+    lstart = cfs._ps_field(run.process.pid, "lstart", env={"LC_ALL": "C", "TZ": zone})
+    row = json.loads(run.record.read_text())
+    run.record.write_text(json.dumps({**row, "procStart": lstart}))
+    kill = lambda: sess.kill_session(run.session, hosts={"dev": devbox.host})  # noqa: E731
+    if zone == "UTC":
+        kill()
+        assert _ended(run.process)
+    else:  # neither this shell's zone nor UTC: not shown to be the same start
+        with pytest.raises(RuntimeError, match="another process"):
+            kill()
+        assert run.process.poll() is None
+
+
+@needs_sh
+@pytest.mark.parametrize(
+    "change, why",
+    [
+        ({"procStart": "1"}, "its pid is another process now"),
+        ({"procStart": ""}, "its pid is another process now"),
+        ({"sessionId": str(uuid.uuid4())}, "gone on to another session"),
+        ({}, "nothing shows that its pid is still a claude"),  # no start recorded: a sleep
+        (None, "it has ended"),
+    ],
+)
+def test_an_ssh_kill_ends_nothing_when_the_pid_is_not_that_sessions(devbox, change, why):
+    run = devbox.run()
+    if change is None:
+        run.record.unlink()
+    else:
+        row = json.loads(run.record.read_text())
+        run.record.write_text(json.dumps({**row, **change}))
+    with pytest.raises(RuntimeError, match=f"nothing was ended on dev: .*{why}"):
+        sess.kill_session(run.session, hosts={"dev": devbox.host})
+    time.sleep(0.1)
+    assert run.process.poll() is None
+
+
+@needs_sh
+def test_an_ssh_kill_of_a_process_that_is_gone_says_so(devbox):
+    run = devbox.run()
+    _record_start(run)
+    run.process.kill()
+    run.process.wait()
+    with pytest.raises(RuntimeError, match="it has ended"):
+        sess.kill_session(run.session, hosts={"dev": devbox.host})
+
+
+@needs_sh
+def test_an_ssh_kill_knows_an_older_claude_by_its_name(devbox, tmp_path):
+    """Its record does not say when it started."""
+    program = tmp_path / "claude"
+    shutil.copy(shutil.which("sleep"), program)
+    program.chmod(0o755)
+    process = subprocess.Popen([str(program), "60"])
+    try:
+        run = devbox.run(pid=process.pid)
+        run.record.rename(run.record.with_name(f"{process.pid}.json"))
+        session = replace(run.session, live_pid=process.pid)
+        sess.kill_session(session, hosts={"dev": devbox.host})
+        assert _ended(process)
+        assert run.process.poll() is None
+    finally:
+        process.kill()
+        process.wait()
+
+
+@pytest.mark.parametrize("pid, sid", [(None, "a-b"), (0, "a-b"), (1, "a-b"), (77, "a b")])
+def test_an_ssh_kill_sends_nothing_without_a_pid_and_an_id(tmp_path, monkeypatch, pid, sid):
+    monkeypatch.setattr(SSHHost, "_run", lambda *a, **k: pytest.fail("it was run"))
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path)
+    with pytest.raises(ValueError, match="names no process"):
+        sess.kill_session(_session(sid, host="dev", pid=pid), hosts={"dev": host})
+
+
+def test_an_ssh_kill_sends_no_backslash(tmp_path, monkeypatch):
+    """fish reads one between quotes in its own way."""
+    sent = []
+    done = subprocess.CompletedProcess([], 0, "", "")
+    monkeypatch.setattr(SSHHost, "_run", lambda self, a, **k: sent.append(a[-1]) or done)
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path)
+    sess.kill_session(_session("a-b", host="dev", pid=77), hosts={"dev": host})
+    assert "\\" not in sent[0] and "\n" not in sent[0]
+
+
+@needs_sh
+def test_an_ssh_kill_that_fails_does_not_say_what_was_ended(devbox, monkeypatch):
+    session = _session("a-b", host="dev", pid=77)
+    kill = lambda: sess.kill_session(session, hosts={"dev": devbox.host})  # noqa: E731
+    lost = subprocess.CompletedProcess([], 255, "", "connection lost")
+    monkeypatch.setattr(SSHHost, "_run", lambda self, argv, **k: lost)
+    with pytest.raises(RuntimeError, match="^ssh kill on dev failed: connection lost"):
+        kill()
+
+    def late(self, argv, **k):
+        raise subprocess.TimeoutExpired("ssh", 60)
+
+    monkeypatch.setattr(SSHHost, "_run", late)
+    with pytest.raises(RuntimeError, match="^ssh kill on dev failed: .*timed out"):
+        kill()
+
+
+@needs_sh
+def test_an_ssh_session_has_the_tmux_name_it_recorded_and_no_guess(devbox, monkeypatch):
+    names = ["work"]
+    monkeypatch.setattr(
+        SSHHost,
+        "_remote_tmux_list",
+        lambda self: [tm.TmuxSession(n, 0, 0, False) for n in names],
+    )
+    recorded, gone, silent = (
+        devbox.run(tmux="work:@1.%1").session.id,
+        devbox.run(tmux="ended:@2.%2").session.id,
+        devbox.run().session.id,
+    )
+    named = {s.id: s.tmux_name for s in devbox.host.iter_sessions()}
+    assert named == {recorded: "work", gone: None, silent: None}
+
+
+def test_an_ssh_resume_passes_on_what_was_asked(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(
+        SSHHost, "_start", lambda self, name, **k: started.append(k["claude_args"])
+    )
+    host = SSHHost("dev", host="devbox", cache_dir=tmp_path)
+    session = _session("a-b", host="dev", state="transcript_only")
+    asked = {"model": "opus", "effort": "high", "permission_mode": "plan"}
+    sess.resume(session, hosts={"dev": host}, url_timeout_sec=1.0, **asked)
+    sess.resume(session, hosts={"dev": host}, model=None)
+    flags = "--resume a-b --permission-mode plan --model opus --effort high"
+    assert [" ".join(a) for a in started] == [flags, "--resume a-b"]
+
+
+# --------------------------------------------------------------------------- #
+# another xa server
+# --------------------------------------------------------------------------- #
+
+
+def test_a_server_is_told_which_session_to_end_not_which_tmux_name(monkeypatch):
+    asked = []
+
+    def request(self, method, path, *, body=None):
+        asked.append((method, path))
+        return {"killed": "pid 77"}
+
+    monkeypatch.setattr(HTTPHost, "_request", request)
+    host = HTTPHost("phone", base_url="https://x.invalid")
+    session = _session("a-b", host="phone", pid=77, tmux="workspace")
+    assert sess.kill_session(session, hosts={"phone": host}) == "pid 77"
+    sess.kill_session(replace(session, id="../archive/x"), hosts={"phone": host})
+    assert asked == [
+        ("DELETE", "/sessions/a-b"),
+        ("DELETE", "/sessions/..%2Farchive%2Fx"),
+    ]
+
+
+def test_a_server_is_not_asked_for_a_folder_it_cannot_take(monkeypatch):
+    asked = []
+    monkeypatch.setattr(
+        HTTPHost, "_request", lambda self, m, p, body=None: asked.append(p) or {}
+    )
+    hosts = {"phone": HTTPHost("phone", base_url="https://x.invalid")}
+    session = _session("a-b", host="phone", state="transcript_only", cwd="/w")
+    with pytest.raises(ValueError, match="its own folder"):
+        sess.resume(session, hosts=hosts, cwd="/other")
+    assert asked == []
+    sess.resume(session, hosts=hosts, cwd="/w")
+    assert asked == ["/sessions/a-b/resume"]
+
+
+# --------------------------------------------------------------------------- #
+# whichever host
+# --------------------------------------------------------------------------- #
+
+
+def test_a_session_of_a_host_not_given_is_not_ended_here(monkeypatch):
+    """Its pid may be another claude's on this machine."""
+    monkeypatch.setattr(ccli, "pid_is_claude", lambda pid: True)
+    monkeypatch.setattr(os, "kill", lambda *a: pytest.fail("a signal was sent"))
+    with pytest.raises(ValueError, match="'dev', which is not one of"):
+        sess.kill_session(_session("a-b", host="dev", pid=77))
+
+
+class _Host:
+    """A host of ``rows``; ``asked`` counts its listings, ``ended`` holds its kills."""
+
+    def __init__(self, name, *rows, kind="ssh", fails=None):
+        self.name, self.kind, self.fails = name, kind, fails
+        self.rows = [replace(r, host=name) for r in rows]
+        self.asked, self.ended, self.resumed = 0, [], []
+
+    def iter_sessions(self, **_):
+        self.asked += 1
+        if self.fails:
+            raise self.fails
+        yield from self.rows
+
+    def kill_session(self, session):
+        self.ended.append(session.id)
+        return f"{self.name} pid:{session.live_pid}"
+
+    def resume(self, session_id, *, cwd, **opts):
+        self.resumed.append(session_id)
+        return ccli.SpawnResult(
+            name="r", cwd=cwd, claude_pid=None, claude_session_id=session_id,
+            bridge_session_id=None, url=None, url_source=None, warning=None,
+        )  # fmt: skip
+
+
+A, B = "aaaaaaaa-1111-4222-8333-444444444444", "aaaabbbb-1111-4222-8333-444444444444"
+
+
+@pytest.fixture
+def configured(monkeypatch):
+    """``configured(*hosts)`` makes these the hosts of the config."""
+
+    def use(*hosts):
+        monkeypatch.setattr(cfg, "load_hosts", lambda: {h.name: h for h in hosts})
+        monkeypatch.setattr(tm, "list_sessions", lambda **k: [])
+        return hosts
+
+    return use
+
+
+@pytest.mark.parametrize("given", [A, A[:8], A[:6]])
+def test_the_commands_find_a_session_of_another_host(configured, capsys, given):
+    _, dev = configured(_Host("here", kind="local"), _Host("dev", _session(A, pid=7)))
+    cli.info_cmd(given)
+    assert "host:            dev" in capsys.readouterr().out
+    cli.resume_cmd(given)
+    assert dev.resumed == [A]
+    cli.kill_cmd(given)
+    assert dev.ended == [A]
+    assert "killed: dev pid:7" in capsys.readouterr().out
+
+
+def test_this_machine_answers_first_for_an_id_as_the_table_shows_it(configured, capsys):
+    here = _Host("here", _session(A, state="transcript_only"), kind="local")
+    _, dev = configured(here, _Host("dev", _session(A, pid=7)))
+    cli.info_cmd(A[:8])
+    assert "host:            here" in capsys.readouterr().out and dev.asked == 0
+    cli.kill_cmd(A[:8])  # it has ended here, and runs there
+    assert dev.ended == [A]
+
+
+def test_a_short_start_is_compared_with_every_host(configured, capsys):
+    here = _Host("here", _session(A, state="transcript_only"), kind="local")
+    _, dev = configured(here, _Host("dev", _session(B, pid=7)))
+    for command in (cli.info_cmd, cli.resume_cmd, cli.kill_cmd):
+        with pytest.raises(SystemExit) as e:
+            command("aaaa")
+        assert e.value.code == 2
+        assert "Ambiguous session id 'aaaa'" in capsys.readouterr().err
+    assert dev.ended == dev.resumed == []
+
+
+def test_one_session_with_two_transcripts_is_one(configured):
+    row = _session(A, pid=7)
+    (dev,) = configured(_Host("dev", row, row))
+    cli.kill_cmd(A[:8])
+    assert dev.ended == [A]
+
+
+def test_one_session_seen_through_two_hosts_is_one(configured, capsys):
+    row = _session(A, pid=7)
+    dev, phone = configured(_Host("dev", row), _Host("phone", row, kind="http"))
+    cli.kill_cmd(A)
+    assert (dev.ended, phone.ended) == ([A], [])
+
+
+def test_a_session_run_twice_is_not_ended_by_a_guess(configured, capsys):
+    dev, box = configured(
+        _Host("dev", _session(A, pid=7)), _Host("box", _session(A, pid=8))
+    )
+    with pytest.raises(SystemExit) as e:
+        cli.kill_cmd(A)
+    assert e.value.code == 2
+    assert "runs on several hosts: dev, box" in capsys.readouterr().err
+    assert dev.ended == box.ended == []
+
+
+def test_a_host_that_does_not_answer_is_named_and_left_out(configured, capsys):
+    _, dev = configured(
+        _Host("off", fails=RuntimeError("no route")), _Host("dev", _session(A, pid=7))
+    )
+    cli.kill_cmd(A)
+    assert dev.ended == [A]
+    assert "warn: host 'off' left out: no route" in capsys.readouterr().err
+
+
+def test_a_pick_acts_on_the_row_that_was_picked(configured, monkeypatch, capsys):
+    """Also when this machine has a copy of that session."""
+    here = _Host("here", _session(A, state="transcript_only"), kind="local")
+    here, dev = configured(here, _Host("dev", _session(A, pid=7)))
+    for action in ("resume", "kill"):
+        answers = iter(["1", action])
+        monkeypatch.setattr("builtins.input", lambda *_: next(answers))
+        cli.pick_cmd()
+    assert (dev.resumed, dev.ended, here.resumed) == ([A], [A], [])
+
+
+def test_resume_with_a_home_keeps_the_programs_of_the_config(monkeypatch, tmp_path):
+    used = []
+    mine = LocalHost("mine", claude_bin="my-claude", tmux_bin="my-tmux")
+    monkeypatch.setattr(cfg, "load_hosts", lambda: {"mine": mine, "dev": _Host("dev")})
+    monkeypatch.setattr(
+        cli, "_find_session", lambda sid, hosts, **k: used.append(hosts) or None
+    )
+    with pytest.raises(SystemExit):
+        cli.resume_cmd(A, home=str(tmp_path))
+    (hosts,) = used
+    assert list(hosts) == ["mine"]
+    host = hosts["mine"]
+    assert (host.claude_bin, host.tmux_bin) == ("my-claude", "my-tmux")
+    assert host.claude_home == tmp_path != mine.claude_home
+
+
+@needs_tmux
+def test_kill_by_a_tmux_name_asks_the_tmux_of_the_config(monkeypatch, tmp_path, capsys):
+    log = tmp_path / "log"
+    mine = tmp_path / "my-tmux"
+    mine.write_text(f'#!/bin/sh\necho "$1" >> "{log}"\nexec tmux "$@"\n')
+    mine.chmod(0o755)
+    name = f"xa-test-{uuid.uuid4().hex[:8]}"
+    tm.new_session(name, command="sleep 60")
+    monkeypatch.setattr(
+        cfg, "load_hosts", lambda: {"local": LocalHost(tmux_bin=str(mine))}
+    )
+    cli.kill_cmd(name)
+    assert f"killed: {name}" in capsys.readouterr().out
+    assert name not in {t.name for t in tm.list_sessions()}
+    assert "kill-session" in log.read_text()

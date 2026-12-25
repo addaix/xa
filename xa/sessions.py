@@ -256,7 +256,7 @@ def get_session(
     prefix = [s for s in rows if s.id.startswith(session_id)]
     if not prefix:
         return None
-    if len(prefix) > 1:
+    if len({s.id for s in prefix}) > 1:  # one session may have several transcripts
         names = ", ".join(s.id[:12] for s in prefix[:5])
         more = "" if len(prefix) <= 5 else f" (+{len(prefix) - 5} more)"
         raise LookupError(f"Ambiguous session id '{session_id}' matches: {names}{more}")
@@ -274,13 +274,22 @@ def kill_session(
     claude (single pane, claude verified in it) — a claude living in one
     window of a shared multi-window workspace must not take the whole
     workspace down, so there we SIGTERM the identity-verified pid
-    instead. Remote hosts keep the name-kill contract (their server
-    applies its own scoping). Returns a short description of what was
-    killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` / ``"iterm:<session id>"``).
+    instead. A remote host is given the session itself (its ``kill_session``)
+    and ends that one alone; a host of your own that only has ``kill(name)`` is
+    given the tmux name. ``session.host`` must be one of ``hosts`` (default: this
+    machine as ``local``), since a pid says nothing on another machine. Returns a
+    short description of what was killed (e.g. ``"tmux:mysess"`` / ``"pid:1234"`` /
+    ``"iterm:<session id>"``).
     """
     if session.state != "live":
         raise ValueError("session is not live — nothing to kill")
-    h = _host_for(session, hosts)
+    known = _default_hosts() if hosts is None else hosts
+    if session.host not in known:
+        raise ValueError(
+            f"the session is on the host {session.host!r}, which is not one of "
+            f"{list(known)}: pass hosts= with it"
+        )
+    h = known[session.host]
     address = session.pane_address
     if (
         getattr(h, "kind", None) == "local"
@@ -322,6 +331,8 @@ def kill_session(
             "cannot kill safely: the session shares its tmux workspace and "
             "no verified claude pid is available"
         )
+    if (kill_exactly := getattr(h, "kill_session", None)) is not None:
+        return kill_exactly(session)
     if not session.tmux_name:
         raise ValueError("session has no tmux name — nothing to kill")
     h.kill(session.tmux_name)
@@ -360,6 +371,10 @@ def resume(
     if opts.get("telemetry") is not None and getattr(h, "kind", None) != "local":
         raise ValueError(
             "telemetry applies to local sessions only: a remote host reads its own config"
+        )
+    if getattr(h, "kind", None) == "http" and cwd not in (None, session.cwd):
+        raise ValueError(
+            "another xa server resumes a session in its own folder: leave cwd out"
         )
     facts = None
     notes: list[str] = []
