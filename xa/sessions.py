@@ -483,7 +483,7 @@ def resume_shell_command(
     if for_person and (held := cenv.foreign_credentials(claude_home)):
         note = (
             "this process holds variables of another account than "
-            f"{claude_home}, which may decide who claude signs in as: if the shell you "
+            f"{claude_home}, which may decide who claude signs in as or which gateway it uses: if the shell you "
             f"paste into has them too, claude may resume under that other account. Run `unset {' '.join(held)}` there first, unless "
             f"that shell's are {claude_home}'s own (it affects that whole shell)"
         )
