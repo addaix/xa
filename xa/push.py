@@ -42,7 +42,7 @@ class LiveRecord:
 
     record: Path
     transcript: Path | None
-    session_id: str
+    session_id: str = ""
 
 
 def _pid_alive(pid: int) -> bool:
