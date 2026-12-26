@@ -3,6 +3,7 @@ whose name begins with its name (``api`` and ``api-2``)."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -222,6 +223,14 @@ def test_a_session_is_followed_by_what_tmux_made(monkeypatch, listed, now):
     assert pn.TmuxPanes().locate(address) == now
 
 
+def test_a_tmux_that_does_not_answer_is_asked_where_a_session_is_once_more(monkeypatch):
+    """The name it was given may be another session's by now."""
+    renamed = tm.TmuxSession("renamed", 1, 1, False, server_pid=77, session_id="$3")
+    answers = [None, [renamed]]
+    monkeypatch.setattr(tm, "known_sessions", lambda **k: answers.pop(0))
+    assert pn.TmuxPanes().locate(pn.PaneAddress("tmux", "api", made=MADE)) == "renamed"
+
+
 @pytest.mark.parametrize(
     "said, made",
     [
@@ -400,6 +409,46 @@ def test_a_pane_another_program_runs_in_is_never_taken(
     ref = rv.PaneRef(target=recorded, claude_pid=os.getpid())
     left = [r.target for r in rv.panes_as_named_now([ref])]
     assert left == ([] if same_name else [recorded])
+
+
+@needs_tmux
+def test_a_program_whose_parent_shell_has_ended_is_found_by_its_terminal(tmp_path):
+    name = f"xa-orphan-{uuid.uuid4().hex[:8]}"
+    here, away = tmp_path / "here", tmp_path / "away"
+    leave = "; ".join(
+        f"({how} sh -c 'echo $$ > {f}.new; mv {f}.new {f}; exec sleep 60' &)"
+        for how, f in [("", here), ("setsid", away)]  # the second has no terminal
+        if how == "" or shutil.which(how)
+    )
+    _tmux("new-session", "-d", "-s", name, f"{leave}; exec sleep 60")
+    pids = []
+    try:
+        wanted = [here, away] if shutil.which("setsid") else [here]
+        deadline = time.time() + 10
+        while not all(f.exists() for f in wanted) and time.time() < deadline:
+            time.sleep(0.05)
+        pids = [int(f.read_text()) for f in wanted]
+        (pane,) = (p for p in tm.list_panes() if p.target.startswith(f"{name}:"))
+        assert pids[0] not in tm.descendants(pane.pid)  # else this tests nothing
+        find = tm.pane_finder()
+        assert find(pids[0], f"before:{pane.target.partition(':')[2]}") == pane.target
+        assert find(pids[0], pane.target) == find(pids[0]) == pane.target
+        for pid in pids[1:]:
+            assert find(pid, pane.target) is None
+        assert find(os.getpid(), pane.target) is None  # another terminal, or none
+    finally:
+        _tmux("kill-session", "-t", f"={name}:")
+        for pid in pids:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, 9)
+
+
+@pytest.mark.parametrize("said", ["", "?", "??", "-", "pts/7\n?"])
+def test_a_program_without_a_terminal_is_in_no_pane(monkeypatch, said):
+    monkeypatch.setattr(
+        tm, "_run", lambda *a, **k: subprocess.CompletedProcess([], 0, said, "")
+    )
+    assert tm.terminal_of(7) is None
 
 
 def test_a_tmux_that_does_not_answer_leaves_a_pane_as_recorded(monkeypatch):

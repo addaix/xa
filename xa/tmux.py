@@ -51,6 +51,7 @@ class TmuxPane:
     pid: int
     current_command: str
     current_path: str
+    tty: str = ""  # its terminal: "/dev/pts/3"
 
 
 # --------------------------------------------------------------------------- #
@@ -430,7 +431,7 @@ def list_panes(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxPane]:
     target can say has tmux's own id there (:func:`ref_of`).
     """
     fmt = (
-        "#{session_id}|#{session_name}:#{window_id}.#{pane_id}|#{pane_pid}"
+        "#{session_id}|#{session_name}:#{window_id}.#{pane_id}|#{pane_pid}|#{pane_tty}"
         "|#{pane_current_command}|#{pane_current_path}"
     )
     out = _run([binary, *_UTF8, "list-panes", "-a", "-F", fmt])
@@ -438,10 +439,10 @@ def list_panes(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxPane]:
         return []
     panes: list[TmuxPane] = []
     for line in out.stdout.splitlines():
-        parts = line.split("|", 4)
-        if len(parts) < 5:
+        parts = line.split("|", 5)
+        if len(parts) < 6:
             continue
-        session_id, target, pid, command, path = parts
+        session_id, target, pid, tty, command, path = parts
         name, _, pane = target.rpartition(":")
         try:
             panes.append(
@@ -450,6 +451,7 @@ def list_panes(*, binary: str = DEFAULT_TMUX_BIN) -> list[TmuxPane]:
                     pid=int(pid),
                     current_command=command,
                     current_path=path,
+                    tty=tty,
                 )
             )
         except ValueError:
@@ -552,6 +554,13 @@ def _children_map() -> dict[int, list[int]]:
     return _children_map_proc(proc_root) if proc_root.is_dir() else _children_map_ps()
 
 
+def terminal_of(pid: int) -> Optional[str]:
+    """The terminal ``pid`` runs on (``/dev/pts/3``), ``None`` when it has none or ``ps``
+    does not say. A program keeps it when what started it ends."""
+    said = _run(["ps", "-o", "tty=", "-p", str(pid)]).stdout.strip()
+    return f"/dev/{said}" if re.fullmatch(r"[\w/]*\w", said) else None
+
+
 def pane_finder(
     *, binary: str = DEFAULT_TMUX_BIN
 ) -> Callable[[Optional[int], Optional[str]], Optional[str]]:
@@ -559,17 +568,20 @@ def pane_finder(
 
     A ref ``recorded`` earlier goes stale when its session is renamed or its pane moved,
     and another tmux server may have a pane of that very ref: so the pane is the one whose
-    program is ``pid`` or started it. When no listed pane is, ``find`` gives ``recorded``
-    back, or ``None`` if that is a listed pane, since it is then taken for another
-    program's. A ``pid`` the process table does not have tells nothing: ``recorded``.
+    program is ``pid`` or started it, or, when what started it has ended, the one whose
+    terminal is ``pid``'s (:func:`terminal_of`). When no listed pane is, ``find`` gives
+    ``recorded`` back, or ``None`` if that is a listed pane, since it is then taken for
+    another program's. A ``pid`` the process table does not have tells nothing: ``recorded``.
 
     tmux and the process table are read once, here.
     """
     panes = list_panes(binary=binary)
     listed = {p.target for p in panes}
     targets: dict[int, list[str]] = {}
+    on_terminal: dict[str, list[str]] = {}
     for p in panes:  # a window linked to two sessions is listed under both
         targets.setdefault(p.pid, []).append(p.target)
+        on_terminal.setdefault(p.tty, []).append(p.target)
     children = _children_map() if panes else {}
     parent = {pid: ppid for ppid, pids in children.items() for pid in pids}
 
@@ -577,12 +589,15 @@ def pane_finder(
         if pid and pid not in parent and pid not in targets:
             return recorded
         seen: set[int] = set()
-        while pid and pid not in seen:
-            if pid in targets:
-                here = targets[pid]
-                return recorded if recorded in here else here[0]
-            seen.add(pid)
-            pid = parent.get(pid)
+        above = pid
+        while above and above not in seen and above not in targets:
+            seen.add(above)
+            above = parent.get(above)
+        here = targets.get(above) if above else None
+        if here is None and pid and panes:
+            here = on_terminal.get(terminal_of(pid) or "no terminal")
+        if here:
+            return recorded if recorded in here else here[0]
         return None if recorded in listed else recorded
 
     return find

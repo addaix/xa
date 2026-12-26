@@ -111,11 +111,14 @@ class TmuxPanes:
         return PaneAddress(self.name, name, made=made)
 
     def locate(self, address) -> Optional[str]:
-        """By what :meth:`create` made, so whatever name its session has now."""
+        """By what :meth:`create` made, so whatever name its session has now. A tmux that
+        does not answer is asked once more: the name it was given may be another's by now."""
         made = getattr(address, "made", None)
         if made is None:
             return address.ref
         answered, ref = tm.session_made(made, binary=self.binary)
+        if not answered:
+            answered, ref = tm.session_made(made, binary=self.binary)
         return ref if answered else address.ref
 
     def capture(self, ref, *, lines=200) -> str:
