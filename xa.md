@@ -1,4 +1,4 @@
-> built 2026-12-26 03:16 UTC from ff1a9c0 (main) · xa 0.1.58. Details: build_info.json
+> built 2026-12-26 04:14 UTC from 32e37b7 (main) · xa 0.1.59. Details: build_info.json
 
 # index.html.md
 
@@ -3726,7 +3726,8 @@ A bare session name closes that session; a pane ref
 
 #### locate(address)
 
-By what `create()` made, so whatever name its session has now.
+By what `create()` made, so whatever name its session has now. A tmux that
+does not answer is asked once more: the name it was given may be another’s by now.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -5823,18 +5824,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 03:16 UTC** from commit ff1a9c0 on branch main, for **xa 0.1.58** (from pyproject.toml).
+This documentation was built on **2026-12-26 04:14 UTC** from commit 32e37b7 on branch main, for **xa 0.1.59** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.58) is behind the latest release on PyPI (0.1.59): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ff1a9c019bbf186ee775c3fd8f1c1ba746778d40 |
+| Commit              | 32e37b770dd8b29d7e1b666bcf7d39f12c5b8deb |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5845,9 +5844,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51888888622                                                                   |
+| Run          | 51895150068                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ff1a9c019bbf186ee775c3fd8f1c1ba746778d40 (in the history of the built commit) |
+| Event commit | 32e37b770dd8b29d7e1b666bcf7d39f12c5b8deb (in the history of the built commit) |
 
 ## Tools
 
@@ -5872,13 +5871,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.59, newer than the documented version (0.1.58).
+Latest release: 0.1.59, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout ff1a9c019bbf186ee775c3fd8f1c1ba746778d40
+git checkout 32e37b770dd8b29d7e1b666bcf7d39f12c5b8deb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -411,11 +411,14 @@
 <div class="viewcode-block" id="TmuxPanes.locate">
 <a class="viewcode-back" href="../../_autosummary/xa.panes.html#xa.panes.TmuxPanes.locate">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">address</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""By what :meth:`create` made, so whatever name its session has now."""</span>
+<span class="w">        </span><span class="sd">"""By what :meth:`create` made, so whatever name its session has now. A tmux that</span>
+<span class="sd">        does not answer is asked once more: the name it was given may be another's by now."""</span>
         <span class="n">made</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">address</span><span class="p">,</span> <span class="s2">"made"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">made</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">address</span><span class="o">.</span><span class="n">ref</span>
         <span class="n">answered</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">session_made</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">answered</span><span class="p">:</span>
+            <span class="n">answered</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">tm</span><span class="o">.</span><span class="n">session_made</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="n">binary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">binary</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ref</span> <span class="k">if</span> <span class="n">answered</span> <span class="k">else</span> <span class="n">address</span><span class="o">.</span><span class="n">ref</span></div>
 
 
@@ -790,7 +793,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=8c48d39d"></script>
+</div><script src="../../_static/documentation_options.js?v=2508a7fb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

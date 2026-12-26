@@ -193,7 +193,8 @@ A bare session name closes that session; a pane ref
 
 #### locate(address)
 
-By what `create()` made, so whatever name its session has now.
+By what `create()` made, so whatever name its session has now. A tmux that
+does not answer is asked once more: the name it was given may be another’s by now.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
