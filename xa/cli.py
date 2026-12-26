@@ -47,12 +47,8 @@ def _fmt_mtime(ts: Optional[float]) -> str:
     return _fmt_duration(delta) + " ago"
 
 
-#: How much of a session id the tables show, and so what a person types back.
-_SHORT_ID_CHARS = 8
-
-
 def _short_id(session_id: str) -> str:
-    return session_id[:_SHORT_ID_CHARS]
+    return session_id[: sess.SHORT_ID_CHARS]
 
 
 def _truncate(text: Optional[str], width: int) -> str:
@@ -102,8 +98,7 @@ def _configured_hosts() -> "dict":
         return default_hosts()
 
 
-def _is_local(host) -> bool:
-    return getattr(host, "kind", None) == "local"
+_is_local = sess.is_local_host
 
 
 def _local_host(hosts: "dict"):
@@ -111,68 +106,13 @@ def _local_host(hosts: "dict"):
     return next((h for h in hosts.values() if _is_local(h)), None)
 
 
-def _find_session(
-    session_id: str, hosts: "dict", *, live: bool = False
-) -> "Optional[sess.Session]":
-    """The session of ``hosts`` with this id, or whose id alone starts so.
+def _warn(message: str) -> None:
+    print(f"warn: {message}", file=sys.stderr)
 
-    This machine is looked at first, and a match there of at least the characters the
-    tables show is the answer: another machine may take a minute, or be off. A shorter
-    start is compared with every host's sessions. With ``live``, one that has ended here
-    is looked for on the others. A host that cannot be asked is named on stderr; what is
-    known of it is its last copy, if any. When this machine has none, a live one goes
-    first. ``LookupError`` when several sessions fit, or when (``live``) one runs on
-    several hosts as different processes.
-    """
-    here = [h for h in hosts.values() if _is_local(h)]
-    s = sess.get_session(session_id, hosts=here) if here else None
-    enough = len(session_id) >= _SHORT_ID_CHARS
-    if s is not None and enough and (s.state == "live" or not live):
-        return s
-    found = [s] if s is not None else []
-    ambiguous = None
-    for host in hosts.values():
-        if _is_local(host):
-            continue
-        try:
-            s = sess.get_session(session_id, hosts=[host])
-        except sess.AmbiguousSession as e:  # another host may have one of that very id
-            ambiguous = ambiguous or e
-            continue
-        except Exception as e:  # whatever another machine answers
-            print(f"warn: host '{host.name}' left out: {e!r}", file=sys.stderr)
-            continue
-        if (err := getattr(host, "_last_sync_error", None)) is not None:
-            print(
-                f"warn: host '{host.name}' could not be read now, only its last copy, "
-                f"if there is one: {err or 'no reason given'}",
-                file=sys.stderr,
-            )
-        if s is not None:
-            found.append(s)
-    if len(found) < 2 and not ambiguous:
-        return found[0] if found else None
-    exact = [s for s in found if s.id == session_id]
-    if ambiguous and not exact:
-        raise ambiguous
-    found = exact or found
-    if len(ids := {s.id for s in found}) > 1:
-        shown = ", ".join(sorted(i[:12] for i in ids))
-        raise LookupError(f"Ambiguous session id '{session_id}' matches: {shown}")
-    running = [s for s in found if s.state == "live"]
-    if not live:  # this machine's, however few characters were given
-        return (
-            found[0] if _is_local(hosts.get(found[0].host)) else [*running, *found][0]
-        )
-    # one process may be seen through two hosts, and one of them not know its link yet
-    links = {s.bridge_session_id for s in running if s.bridge_session_id}
-    if len({s.live_pid for s in running}) > 1 or len(links) > 1:
-        where = ", ".join(s.host for s in running)
-        raise LookupError(
-            f"session '{session_id}' runs on several hosts: {where} "
-            "(`xa pick --host <name>` acts on the one you pick)"
-        )
-    return next(iter(running), found[0])
+
+def _find_session(session_id: str, hosts: "dict", **how) -> "Optional[sess.Session]":
+    """:func:`xa.sessions.find_session`, with its warnings on stderr."""
+    return sess.find_session(session_id, hosts, warn=_warn, **how)
 
 
 def list_cmd(
@@ -780,9 +720,10 @@ def _resume(session_ids, hosts: "dict", *, json_out: bool = False, **opts) -> No
     """Resume each of these sessions of ``hosts`` with ``opts`` (:func:`xa.sessions.resume`)
     and print what came of it; exit 1 when one could not be."""
     failed = False
+    listed: dict = {}  # each host is asked once for all the ids
     for session_id in session_ids:
         try:
-            s = _find_session(session_id, hosts)
+            s = _find_session(session_id, hosts, listed=listed)
         except LookupError as e:
             print(f"error: {e}", file=sys.stderr)
             sys.exit(2)
@@ -1118,7 +1059,7 @@ def push_cmd(
     target = hosts.get(host) or SSHHost(name=host, host=host)
     name = as_name or socket.gethostname().split(".")[0].lower()
     try:
-        n = push(target, as_name=name, home=home, keep_days=keep_days)
+        n = push(target, as_name=name, home=home, keep_days=keep_days, warn=_warn)
     except Exception as e:
         print(f"error: push to {host} failed: {e}", file=sys.stderr)
         sys.exit(1)

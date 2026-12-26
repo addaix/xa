@@ -95,6 +95,16 @@ def _rsync(rsync_bin: str, ssh_bin: str, *args: str) -> list[str]:
     return [rsync_bin, "-a", "-e", ssh_bin, *args]
 
 
+def why_no_prune(records: list[LiveRecord], *, home: Path) -> str:
+    """Why no transcript may be pruned on the hub now; ``""`` when it may."""
+    if not (home / "sessions").is_dir():
+        return f"{home} has no registry of sessions"
+    unnamed = [r.record.name for r in records if not r.session_id]
+    if unnamed:
+        return f"the record of a running process does not say its session: {', '.join(unnamed)}"
+    return ""
+
+
 def push_commands(
     records: list[LiveRecord],
     *,
@@ -109,17 +119,23 @@ def push_commands(
     """The commands one push runs, in order. Pure apart from writing into ``staging``.
 
     Transcripts go first and the registry plus stamp last, so a fresh stamp always comes
-    with the transcripts its records name. A record that could not be read is not sent.
-    There is no prune when one of the ``records`` does not say its session, or when
-    ``home`` has no registry.
+    with the transcripts its records name. A record that could not be read is not sent, and
+    one that is gone by now is that of an ended session. There is no prune when
+    :func:`why_no_prune` gives a reason.
     """
     if keep_days < 0:
         raise ValueError(f"keep_days must be 0 or more, not {keep_days}")
     (staging / "sessions").mkdir(parents=True, exist_ok=True)
+    running = []
     for r in records:
-        if r.session_id is None:
-            continue
-        (staging / "sessions" / r.record.name).write_bytes(r.record.read_bytes())
+        if r.session_id is not None:
+            try:
+                record = r.record.read_bytes()
+            except FileNotFoundError:
+                continue
+            (staging / "sessions" / r.record.name).write_bytes(record)
+        running.append(r)
+    records = running
     (staging / MIRROR_STAMP).touch()
     files = staging.parent / f"{staging.name}.files"
     files.write_text(
@@ -132,16 +148,15 @@ def push_commands(
         re.sub(r"([\\*?\[])", r"\\\1", f"{sid}.jsonl") for sid in live
     ]  # no patterns
     keep = "".join(f" ! -name {q(name)}" for name in names)
-    old = f"-name '*.jsonl' -mtime +{int(keep_days)}{keep} -delete"
+    old = f"-name '*.jsonl' -mtime +{int(keep_days)}{keep} -exec rm -f {{}} \\;"
     prune = [ssh_bin, target, f"find {q(dest)}/projects {old} 2>/dev/null; true"]
-    all_named = (home / "sessions").is_dir() and all(r.session_id for r in records)
     return [
         [ssh_bin, target, f"mkdir -p {q(dest)}/sessions {q(dest)}/projects"],
         # Transcripts only grow; --append-verify sends the new tail, checked.
         _rsync(rsync_bin, ssh_bin, "--append-verify", f"--files-from={files}", f"{home}/", f"{target}:{dest}/"),
         # The registry mirrors exactly what is live; projects/ is protected from --delete.
         _rsync(rsync_bin, ssh_bin, "--delete", "--filter=P projects/***", f"{staging}/", f"{target}:{dest}/"),
-        *([prune] if all_named else []),
+        *([] if why_no_prune(records, home=home) else [prune]),
     ]  # fmt: skip
 
 
@@ -154,11 +169,12 @@ def push(
     keep_days: int = DFLT_KEEP_DAYS,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
     timeout: float = 300.0,
+    warn: Callable[[str], object] = lambda message: None,
 ) -> int:
     """Mirror ``home``'s live sessions to ``host`` (an :class:`~xa.hosts.ssh.SSHHost`).
 
     Returns how many live sessions were pushed. Raises ``RuntimeError`` naming the step
-    that failed.
+    that failed. ``warn`` is told when no transcript was pruned on the hub, and why.
     """
     home = Path(home).expanduser()
     records = list(live_records(home))
@@ -169,6 +185,7 @@ def push(
             records, home=home, target=host._target, dest=dest, staging=Path(tmp) / "mirror",
             keep_days=keep_days, rsync_bin=host.rsync_bin, ssh_bin=host.ssh_bin,
         )  # fmt: skip
+        pushed = len(os.listdir(Path(tmp) / "mirror" / "sessions"))
         for argv in cmds:
             done = run(argv, capture_output=True, text=True, timeout=timeout)
             # rsync 23/24: a file vanished or changed mid-copy, which a live tree does.
@@ -176,4 +193,6 @@ def push(
                 raise RuntimeError(
                     f"{argv[0]} failed ({done.returncode}): {done.stderr.strip()[:300]}"
                 )
-    return sum(r.session_id is not None for r in records)
+    if why := why_no_prune(records, home=home):
+        warn(f"no old transcript was pruned: {why}")
+    return pushed

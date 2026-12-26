@@ -203,6 +203,10 @@ def empty_server_pid(*, binary: str = DEFAULT_TMUX_BIN) -> Optional[int]:
     return int(answer[1]) if out.returncode == 0 and answer else None
 
 
+#: What tmux says when its server ended while it was asked for something.
+_SERVER_ENDED = "server exited unexpectedly"
+
+
 def new_session(
     name: str, *, command: str, binary: str = DEFAULT_TMUX_BIN
 ) -> Optional[tuple[int, str]]:
@@ -213,9 +217,15 @@ def new_session(
 
     Returns which session tmux made, whatever it is called now or later: the server's pid
     and tmux's own id (:class:`TmuxSession`), ``None`` when tmux does not say.
+
+    A server that is just ending, its last session killed, may still take the request and
+    end with it (:data:`_SERVER_ENDED`): the request is then made once more, of a new server.
     """
     which = ["-P", "-F", "#{pid} #{session_id}"]
-    out = _run([binary, "new-session", "-d", *which, "-s", name, command])
+    make = [binary, "new-session", "-d", *which, "-s", name, command]
+    out = _run(make)
+    if out.returncode != 0 and _SERVER_ENDED in out.stderr:
+        out = _run(make)
     if out.returncode != 0:
         raise RuntimeError(f"tmux new-session failed: {out.stderr.strip()}")
     # a line of its own: a hook of the person's tmux may print too

@@ -139,7 +139,7 @@ def test_nothing_is_pruned_from_a_home_whose_registry_is_not_there(tmp_path, mon
         list(live_records(home, is_alive=lambda pid: False)),
         home=home, target="hub", dest="d", staging=tmp_path / "stage", **k,
     )  # fmt: skip
-    pruned = lambda: any("-delete" in argv[-1] for argv in commands())  # noqa: E731
+    pruned = lambda: any("-exec rm -f" in argv[-1] for argv in commands())  # noqa: E731
     assert pruned()
     with pytest.raises(ValueError, match="keep_days"):
         commands(keep_days=-1)
@@ -179,5 +179,94 @@ def test_the_prune_names_each_live_transcript_as_one_word(tmp_path):
     )
     words = shlex.split(prune.removesuffix(" 2>/dev/null; true"))
     assert words == ["find", "d/projects", "-name", "*.jsonl", "-mtime", "+3"] + [
-        "!", "-name", r"a'b $(c)\*\[d]\?\\e.jsonl", "!", "-name", "live-a.jsonl", "-delete"
+        "!", "-name", r"a'b $(c)\*\[d]\?\\e.jsonl", "!", "-name", "live-a.jsonl",
+        "-exec", "rm", "-f", "{}", ";",
     ]  # fmt: skip
+
+
+def _push(tmp_path, monkeypatch, home, *, alive=(111,), run=None, warn=None):
+    from types import SimpleNamespace
+
+    from xa import push as module
+
+    listed = module.live_records
+    host = SimpleNamespace(_target="hub", rsync_bin="rsync", ssh_bin="ssh")
+    more = {"warn": warn} if warn else {}
+    with monkeypatch.context() as m:
+        m.setattr(
+            module, "live_records", lambda h: listed(h, is_alive=lambda pid: pid in alive)
+        )
+        return module.push(host, as_name="mac", home=home, run=run or _hub(tmp_path), **more)
+
+
+needs_rsync = pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync")
+
+
+@needs_rsync
+def test_a_push_says_when_it_did_not_prune_and_why(tmp_path, monkeypatch):
+    home, said = _home(tmp_path), []
+    run = _hub(tmp_path)
+    assert _push(tmp_path, monkeypatch, home, run=run, warn=said.append) == 1
+    assert said == []
+    (home / "sessions" / "333.json").write_text("{}")
+    assert _push(tmp_path, monkeypatch, home, run=run, alive=(111, 333), warn=said.append) == 2
+    assert len(said) == 1 and "333.json" in said[0]
+    (home / "sessions").rename(home / "elsewhere")
+    assert _push(tmp_path, monkeypatch, home, run=run, warn=said.append) == 0
+    assert len(said) == 2 and "no registry" in said[1]
+
+
+@needs_rsync
+def test_a_record_that_goes_before_it_is_copied_is_an_ended_session(tmp_path, monkeypatch):
+    from xa import push as module
+
+    home, said, run = _home(tmp_path), [], _hub(tmp_path)
+    listed = module.live_records
+
+    def then_gone(home, **k):
+        rows = list(listed(home, **k))
+        (home / "sessions" / "222.json").unlink()
+        return rows
+
+    monkeypatch.setattr(module, "live_records", then_gone)
+    old = run.projects / "-w" / "dead-b.jsonl"
+    old.parent.mkdir(parents=True)
+    old.write_text('{"x": 1}\n')
+    os.utime(old, (0, 0))
+    os.utime(home / "projects" / "-w" / "dead-b.jsonl", (0, 0))
+    pushed = _push(tmp_path, monkeypatch, home, alive=(111, 222), run=run, warn=said.append)
+    assert pushed == 1 and said == [] and not old.exists()
+    assert [p.name for p in (run.projects.parent / "sessions").iterdir()] == ["111.json"]
+
+
+@needs_rsync
+def test_the_prune_asks_find_for_nothing_that_only_some_have(tmp_path, monkeypatch):
+    """A hub whose ``find`` has no ``-delete``."""
+    real, bin_dir = shutil.which("find"), tmp_path / "bin"
+    bin_dir.mkdir()
+    find = bin_dir / "find"
+    find.write_text(
+        '#!/bin/sh\nfor a; do [ "$a" = -delete ] && exit 1; done\n' f'exec {real} "$@"\n'
+    )
+    find.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    run = _hub(tmp_path)
+    gone = [run.projects / "-w" / name for name in ("old one.jsonl", "-f.jsonl", "a'b.jsonl")]
+    kept = [run.projects / "-w" / name for name in ("old.txt", "live-a.jsonl", "new.jsonl")]
+    gone[0].parent.mkdir(parents=True)
+    for path in (*gone, *kept):
+        path.write_text('{"x": 1}\n')
+        os.utime(path, (0, 0) if path.name != "new.jsonl" else None)
+    _push(tmp_path, monkeypatch, _home(tmp_path), run=run)
+    assert not any(map(os.path.exists, gone)) and all(map(os.path.exists, kept))
+
+
+def test_the_command_passes_the_warning_on(monkeypatch, capsys):
+    from xa import cli
+    from xa import push as module
+
+    monkeypatch.setattr(cli, "_configured_hosts", dict)
+    monkeypatch.setattr(module, "push", lambda host, *, warn, **k: warn("not pruned") or 3)
+    cli.push_cmd("tw", as_name="mac")
+    said = capsys.readouterr()
+    assert "warn: not pruned" in said.err and "pushed 3 live" in said.out
