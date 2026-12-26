@@ -31,6 +31,7 @@ say its session, whose transcript could not be left out, nor from a home without
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
 | [`push`](#xa.push.push)(host, \*, as_name[, home, remote_cache, ...]) | Mirror `home`'s live sessions to `host` (an [`SSHHost`](xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost)). |
 | [`push_commands`](#xa.push.push_commands)(records, \*, home, target, ...)      | The commands one push runs, in order.                                                                                       |
+| [`why_no_prune`](#xa.push.why_no_prune)(records, \*, home)                    | Why no transcript may be pruned on the hub now; `""` when it may.                                                           |
 
 ### Classes
 
@@ -64,12 +65,12 @@ that cannot be read, or is no record, is among them, with the `session_id` `None
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`LiveRecord`](#xa.push.LiveRecord)]
 
-### xa.push.push(host, \*, as_name, home='~/.claude', remote_cache='.cache/xa/remotes', keep_days=7, run=<function run>, timeout=300.0)
+### xa.push.push(host, \*, as_name, home='~/.claude', remote_cache='.cache/xa/remotes', keep_days=7, run=<function run>, timeout=300.0, warn=<function <lambda>>)
 
 Mirror `home`’s live sessions to `host` (an [`SSHHost`](xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost)).
 
 Returns how many live sessions were pushed. Raises `RuntimeError` naming the step
-that failed.
+that failed. `warn` is told when no transcript was pruned on the hub, and why.
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
@@ -79,9 +80,16 @@ that failed.
 The commands one push runs, in order. Pure apart from writing into `staging`.
 
 Transcripts go first and the registry plus stamp last, so a fresh stamp always comes
-with the transcripts its records name. A record that could not be read is not sent.
-There is no prune when one of the `records` does not say its session, or when
-`home` has no registry.
+with the transcripts its records name. A record that could not be read, or is gone by
+now, is not sent; the transcript of one that is gone stays, for its session may run on
+under another process. There is no prune when [`why_no_prune()`](#xa.push.why_no_prune) gives a reason.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.push.why_no_prune(records, `*`, home)
+
+Why no transcript may be pruned on the hub now; `""` when it may.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

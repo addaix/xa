@@ -321,7 +321,7 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.spawn_session" title="xa.spawn_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_session</span></code></a>(name, *, cwd[, claude_bin, ...])</p></td>
 <td><p>Create a detached tmux session running <code class="docutils literal notranslate"><span class="pre">claude</span></code> in <code class="docutils literal notranslate"><span class="pre">cwd</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#xa.get_session" title="xa.get_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_session</span></code></a>(session_id, *[, hosts, claude_home])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#xa.get_session" title="xa.get_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_session</span></code></a>(session_id, *[, hosts, ...])</p></td>
 <td><p>Find one session by full ID or unique prefix.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#xa.iter_local_sessions" title="xa.iter_local_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_local_sessions</span></code></a>(*[, claude_home, ...])</p></td>
@@ -862,9 +862,11 @@ portable).</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="xa.get_session">
-<span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">get_session</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">hosts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#get_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.get_session" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">xa.</span></span><span class="sig-name descname"><span class="pre">get_session</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">hosts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">listed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/xa/sessions.html#get_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#xa.get_session" title="Link to this definition">¶</a></dt>
 <dd><p>Find one session by full ID or unique prefix.</p>
-<p>Raises <code class="xref py py-class docutils literal notranslate"><span class="pre">AmbiguousSession</span></code> (a <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>) if several have the prefix.</p>
+<p>Raises <code class="xref py py-class docutils literal notranslate"><span class="pre">AmbiguousSession</span></code> (a <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>) if several have the prefix.
+<code class="docutils literal notranslate"><span class="pre">listed</span></code> keeps what the <code class="docutils literal notranslate"><span class="pre">hosts</span></code> answered: give one dict to several searches and
+the same hosts are listed once.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference internal" href="xa.sessions.html#xa.sessions.Session" title="xa.sessions.Session"><code class="xref py py-class docutils literal notranslate"><span class="pre">Session</span></code></a>]</span></p>
@@ -1430,7 +1432,7 @@ should use <code class="docutils literal notranslate"><span class="pre">iter_tra
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=2e3f22da"></script>
+</div><script src="../_static/documentation_options.js?v=8c48d39d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

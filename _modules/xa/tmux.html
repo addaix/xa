@@ -496,6 +496,10 @@
 
 
 
+<span class="c1">#: What tmux says when its server ended while it was asked for something.</span>
+<span class="n">_SERVER_ENDED</span> <span class="o">=</span> <span class="s2">"server exited unexpectedly"</span>
+
+
 <div class="viewcode-block" id="new_session">
 <a class="viewcode-back" href="../../_autosummary/xa.tmux.html#xa.tmux.new_session">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">new_session</span><span class="p">(</span>
@@ -508,9 +512,15 @@
 
 <span class="sd">    Returns which session tmux made, whatever it is called now or later: the server's pid</span>
 <span class="sd">    and tmux's own id (:class:`TmuxSession`), ``None`` when tmux does not say.</span>
+
+<span class="sd">    A server that is just ending, its last session killed, may still take the request and</span>
+<span class="sd">    end with it (:data:`_SERVER_ENDED`): the request is then made once more, of a new server.</span>
 <span class="sd">    """</span>
     <span class="n">which</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"-P"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="s2">"#</span><span class="si">{pid}</span><span class="s2"> #</span><span class="si">{session_id}</span><span class="s2">"</span><span class="p">]</span>
-    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"new-session"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="o">*</span><span class="n">which</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">command</span><span class="p">])</span>
+    <span class="n">make</span> <span class="o">=</span> <span class="p">[</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"new-session"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="o">*</span><span class="n">which</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">command</span><span class="p">]</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">make</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">_SERVER_ENDED</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">stderr</span><span class="p">:</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">make</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tmux new-session failed: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="c1"># a line of its own: a hook of the person's tmux may print too</span>
@@ -1006,7 +1016,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=2e3f22da"></script>
+</div><script src="../../_static/documentation_options.js?v=8c48d39d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

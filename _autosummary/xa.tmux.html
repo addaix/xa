@@ -585,6 +585,8 @@ versions 3.2 to 3.6 write it, with <code class="docutils literal notranslate"><s
 Use <code class="docutils literal notranslate"><span class="pre">shlex.quote</span></code> for untrusted parts.</p>
 <p>Returns which session tmux made, whatever it is called now or later: the server’s pid
 and tmux’s own id (<a class="reference internal" href="#xa.tmux.TmuxSession" title="xa.tmux.TmuxSession"><code class="xref py py-class docutils literal notranslate"><span class="pre">TmuxSession</span></code></a>), <code class="docutils literal notranslate"><span class="pre">None</span></code> when tmux does not say.</p>
+<p>A server that is just ending, its last session killed, may still take the request and
+end with it (<code class="xref py py-data docutils literal notranslate"><span class="pre">_SERVER_ENDED</span></code>): the request is then made once more, of a new server.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
@@ -919,7 +921,7 @@ more.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=2e3f22da"></script>
+</div><script src="../_static/documentation_options.js?v=8c48d39d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

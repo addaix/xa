@@ -19,7 +19,7 @@ xa — tools for managing remote Claude Code sessions.
 | [`resolve_bridge_url`](#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                             |
 | [`resume_session`](#xa.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session (or in a pane of `panes`, see `prepare_spawn()`). |
 | [`spawn_session`](#xa.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                      |
-| [`get_session`](#xa.get_session)(session_id, \*[, hosts, claude_home])  | Find one session by full ID or unique prefix.                                                                  |
+| [`get_session`](#xa.get_session)(session_id, \*[, hosts, ...])          | Find one session by full ID or unique prefix.                                                                  |
 | [`iter_local_sessions`](#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                                    |
 | [`kill_session`](#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                                  |
 | [`list_sessions`](#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                                          |
@@ -376,11 +376,13 @@ Claude Code turns every character that is not a letter, digit or `-` into
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.get_session(session_id, `*`, hosts=None, claude_home=None)
+### xa.get_session(session_id, `*`, hosts=None, claude_home=None, listed=None)
 
 Find one session by full ID or unique prefix.
 
 Raises `AmbiguousSession` (a `LookupError`) if several have the prefix.
+`listed` keeps what the `hosts` answered: give one dict to several searches and
+the same hosts are listed once.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](xa.sessions.html.md#xa.sessions.Session)]

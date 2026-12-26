@@ -6,17 +6,24 @@ This layer is the single thing CLI / HTTP / UI renderers iterate over.
 Discovery and actions are delegated to [`xa.hosts`](xa.hosts.html.md#module-xa.hosts); this module
 composes them into a host-agnostic API.
 
+### Module Attributes
+
+| [`SHORT_ID_CHARS`](#xa.sessions.SHORT_ID_CHARS)   | How much of a session id the tables show, and so what a person types back.   |
+|-------------------------------------------------------------------|------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`get_session`](#xa.sessions.get_session)(session_id, \*[, hosts, claude_home])   | Find one session by full ID or unique prefix.                                                    |
-|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| [`iter_local_sessions`](#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                                      |
-| [`kill_session`](#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                                    |
-| [`launch_opts`](#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
-| [`list_sessions`](#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).                            |
-| [`resume`](#xa.sessions.resume)(session, \*[, cwd, name, hosts, ...])        | Resume a transcript / archived session on its originating host, as it was launched.              |
-| [`resume_shell_command`](#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
-| [`with_pane_fields`](#xa.sessions.with_pane_fields)(session)                           | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
+| [`find_session`](#xa.sessions.find_session)(session_id, hosts, \*[, live, ...])   | The session of `hosts` with this id, or whose id alone starts so.                                |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`get_session`](#xa.sessions.get_session)(session_id, \*[, hosts, ...])          | Find one session by full ID or unique prefix.                                                    |
+| [`is_local_host`](#xa.sessions.is_local_host)(host)                                | Whether `host` is this machine.                                                                  |
+| [`iter_local_sessions`](#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                      |
+| [`kill_session`](#xa.sessions.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                    |
+| [`launch_opts`](#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])         | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
+| [`list_sessions`](#xa.sessions.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                            |
+| [`resume`](#xa.sessions.resume)(session, \*[, cwd, name, hosts, ...])       | Resume a transcript / archived session on its originating host, as it was launched.              |
+| [`resume_shell_command`](#xa.sessions.resume_shell_command)(facts, \*[, ...])             | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
+| [`with_pane_fields`](#xa.sessions.with_pane_fields)(session)                          | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
 
 ### Classes
 
@@ -34,6 +41,10 @@ Bases: [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#Lookup
 
 The start of an id that several sessions have.
 
+### xa.sessions.SHORT_ID_CHARS *= 8*
+
+How much of a session id the tables show, and so what a person types back.
+
 ### *class* xa.sessions.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None, pane_provider=None, pane_ref=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -48,14 +59,41 @@ immutable.
 
 Where this session’s pane is, or `None` (a session with no terminal).
 
-### xa.sessions.get_session(session_id, `*`, hosts=None, claude_home=None)
+### xa.sessions.find_session(session_id, hosts, \*, live=False, listed=None, warn=<function <lambda>>)
+
+The session of `hosts` with this id, or whose id alone starts so.
+
+This machine is looked at first, and a match there of at least the characters the
+tables show ([`SHORT_ID_CHARS`](#xa.sessions.SHORT_ID_CHARS)) is the answer: another machine may take a minute,
+or be off. A shorter start is compared with every host’s sessions. With `live`, one
+that has ended here is looked for on the others. `warn` is told of a host that cannot
+be asked; what is known of it is its last copy, if any. When this machine has none, a
+live one goes first. `LookupError` when several sessions fit, or when (`live`) one
+runs on several hosts as different processes.
+
+`listed` keeps what each host answered: give one dict to the searches of one command,
+and each host is asked, and warned of, once.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](#xa.sessions.Session)]
+
+### xa.sessions.get_session(session_id, `*`, hosts=None, claude_home=None, listed=None)
 
 Find one session by full ID or unique prefix.
 
 Raises [`AmbiguousSession`](#xa.sessions.AmbiguousSession) (a `LookupError`) if several have the prefix.
+`listed` keeps what the `hosts` answered: give one dict to several searches and
+the same hosts are listed once.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](#xa.sessions.Session)]
+
+### xa.sessions.is_local_host(host)
+
+Whether `host` is this machine.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### xa.sessions.iter_local_sessions(`*`, claude_home=PosixPath('/home/runner/.claude'), project_slug=None, include_live=True, tmux_bin=None)
 

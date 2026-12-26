@@ -4,11 +4,19 @@ xa.sessions
 .. automodule:: xa.sessions
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SHORT_ID_CHARS
+   
    .. rubric:: Functions
 
    .. autosummary::
    
+      find_session
       get_session
+      is_local_host
       iter_local_sessions
       kill_session
       launch_opts

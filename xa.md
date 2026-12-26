@@ -1,4 +1,4 @@
-> built 2026-12-26 03:07 UTC from 3e75e46 (main) · xa 0.1.57. Details: build_info.json
+> built 2026-12-26 03:16 UTC from ff1a9c0 (main) · xa 0.1.58. Details: build_info.json
 
 # index.html.md
 
@@ -547,7 +547,7 @@ xa — tools for managing remote Claude Code sessions.
 | [`resolve_bridge_url`](_autosummary/xa.html.md#xa.resolve_bridge_url)(session_name, \*[, ...])        | Return `(url, source)` for a live claude session hosted in a pane.                                             |
 | [`resume_session`](_autosummary/xa.html.md#xa.resume_session)(claude_session_id, \*, cwd[, ...])  | Launch `claude --resume <id>` in a new detached tmux session (or in a pane of `panes`, see `prepare_spawn()`). |
 | [`spawn_session`](_autosummary/xa.html.md#xa.spawn_session)(name, \*, cwd[, claude_bin, ...])    | Create a detached tmux session running `claude` in `cwd`.                                                      |
-| [`get_session`](_autosummary/xa.html.md#xa.get_session)(session_id, \*[, hosts, claude_home])  | Find one session by full ID or unique prefix.                                                                  |
+| [`get_session`](_autosummary/xa.html.md#xa.get_session)(session_id, \*[, hosts, ...])          | Find one session by full ID or unique prefix.                                                                  |
 | [`iter_local_sessions`](_autosummary/xa.html.md#xa.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                                    |
 | [`kill_session`](_autosummary/xa.html.md#xa.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                                  |
 | [`list_sessions`](_autosummary/xa.html.md#xa.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                                          |
@@ -904,11 +904,13 @@ Claude Code turns every character that is not a letter, digit or `-` into
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### xa.get_session(session_id, `*`, hosts=None, claude_home=None)
+### xa.get_session(session_id, `*`, hosts=None, claude_home=None, listed=None)
 
 Find one session by full ID or unique prefix.
 
 Raises `AmbiguousSession` (a `LookupError`) if several have the prefix.
+`listed` keeps what the `hosts` answered: give one dict to several searches and
+the same hosts are listed once.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](_autosummary/xa.sessions.html.md#xa.sessions.Session)]
@@ -3795,6 +3797,7 @@ say its session, whose transcript could not be left out, nor from a home without
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
 | [`push`](_autosummary/xa.push.html.md#xa.push.push)(host, \*, as_name[, home, remote_cache, ...]) | Mirror `home`'s live sessions to `host` (an [`SSHHost`](_autosummary/xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost)). |
 | [`push_commands`](_autosummary/xa.push.html.md#xa.push.push_commands)(records, \*, home, target, ...)      | The commands one push runs, in order.                                                                                       |
+| [`why_no_prune`](_autosummary/xa.push.html.md#xa.push.why_no_prune)(records, \*, home)                    | Why no transcript may be pruned on the hub now; `""` when it may.                                                           |
 
 ### Classes
 
@@ -3828,12 +3831,12 @@ that cannot be read, or is no record, is among them, with the `session_id` `None
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`LiveRecord`](_autosummary/xa.push.html.md#xa.push.LiveRecord)]
 
-### xa.push.push(host, \*, as_name, home='~/.claude', remote_cache='.cache/xa/remotes', keep_days=7, run=<function run>, timeout=300.0)
+### xa.push.push(host, \*, as_name, home='~/.claude', remote_cache='.cache/xa/remotes', keep_days=7, run=<function run>, timeout=300.0, warn=<function <lambda>>)
 
 Mirror `home`’s live sessions to `host` (an [`SSHHost`](_autosummary/xa.hosts.ssh.html.md#xa.hosts.ssh.SSHHost)).
 
 Returns how many live sessions were pushed. Raises `RuntimeError` naming the step
-that failed.
+that failed. `warn` is told when no transcript was pruned on the hub, and why.
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
@@ -3843,12 +3846,19 @@ that failed.
 The commands one push runs, in order. Pure apart from writing into `staging`.
 
 Transcripts go first and the registry plus stamp last, so a fresh stamp always comes
-with the transcripts its records name. A record that could not be read is not sent.
-There is no prune when one of the `records` does not say its session, or when
-`home` has no registry.
+with the transcripts its records name. A record that could not be read, or is gone by
+now, is not sent; the transcript of one that is gone stays, for its session may run on
+under another process. There is no prune when [`why_no_prune()`](_autosummary/xa.push.html.md#xa.push.why_no_prune) gives a reason.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### xa.push.why_no_prune(records, `*`, home)
+
+Why no transcript may be pruned on the hub now; `""` when it may.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/xa.recovery.html.md
@@ -4819,17 +4829,24 @@ This layer is the single thing CLI / HTTP / UI renderers iterate over.
 Discovery and actions are delegated to [`xa.hosts`](_autosummary/xa.hosts.html.md#module-xa.hosts); this module
 composes them into a host-agnostic API.
 
+### Module Attributes
+
+| [`SHORT_ID_CHARS`](_autosummary/xa.sessions.html.md#xa.sessions.SHORT_ID_CHARS)   | How much of a session id the tables show, and so what a person types back.   |
+|-------------------------------------------------------------------|------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`get_session`](_autosummary/xa.sessions.html.md#xa.sessions.get_session)(session_id, \*[, hosts, claude_home])   | Find one session by full ID or unique prefix.                                                    |
-|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| [`iter_local_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])         | Legacy local-only iterator.                                                                      |
-| [`kill_session`](_autosummary/xa.sessions.html.md#xa.sessions.kill_session)(session, \*[, hosts])                  | Kill a live `Session`, scoped to what actually belongs to it.                                    |
-| [`launch_opts`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])          | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
-| [`list_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.list_sessions)(\*[, hosts, project, ...])            | Return sessions sorted by recency (live first, then newest-modified).                            |
-| [`resume`](_autosummary/xa.sessions.html.md#xa.sessions.resume)(session, \*[, cwd, name, hosts, ...])        | Resume a transcript / archived session on its originating host, as it was launched.              |
-| [`resume_shell_command`](_autosummary/xa.sessions.html.md#xa.sessions.resume_shell_command)(facts, \*[, ...])              | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
-| [`with_pane_fields`](_autosummary/xa.sessions.html.md#xa.sessions.with_pane_fields)(session)                           | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
+| [`find_session`](_autosummary/xa.sessions.html.md#xa.sessions.find_session)(session_id, hosts, \*[, live, ...])   | The session of `hosts` with this id, or whose id alone starts so.                                |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`get_session`](_autosummary/xa.sessions.html.md#xa.sessions.get_session)(session_id, \*[, hosts, ...])          | Find one session by full ID or unique prefix.                                                    |
+| [`is_local_host`](_autosummary/xa.sessions.html.md#xa.sessions.is_local_host)(host)                                | Whether `host` is this machine.                                                                  |
+| [`iter_local_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.iter_local_sessions)(\*[, claude_home, ...])        | Legacy local-only iterator.                                                                      |
+| [`kill_session`](_autosummary/xa.sessions.html.md#xa.sessions.kill_session)(session, \*[, hosts])                 | Kill a live `Session`, scoped to what actually belongs to it.                                    |
+| [`launch_opts`](_autosummary/xa.sessions.html.md#xa.sessions.launch_opts)(facts, \*[, claude_home, ...])         | `(resume kwargs, warning)` that bring `facts` back as it was launched.                           |
+| [`list_sessions`](_autosummary/xa.sessions.html.md#xa.sessions.list_sessions)(\*[, hosts, project, ...])           | Return sessions sorted by recency (live first, then newest-modified).                            |
+| [`resume`](_autosummary/xa.sessions.html.md#xa.sessions.resume)(session, \*[, cwd, name, hosts, ...])       | Resume a transcript / archived session on its originating host, as it was launched.              |
+| [`resume_shell_command`](_autosummary/xa.sessions.html.md#xa.sessions.resume_shell_command)(facts, \*[, ...])             | `(shell command, warning)` that resumes `facts`' session as it was launched.                     |
+| [`with_pane_fields`](_autosummary/xa.sessions.html.md#xa.sessions.with_pane_fields)(session)                          | The session with `pane_provider` / `pane_ref` filled from `tmux_pane` / `tmux_name` when absent. |
 
 ### Classes
 
@@ -4847,6 +4864,10 @@ Bases: [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#Lookup
 
 The start of an id that several sessions have.
 
+### xa.sessions.SHORT_ID_CHARS *= 8*
+
+How much of a session id the tables show, and so what a person types back.
+
 ### *class* xa.sessions.Session(id, claude_session_id, bridge_session_id, host, cwd, project_slug, state, live_pid, tmux_name, name, summary, first_user_message, turn_count, forked_from, created, modified, url, url_source, transcript_path, pre_first_turn=False, attention=None, attention_hint=None, tmux_pane=None, pane_provider=None, pane_ref=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -4861,14 +4882,41 @@ immutable.
 
 Where this session’s pane is, or `None` (a session with no terminal).
 
-### xa.sessions.get_session(session_id, `*`, hosts=None, claude_home=None)
+### xa.sessions.find_session(session_id, hosts, \*, live=False, listed=None, warn=<function <lambda>>)
+
+The session of `hosts` with this id, or whose id alone starts so.
+
+This machine is looked at first, and a match there of at least the characters the
+tables show ([`SHORT_ID_CHARS`](_autosummary/xa.sessions.html.md#xa.sessions.SHORT_ID_CHARS)) is the answer: another machine may take a minute,
+or be off. A shorter start is compared with every host’s sessions. With `live`, one
+that has ended here is looked for on the others. `warn` is told of a host that cannot
+be asked; what is known of it is its last copy, if any. When this machine has none, a
+live one goes first. `LookupError` when several sessions fit, or when (`live`) one
+runs on several hosts as different processes.
+
+`listed` keeps what each host answered: give one dict to the searches of one command,
+and each host is asked, and warned of, once.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](_autosummary/xa.sessions.html.md#xa.sessions.Session)]
+
+### xa.sessions.get_session(session_id, `*`, hosts=None, claude_home=None, listed=None)
 
 Find one session by full ID or unique prefix.
 
 Raises [`AmbiguousSession`](_autosummary/xa.sessions.html.md#xa.sessions.AmbiguousSession) (a `LookupError`) if several have the prefix.
+`listed` keeps what the `hosts` answered: give one dict to several searches and
+the same hosts are listed once.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Session`](_autosummary/xa.sessions.html.md#xa.sessions.Session)]
+
+### xa.sessions.is_local_host(host)
+
+Whether `host` is this machine.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### xa.sessions.iter_local_sessions(`*`, claude_home=PosixPath('/home/runner/.claude'), project_slug=None, include_live=True, tmux_bin=None)
 
@@ -5465,6 +5513,9 @@ Use `shlex.quote` for untrusted parts.
 Returns which session tmux made, whatever it is called now or later: the server’s pid
 and tmux’s own id ([`TmuxSession`](_autosummary/xa.tmux.html.md#xa.tmux.TmuxSession)), `None` when tmux does not say.
 
+A server that is just ending, its last session killed, may still take the request and
+end with it (`_SERVER_ENDED`): the request is then made once more, of a new server.
+
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
@@ -5772,16 +5823,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 03:07 UTC** from commit 3e75e46 on branch main, for **xa 0.1.57** (from pyproject.toml).
+This documentation was built on **2026-12-26 03:16 UTC** from commit ff1a9c0 on branch main, for **xa 0.1.58** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.58) is behind the latest release on PyPI (0.1.59): `pip install xa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 3e75e468d26ad39d43709fd22da5a50fb2bca7fc |
+| Commit              | ff1a9c019bbf186ee775c3fd8f1c1ba746778d40 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5792,9 +5845,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51888006508                                                                   |
+| Run          | 51888888622                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 3e75e468d26ad39d43709fd22da5a50fb2bca7fc (in the history of the built commit) |
+| Event commit | ff1a9c019bbf186ee775c3fd8f1c1ba746778d40 (in the history of the built commit) |
 
 ## Tools
 
@@ -5819,13 +5872,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.57, the same as the documented version.
+Latest release: 0.1.59, newer than the documented version (0.1.58).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 3e75e468d26ad39d43709fd22da5a50fb2bca7fc
+git checkout ff1a9c019bbf186ee775c3fd8f1c1ba746778d40
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

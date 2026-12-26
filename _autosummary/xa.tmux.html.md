@@ -196,6 +196,9 @@ Use `shlex.quote` for untrusted parts.
 Returns which session tmux made, whatever it is called now or later: the server’s pid
 and tmux’s own id ([`TmuxSession`](#xa.tmux.TmuxSession)), `None` when tmux does not say.
 
+A server that is just ending, its last session killed, may still take the request and
+end with it (`_SERVER_ENDED`): the request is then made once more, of a new server.
+
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
