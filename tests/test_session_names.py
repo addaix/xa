@@ -222,6 +222,14 @@ def test_a_session_is_followed_by_what_tmux_made(monkeypatch, listed, now):
     assert pn.TmuxPanes().locate(address) == now
 
 
+def test_a_tmux_that_does_not_answer_is_asked_where_a_session_is_once_more(monkeypatch):
+    """The name it was given may be another session's by now."""
+    renamed = tm.TmuxSession("renamed", 1, 1, False, server_pid=77, session_id="$3")
+    answers = [None, [renamed]]
+    monkeypatch.setattr(tm, "known_sessions", lambda **k: answers.pop(0))
+    assert pn.TmuxPanes().locate(pn.PaneAddress("tmux", "api", made=MADE)) == "renamed"
+
+
 @pytest.mark.parametrize(
     "said, made",
     [
