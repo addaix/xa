@@ -279,3 +279,18 @@ def test_a_claude_in_a_pane_is_found_where_there_is_no_proc(tmp_path, monkeypatc
     assert ccli.find_claude_pid("work") == 11
     assert ccli.pid_is_claude(11) and not ccli.pid_is_claude(10)
     assert ccli.tmux_session_dedicated_to("work", 11)
+
+
+@pytest.mark.parametrize("off", [True, False])
+def test_diagnose_bridgeless_says_when_no_link_was_asked_for(monkeypatch, off) -> None:
+    """A quiet pane of a session started without Remote Control lacks nothing."""
+    from xa import revive as rv
+
+    seen = []
+    monkeypatch.setattr(ccli.tm, "capture_pane", lambda *a, **k: "all quiet")
+    monkeypatch.setattr(
+        ccli, "without_remote_control", lambda pid: seen.append(pid) or off
+    )
+    verdict, _ = ccli.diagnose_bridgeless("s1", claude_pid=42)
+    assert seen == [42]
+    assert verdict == (rv.UNKNOWN if off else rv.RECONNECTABLE)

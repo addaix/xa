@@ -238,3 +238,47 @@ def test_a_label_by_the_name_of_an_ended_session_is_that_of_the_last_one(
     assert labels == {"aaaaaa01": None, "aaaaaa02": "mine"}
     reply = api.client.patch("/sessions/nobody/label", json={"label": "mine"})
     assert reply.status_code == 404 and len(api.labels()) == 2
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_log_has_the_name_a_renamed_session_had(api, tmux, monkeypatch, fails):
+    """Not tmux's id for it, which is what reaches a name with a colon."""
+    tmux.version, tmux.live = "3.7a", [_live("other", id="$1"), _live("fix: login")]
+    arch.append_created(
+        api.events, id="a", name="fix: login", cwd="/w", claude_bin="claude",
+        tmux_created_ts=1000, tmux_server_pid=77, tmux_session_id="$3",
+    )  # fmt: skip
+    api.rows.append(
+        SimpleNamespace(id="sid", state="live", tmux_name="$3", claude_session_id="sid")
+    )
+    wrote = []
+    monkeypatch.setattr(
+        arch, "append_renamed", lambda events, **k: wrote.append((k["old_name"], k["name"]))
+    )
+    if fails:
+        monkeypatch.setattr(tm, "rename_session", _no)
+    api.client.patch("/sessions/fix: login/label", json={"label": "login"})
+    there, back = ("fix: login", "login"), ("login", "fix: login")
+    assert wrote == ([there, back] if fails else [there])
+
+
+_ENDED = SimpleNamespace(
+    id="aaaaaa01", state="archived", tmux_name=None, claude_session_id="sid"
+)
+
+
+@pytest.mark.parametrize(
+    "row, labeled", [(None, ["aaaaaa01"]), (_ENDED, ["aaaaaa01", "sid"])]
+)
+def test_a_label_by_an_archive_id_goes_before_a_session_of_that_name(
+    api, monkeypatch, row, labeled
+):
+    monkeypatch.setattr(sess, "get_session", lambda id, **k: row)
+    arch.append_created(api.events, id="aaaaaa01", name="one", cwd="/w", claude_bin="c")
+    arch.append_gone(api.events, id="aaaaaa01", name="one", reason="missing")
+    arch.append_created(
+        api.events, id="aaaaaa02", name="aaaaaa01", cwd="/w", claude_bin="c"
+    )
+    arch.append_gone(api.events, id="aaaaaa02", name="aaaaaa01", reason="missing")
+    reply = api.client.patch("/sessions/aaaaaa01/label", json={"label": "mine"})
+    assert reply.status_code == 200 and api.labels() == labeled

@@ -7,6 +7,7 @@ tmux sessions on the host aren't disturbed.
 
 from __future__ import annotations
 
+import os
 import shutil
 import time
 import uuid
@@ -141,3 +142,37 @@ def test_pipe_pane_writes_file(tmp_path) -> None:
             tm.kill_session(name)
         except RuntimeError:
             pass
+
+
+def _failing_tmux(tmp_path, says: str, times: int):
+    """A tmux that fails ``times`` with that message, then makes a session; its log."""
+    log = tmp_path / "log"
+    binary = tmp_path / "tmux"
+    binary.write_text(
+        f"#!/bin/sh\necho x >> '{log}'\n"
+        f"[ $(wc -l < '{log}') -gt {times} ] && echo '77 $3' && exit 0\n"
+        f"echo '{says}' >&2\nexit 1\n"
+    )
+    binary.chmod(0o755)
+    return str(binary), log
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs sh")
+@pytest.mark.parametrize(
+    "says, times, made, asked",
+    [
+        ("server exited unexpectedly", 1, True, 2),
+        ("server exited unexpectedly", 9, False, 2),  # once more, not for ever
+        ("duplicate session: a", 1, False, 1),
+    ],
+)
+def test_a_session_asked_of_a_server_that_is_ending_is_asked_for_once_more(
+    tmp_path, says, times, made, asked
+):
+    binary, log = _failing_tmux(tmp_path, says, times)
+    if made:
+        assert tm.new_session("a", command="cat", binary=binary) == (77, "$3")
+    else:
+        with pytest.raises(RuntimeError, match=says):
+            tm.new_session("a", command="cat", binary=binary)
+    assert len(log.read_text().splitlines()) == asked

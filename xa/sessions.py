@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Iterable, Iterator, Literal, Mapping, Optional
+from typing import Callable, Iterable, Iterator, Literal, Mapping, Optional
 
 from xa import claude_cli as ccli
 from xa import claude_env as cenv
@@ -18,6 +18,9 @@ from xa.panes import DFLT_PROVIDER, PaneAddress, pane_provider
 
 
 SessionState = Literal["live", "archived", "transcript_only"]
+
+#: How much of a session id the tables show, and so what a person types back.
+SHORT_ID_CHARS = 8
 
 
 @dataclass(frozen=True)
@@ -246,16 +249,22 @@ def get_session(
     *,
     hosts: Optional[Iterable] = None,
     claude_home: Optional[Path] = None,
+    listed: Optional[dict] = None,
 ) -> Optional[Session]:
     """Find one session by full ID or unique prefix.
 
     Raises :class:`AmbiguousSession` (a ``LookupError``) if several have the prefix.
+    ``listed`` keeps what the ``hosts`` answered: give one dict to several searches and
+    the same hosts are listed once.
     """
-    rows = list_sessions(
-        hosts=hosts,
-        claude_home=claude_home,
-        limit=None,
-    )
+    if listed is None:
+        rows = list_sessions(hosts=hosts, claude_home=claude_home, limit=None)
+    else:
+        hosts = hosts if hosts is None else list(hosts)
+        key = _asked(hosts)
+        if key not in listed:
+            listed[key] = list_sessions(hosts=hosts, claude_home=claude_home, limit=None)
+        rows = listed[key]
     exact = [s for s in rows if s.id == session_id]
     if exact:
         return exact[0]
@@ -269,6 +278,89 @@ def get_session(
             f"Ambiguous session id '{session_id}' matches: {names}{more}"
         )
     return prefix[0]
+
+
+def _asked(hosts: Optional[list]) -> Optional[tuple[int, ...]]:
+    """What the listing of ``hosts`` is kept under in one command, which holds them."""
+    return hosts if hosts is None else tuple(map(id, hosts))
+
+
+def is_local_host(host) -> bool:
+    """Whether ``host`` is this machine."""
+    return getattr(host, "kind", None) == "local"
+
+
+def find_session(
+    session_id: str,
+    hosts: Mapping[str, object],
+    *,
+    live: bool = False,
+    listed: Optional[dict] = None,
+    warn: Callable[[str], object] = lambda message: None,
+) -> Optional[Session]:
+    """The session of ``hosts`` with this id, or whose id alone starts so.
+
+    This machine is looked at first, and a match there of at least the characters the
+    tables show (:data:`SHORT_ID_CHARS`) is the answer: another machine may take a minute,
+    or be off. A shorter start is compared with every host's sessions. With ``live``, one
+    that has ended here is looked for on the others. ``warn`` is told of a host that cannot
+    be asked; what is known of it is its last copy, if any. When this machine has none, a
+    live one goes first. ``LookupError`` when several sessions fit, or when (``live``) one
+    runs on several hosts as different processes.
+
+    ``listed`` keeps what each host answered: give one dict to the searches of one command,
+    and each host is asked, and warned of, once.
+    """
+    listed = {} if listed is None else listed
+
+    here = [h for h in hosts.values() if is_local_host(h)]
+    s = get_session(session_id, hosts=here, listed=listed) if here else None
+    enough = len(session_id) >= SHORT_ID_CHARS
+    if s is not None and enough and (s.state == "live" or not live):
+        return s
+    found = [s] if s is not None else []
+    ambiguous = None
+    for host in hosts.values():
+        if is_local_host(host):
+            continue
+        first = _asked([host]) not in listed
+        try:
+            s = get_session(session_id, hosts=[host], listed=listed)
+        except AmbiguousSession as e:  # another host may have one of that very id
+            ambiguous, s = ambiguous or e, None
+        except Exception as e:  # whatever another machine answers
+            listed[_asked([host])] = []
+            warn(f"host '{host.name}' left out: {e!r}")
+            continue
+        if first and (err := getattr(host, "_last_sync_error", None)) is not None:
+            warn(
+                f"host '{host.name}' could not be read now, only its last copy, "
+                f"if there is one: {err or 'no reason given'}"
+            )
+        if s is not None:
+            found.append(s)
+    if len(found) < 2 and not ambiguous:
+        return found[0] if found else None
+    exact = [s for s in found if s.id == session_id]
+    if ambiguous and not exact:
+        raise ambiguous
+    found = exact or found
+    if len(ids := {s.id for s in found}) > 1:
+        shown = ", ".join(sorted(i[:12] for i in ids))
+        raise LookupError(f"Ambiguous session id '{session_id}' matches: {shown}")
+    running = [s for s in found if s.state == "live"]
+    if not live:  # this machine's, however few characters were given
+        here = is_local_host(hosts.get(found[0].host))
+        return found[0] if here else [*running, *found][0]
+    # one process may be seen through two hosts, and one of them not know its link yet
+    links = {s.bridge_session_id for s in running if s.bridge_session_id}
+    if len({s.live_pid for s in running}) > 1 or len(links) > 1:
+        where = ", ".join(s.host for s in running)
+        raise LookupError(
+            f"session '{session_id}' runs on several hosts: {where} "
+            "(`xa pick --host <name>` acts on the one you pick)"
+        )
+    return next(iter(running), found[0])
 
 
 def kill_session(

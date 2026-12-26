@@ -354,7 +354,8 @@ def _ps_field(pid: int, field: str, *, env: Optional[dict] = None) -> str:
     environment ``ps`` runs in."""
     try:
         out = subprocess.run(
-            ["ps", "-p", str(pid), "-o", f"{field}="],
+            # -ww: whole, whatever the width of a terminal or of COLUMNS
+            ["ps", "-p", str(pid), "-ww", "-o", f"{field}="],
             capture_output=True,
             text=True,
             errors="replace",

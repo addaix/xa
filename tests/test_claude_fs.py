@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -517,3 +520,21 @@ def test_a_ps_that_does_not_answer_leaves_a_session_alive(tmp_path, monkeypatch)
     monkeypatch.setattr(cfs.os, "kill", lambda pid, sig: None)
     eph = {"pid": 7, "procStart": "Thu Dec 24 09:05:18 2026"}
     assert cfs.ephemeral_session_alive(eph, proc_root=tmp_path / "none") is True
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or shutil.which("ps") is None, reason="no ps that takes -o"
+)
+def test_ps_gives_the_whole_command_line_in_a_narrow_terminal(monkeypatch) -> None:
+    monkeypatch.setenv("COLUMNS", "40")
+    long = [f"--word-{i}" for i in range(60)]
+    code = "import sys; print('up', flush=True); sys.stdin.read()"
+    with subprocess.Popen(
+        [sys.executable, "-c", code, *long, "--last"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as process:
+        process.stdout.readline()
+        said = cfs._process_argv(process.pid, proc_root=Path("/no such folder"))
+        process.stdin.close()
+    assert said[-61:] == [*long, "--last"]

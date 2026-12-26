@@ -731,3 +731,36 @@ def test_kill_by_a_tmux_name_asks_the_tmux_of_the_config(monkeypatch, tmp_path, 
     assert f"killed: {name}" in capsys.readouterr().out
     assert name not in {t.name for t in tm.list_sessions()}
     assert "kill-session" in log.read_text()
+
+
+def test_each_host_is_asked_once_for_all_the_ids_of_a_command(configured, capsys):
+    rows = [_session(id, state="transcript_only") for id in (A, B)]
+    here, dev, off = configured(
+        _Host("here", kind="local"),
+        _Host("dev", *rows),
+        _Host("off", fails=OSError("no route")),
+    )
+    cli.resume_cmd(A, B)
+    assert dev.resumed == [A, B]
+    assert (here.asked, dev.asked, off.asked) == (1, 1, 1)
+    assert capsys.readouterr().err.count("'off' left out") == 1
+
+
+def test_a_host_with_only_its_last_copy_is_named_once_for_a_command(configured, capsys):
+    rows = [_session(id, state="transcript_only") for id in (A, B)]
+    _here, dev = configured(_Host("here", kind="local"), _Host("dev", *rows))
+    dev._last_sync_error = "no route"
+    cli.resume_cmd(A, B)
+    assert dev.resumed == [A, B]
+    assert capsys.readouterr().err.count("only its last copy") == 1
+
+
+def test_a_search_without_a_listing_of_its_own_asks_again():
+    dev = _Host("dev", _session(A, state="transcript_only"))
+    for _ in range(2):
+        assert sess.find_session(A[:8], {"dev": dev}).id == A
+    assert dev.asked == 2
+    listed: dict = {}
+    for _ in range(2):
+        assert sess.find_session(A[:8], {"dev": dev}, listed=listed).id == A
+    assert dev.asked == 3
