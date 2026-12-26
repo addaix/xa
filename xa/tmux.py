@@ -552,21 +552,6 @@ def _children_map() -> dict[int, list[int]]:
     return _children_map_proc(proc_root) if proc_root.is_dir() else _children_map_ps()
 
 
-def in_front_of(pid: int) -> Optional[int]:
-    """The first program of the terminal session ``pid`` is in (in a pane, the pane's own),
-    when ``pid`` is in front there, so that what is typed reaches it; else ``None``. A
-    program stays in its session when what started it ends, but may leave the front."""
-    front = "+" in _run(["ps", "-o", "stat=", "-p", str(pid)]).stdout
-    return _first_of_session(pid) if front else None
-
-
-def _first_of_session(pid: int) -> Optional[int]:
-    try:
-        return os.getsid(pid)
-    except (AttributeError, OSError):  # AttributeError: no such thing on Windows
-        return None
-
-
 def pane_finder(
     *, binary: str = DEFAULT_TMUX_BIN
 ) -> Callable[[Optional[int], Optional[str]], Optional[str]]:
@@ -574,8 +559,7 @@ def pane_finder(
 
     A ref ``recorded`` earlier goes stale when its session is renamed or its pane moved,
     and another tmux server may have a pane of that very ref: so the pane is the one whose
-    program is ``pid`` or started it, or, when what started it has ended, the one it is in
-    front of (:func:`in_front_of`). When no listed pane is, ``find`` gives ``recorded``
+    program is ``pid`` or started it. When no listed pane is, ``find`` gives ``recorded``
     back, or ``None`` if that is a listed pane, since it is then taken for another
     program's. A ``pid`` the process table does not have tells nothing: ``recorded``.
 
@@ -589,28 +573,16 @@ def pane_finder(
     children = _children_map() if panes else {}
     parent = {pid: ppid for ppid, pids in children.items() for pid in pids}
 
-    def alone_with(first: int, pid: int) -> bool:
-        """Whether no other program of ``pid``'s kind is in the session of ``first``: what is
-        typed may reach that one. Those ``pid`` started are its own."""
-        there = (p for p in parent if p != pid and _first_of_session(p) == first)
-        kind = proc_comm(pid)
-        return not {p for p in there if proc_comm(p) == kind} - {*descendants(pid)}
-
     def find(pid: Optional[int], recorded: Optional[str] = None) -> Optional[str]:
         if pid and pid not in parent and pid not in targets:
             return recorded
         seen: set[int] = set()
-        above = pid
-        while above and above not in seen and above not in targets:
-            seen.add(above)
-            above = parent.get(above)
-        if pid and targets and above not in targets:
-            above = in_front_of(pid)
-            if above in targets and not alone_with(above, pid):
-                above = None
-        if above in targets:
-            here = targets[above]
-            return recorded if recorded in here else here[0]
+        while pid and pid not in seen:
+            if pid in targets:
+                here = targets[pid]
+                return recorded if recorded in here else here[0]
+            seen.add(pid)
+            pid = parent.get(pid)
         return None if recorded in listed else recorded
 
     return find

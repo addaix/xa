@@ -3,7 +3,6 @@ whose name begins with its name (``api`` and ``api-2``)."""
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import shutil
@@ -409,102 +408,6 @@ def test_a_pane_another_program_runs_in_is_never_taken(
     ref = rv.PaneRef(target=recorded, claude_pid=os.getpid())
     left = [r.target for r in rv.panes_as_named_now([ref])]
     assert left == ([] if same_name else [recorded])
-
-
-@pytest.fixture
-def orphans(tmp_path):
-    """What the tests of programs that outlive their parent share: a session's name, its
-    pane, ``start`` a program there. Those in ``pids`` are ended after."""
-    name, pids = f"xa-orphan-{uuid.uuid4().hex[:8]}", []
-    inner = tmp_path / "inner.sh"
-    inner.write_text("echo $PPID $$ > $1.new; mv $1.new $1; exec sleep 60\n")
-
-    def start(where):
-        """Type into the pane; the parent and the pid of the program that starts."""
-        said = tmp_path / where
-        _tmux("send-keys", "-t", f"={name}:", f"sh -c 'sh {inner} {said}; :'", "Enter")
-        deadline = time.time() + 10
-        while not said.exists() and time.time() < deadline:
-            time.sleep(0.05)
-        parent, pid = map(int, said.read_text().split())
-        pids.append(pid)
-        return parent, pid
-
-    def pane():
-        (found,) = (p for p in tm.list_panes() if p.target.startswith(f"{name}:"))
-        return found
-
-    yield SimpleNamespace(name=name, start=start, pane=pane, said=tmp_path, pids=pids)
-    _tmux("kill-session", "-t", f"={name}:")
-    for pid in pids:
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(pid, 9)
-
-
-def _end(pid):
-    """End ``pid`` and wait until its parent has taken note."""
-    os.kill(pid, 9)
-    deadline = time.time() + 10
-    while time.time() < deadline:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            break
-        time.sleep(0.05)
-    time.sleep(0.2)  # its shell takes the terminal back
-
-
-@needs_tmux
-def test_a_program_whose_parent_has_ended_is_found_in_the_pane_it_is_in_front_of(orphans):
-    name = orphans.name
-    here = "sh -c 'echo $$ > {0}.new; mv {0}.new {0}; exec sleep 60'"
-    said = orphans.said / "one"
-    _tmux("new-session", "-d", "-s", name, f"({here.format(said)} &); exec cat")
-    deadline = time.time() + 10
-    while not said.exists() and time.time() < deadline:
-        time.sleep(0.05)
-    orphans.pids.append(pid := int(said.read_text()))
-    pane = orphans.pane()
-    assert pid not in tm.descendants(pane.pid)  # else this tests nothing
-    find = tm.pane_finder()
-    assert find(pid, f"before:{pane.target.partition(':')[2]}") == pane.target
-    assert find(pid, pane.target) == find(pid) == pane.target
-    # another program of its kind, started by the pane's own
-    again = orphans.said / "again"
-    _tmux("respawn-pane", "-k", "-t", f"={name}:", f"({here.format(again)} &); sleep 60; :")
-    while not again.exists() and time.time() < deadline + 10:
-        time.sleep(0.05)
-    orphans.pids.append(pid := int(again.read_text()))
-    pane = orphans.pane()
-    assert pid not in tm.descendants(pane.pid) and tm.descendants(pane.pid)
-    assert tm.pane_finder()(pid, pane.target) is None
-    # and two that were both left there
-    both = [orphans.said / "a", orphans.said / "b"]
-    left = "; ".join(f"({here.format(f)} &)" for f in both)
-    _tmux("respawn-pane", "-k", "-t", f"={name}:", f"{left}; exec cat")
-    while not all(f.exists() for f in both) and time.time() < deadline + 20:
-        time.sleep(0.05)
-    orphans.pids += (pair := [int(f.read_text()) for f in both])
-    pane, find = orphans.pane(), tm.pane_finder()
-    assert [find(pid, pane.target) for pid in pair] == [None, None]
-
-
-@needs_tmux
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs a shell with jobs")
-def test_a_program_left_behind_the_shell_of_its_pane_has_no_pane(orphans):
-    """What is typed there reaches the shell, or what was started after."""
-    shell = "bash --norc --noprofile -i"
-    _tmux("new-session", "-d", "-s", orphans.name, shell)
-    parent, pid = orphans.start("old")
-    pane = orphans.pane()
-    assert tm.pane_finder()(pid, pane.target) == pane.target  # its parent lives
-    _end(parent)
-    assert pid not in tm.descendants(pane.pid)
-    assert os.getsid(pid) == pane.pid
-    assert tm.pane_finder()(pid, pane.target) is None
-    _, new = orphans.start("new")
-    find = tm.pane_finder()
-    assert find(new, pane.target) == pane.target and find(pid, pane.target) is None
 
 
 def test_a_tmux_that_does_not_answer_leaves_a_pane_as_recorded(monkeypatch):
