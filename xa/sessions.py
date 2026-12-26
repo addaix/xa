@@ -263,7 +263,9 @@ def get_session(
         hosts = hosts if hosts is None else list(hosts)
         key = _asked(hosts)
         if key not in listed:
-            listed[key] = list_sessions(hosts=hosts, claude_home=claude_home, limit=None)
+            listed[key] = list_sessions(
+                hosts=hosts, claude_home=claude_home, limit=None
+            )
         rows = listed[key]
     exact = [s for s in rows if s.id == session_id]
     if exact:
