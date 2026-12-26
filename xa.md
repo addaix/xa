@@ -1,4 +1,4 @@
-> built 2026-12-25 23:29 UTC from 82ca297 (main) · xa 0.1.56. Details: build_info.json
+> built 2026-12-26 03:07 UTC from 3e75e46 (main) · xa 0.1.57. Details: build_info.json
 
 # index.html.md
 
@@ -335,9 +335,9 @@ xa pick
 
 Every command supports `--help`; every listing supports `--json-out`.
 
-**Accounts.** `spawn` and `resume` take `--home <dir>` for a second Claude Code account (a non-default `CLAUDE_CONFIG_DIR`); without it xa uses `$XA_CLAUDE_HOME`, then `$CLAUDE_CONFIG_DIR`, then `~/.claude`. The pane runs claude under that account, whatever home the tmux server’s own environment names: the command unsets every inherited session marker and `$XA_CLAUDE_HOME`, states `HOME`, and either states `CLAUDE_CONFIG_DIR` or unsets it for the default home. A line for another account than the one xa itself runs under (the one `CLAUDE_CONFIG_DIR` names) also unsets the variables that hold a token, key, profile, request headers or gateway address (`ANTHROPIC_BASE_URL`) for Claude (`CREDENTIAL_VARS` in `xa/claude_env.py`); for the same account they are left as the tmux server has them. `ANTHROPIC_API_KEY` is always unset. `CLAUDE_CODE_USE_BEDROCK` and its like stay. A gateway that all your accounts go through goes in the `env` block of each home’s `settings.json`.
+**Accounts.** `spawn` and `resume` take `--home <dir>` for a second Claude Code account (a non-default `CLAUDE_CONFIG_DIR`); without it xa uses `$XA_CLAUDE_HOME`, then `$CLAUDE_CONFIG_DIR`, then `~/.claude`. The pane runs claude under that account, whatever home the tmux server’s own environment names: the command unsets every inherited session marker and `$XA_CLAUDE_HOME`, states `HOME`, and either states `CLAUDE_CONFIG_DIR` or unsets it for the default home. A line for another account than the one xa itself runs under (the one `CLAUDE_CONFIG_DIR` names) also unsets the variables that hold a token, key, profile, request headers or gateway address (`ANTHROPIC_BASE_URL`) for Claude, and those that turn a cloud on (`CLAUDE_CODE_USE_BEDROCK` and its like) or give its address (`CREDENTIAL_VARS` in `xa/claude_env.py`); for the same account they are left as the tmux server has them. `ANTHROPIC_API_KEY` is always unset. A gateway or a cloud that all your accounts go through goes in the `env` block of each home’s `settings.json`.
 
-An SSH host starts its sessions under its `remote_claude_home`, a whole path or one that starts with `~/`, and unsets the same variables every time. Sign in there once under that home (`claude`, or `CLAUDE_CONFIG_DIR=<home> claude` for one other than the default): a token that only the environment of that machine holds is not used. The address of a gateway, and a key for it or for a cloud provider, go in the `env` block of that home’s `settings.json`.
+An SSH host starts its sessions under its `remote_claude_home`, a whole path or one that starts with `~/`, and unsets the same variables every time. Sign in there once under that home (`claude`, or `CLAUDE_CONFIG_DIR=<home> claude` for one other than the default): a token that only the environment of that machine holds is not used. The address of a gateway, a cloud provider’s switch and address, and a key for either, go in the `env` block of that home’s `settings.json`.
 
 **After a reboot.** `xa resume --since-shutdown` is a dry run: it lists the transcripts whose last write landed at the last shutdown (from `last`), with the model and permission mode each will come back in. `--apply` starts them, all at once, and reports a verdict per session (`connected`, `needs_trust` for a folder the account has not trusted, `needs_login`, …). Sessions already running, or resumed since boot, are never listed, so running it twice starts nothing twice.
 
@@ -1845,7 +1845,7 @@ re-derives one from the other, so the two travel together or not at all.
 
 Claude Code’s name for “skip every permission check”, and its aliases.
 
-### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_AWS_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_BASE_URL')*
+### xa.claude_env.CREDENTIAL_VARS *= ('CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_REFRESH_TOKEN', 'CLAUDE_CODE_OAUTH_SCOPES', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_AWS_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_UNIX_SOCKET', 'CLAUDE_CODE_USE_GATEWAY', 'CLAUDE_CODE_USE_BEDROCK', 'ANTHROPIC_BEDROCK_BASE_URL', 'CLAUDE_CODE_USE_MANTLE', 'ANTHROPIC_BEDROCK_MANTLE_BASE_URL', 'CLAUDE_CODE_USE_VERTEX', 'ANTHROPIC_VERTEX_BASE_URL', 'CLAUDE_CODE_USE_FOUNDRY', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'ANTHROPIC_AWS_BASE_URL', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'ANTHROPIC_GOOGLE_CLOUD_BASE_URL')*
 
 tokens and keys, the scopes a refresh
 token is read with, `ANTHROPIC_PROFILE` (while it is set, Claude Code leaves its saved
@@ -1855,16 +1855,18 @@ sign-in (the rule names the account it acts as, and counts once the organization
 too: [https://code.claude.com/docs/en/authentication](https://code.claude.com/docs/en/authentication)). `ANTHROPIC_CUSTOM_HEADERS` is one
 of them because it is sent with every request and may hold a gateway’s key, and
 `ANTHROPIC_BASE_URL` because a gateway is part of how one account is set up: a home that
-needs one has it in the `env` of its `settings.json`. Like
+needs one has it in the `env` of its `settings.json`. `ANTHROPIC_UNIX_SOCKET` is
+such an address too, and `CLAUDE_CODE_USE_GATEWAY` says how to treat one. A cloud is
+part of an account’s setup in the same way, so the switch that turns one on
+(`CLAUDE_CODE_USE_BEDROCK` and its like) and the address it is reached at
+(`ANTHROPIC_FOUNDRY_RESOURCE` names one) are here, always both: with the switch
+alone, a session set up for a gateway would go to that cloud directly, on the machine’s own
+sign-in there, and be billed to it. The names are those of the 2.1.358 binary. Like
 `CLAUDE_PROFILE` they travel only with the account they belong to: a line made from an environment
 whose home is another than the line’s unsets them, so a token exported for one account
 cannot run a session of another (#50). They are never written on a line (`ps` and
 tmux would show them): kept, they are left to the shell.
-`ANTHROPIC_FOUNDRY_RESOURCE` and the `CLAUDE_CODE_USE_*` switches are not among them:
-they name a cloud, which has a sign-in of its own. So a line that leaves an account set
-up for Foundry still goes to Foundry, without that account’s key: Claude Code then
-signs in with the machine’s own Azure login, or fails. The same with Bedrock and AWS,
-whose general settings (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`) are left alone: a
+The clouds’ general settings (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`) are left alone: a
 session’s own tools use them. They may use `AWS_BEARER_TOKEN_BEDROCK` too, and lose it
 with the account it belongs to.
 
@@ -2054,7 +2056,7 @@ raises `ValueError` listing the known ones.
 `environ` (default `os.environ`) as a new session should inherit it.
 
 The spawning session’s identity markers ([`SESSION_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.SESSION_VARS)) go; the account
-and every `CLAUDE*` *setting* (`CLAUDE_CODE_USE_BEDROCK`, …) stay. With
+and every `CLAUDE*` *setting* (`CLAUDE_CODE_EFFORT_LEVEL`, …) stay. With
 `home` the child runs under that home instead: `CLAUDE_CONFIG_DIR` set to it,
 or *unset* when it is the default home. The `CLAUDE_PROFILE` label and the
 [`CREDENTIAL_VARS`](_autosummary/xa.claude_env.html.md#xa.claude_env.CREDENTIAL_VARS) travel only with the account they belong to: they go when
@@ -5770,18 +5772,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 23:29 UTC** from commit 82ca297 on branch main, for **xa 0.1.56** (from pyproject.toml).
+This documentation was built on **2026-12-26 03:07 UTC** from commit 3e75e46 on branch main, for **xa 0.1.57** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.56) is behind the latest release on PyPI (0.1.57): `pip install xa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 82ca2972e22c41ea72bb4d855d063e786c0a7386 |
+| Commit              | 3e75e468d26ad39d43709fd22da5a50fb2bca7fc |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5792,9 +5792,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/xa                                                                     |
-| Run          | 51864162464                                                                   |
+| Run          | 51888006508                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 82ca2972e22c41ea72bb4d855d063e786c0a7386 (in the history of the built commit) |
+| Event commit | 3e75e468d26ad39d43709fd22da5a50fb2bca7fc (in the history of the built commit) |
 
 ## Tools
 
@@ -5819,13 +5819,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.57, newer than the documented version (0.1.56).
+Latest release: 0.1.57, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/xa && cd xa
-git checkout 82ca2972e22c41ea72bb4d855d063e786c0a7386
+git checkout 3e75e468d26ad39d43709fd22da5a50fb2bca7fc
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
