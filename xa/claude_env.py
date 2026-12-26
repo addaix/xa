@@ -60,16 +60,18 @@ DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 #: too: https://code.claude.com/docs/en/authentication). ``ANTHROPIC_CUSTOM_HEADERS`` is one
 #: of them because it is sent with every request and may hold a gateway's key, and
 #: ``ANTHROPIC_BASE_URL`` because a gateway is part of how one account is set up: a home that
-#: needs one has it in the ``env`` of its ``settings.json``. Like
+#: needs one has it in the ``env`` of its ``settings.json``. ``ANTHROPIC_UNIX_SOCKET`` is
+#: such an address too, and ``CLAUDE_CODE_USE_GATEWAY`` says how to treat one. A cloud is
+#: part of an account's setup in the same way, so the switch that turns one on
+#: (``CLAUDE_CODE_USE_BEDROCK`` and its like) and the address it is reached at
+#: (``ANTHROPIC_FOUNDRY_RESOURCE`` names one) are here, always both: with the switch
+#: alone, a session set up for a gateway would go to that cloud directly, on the machine's own
+#: sign-in there, and be billed to it. The names are those of the 2.1.358 binary. Like
 #: ``CLAUDE_PROFILE`` they travel only with the account they belong to: a line made from an environment
 #: whose home is another than the line's unsets them, so a token exported for one account
 #: cannot run a session of another (#50). They are never written on a line (``ps`` and
 #: tmux would show them): kept, they are left to the shell.
-#: ``ANTHROPIC_FOUNDRY_RESOURCE`` and the ``CLAUDE_CODE_USE_*`` switches are not among them:
-#: they name a cloud, which has a sign-in of its own. So a line that leaves an account set
-#: up for Foundry still goes to Foundry, without that account's key: Claude Code then
-#: signs in with the machine's own Azure login, or fails. The same with Bedrock and AWS,
-#: whose general settings (``AWS_PROFILE``, ``AWS_ACCESS_KEY_ID``) are left alone: a
+#: The clouds' general settings (``AWS_PROFILE``, ``AWS_ACCESS_KEY_ID``) are left alone: a
 #: session's own tools use them. They may use ``AWS_BEARER_TOKEN_BEDROCK`` too, and lose it
 #: with the account it belongs to.
 CREDENTIAL_VARS = (
@@ -88,6 +90,21 @@ CREDENTIAL_VARS = (
     "AWS_BEARER_TOKEN_BEDROCK",
     "ANTHROPIC_CUSTOM_HEADERS",
     "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_UNIX_SOCKET",
+    "CLAUDE_CODE_USE_GATEWAY",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "ANTHROPIC_BEDROCK_BASE_URL",
+    "CLAUDE_CODE_USE_MANTLE",
+    "ANTHROPIC_BEDROCK_MANTLE_BASE_URL",
+    "CLAUDE_CODE_USE_VERTEX",
+    "ANTHROPIC_VERTEX_BASE_URL",
+    "CLAUDE_CODE_USE_FOUNDRY",
+    "ANTHROPIC_FOUNDRY_BASE_URL",
+    "ANTHROPIC_FOUNDRY_RESOURCE",
+    "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+    "ANTHROPIC_AWS_BASE_URL",
+    "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+    "ANTHROPIC_GOOGLE_CLOUD_BASE_URL",
 )
 
 #: The ``CLAUDE*`` variables that identify *one running session* -- who it is, what
@@ -467,7 +484,7 @@ def child_env(
     """``environ`` (default ``os.environ``) as a new session should inherit it.
 
     The spawning session's identity markers (:data:`SESSION_VARS`) go; the account
-    and every ``CLAUDE*`` *setting* (``CLAUDE_CODE_USE_BEDROCK``, ...) stay. With
+    and every ``CLAUDE*`` *setting* (``CLAUDE_CODE_EFFORT_LEVEL``, ...) stay. With
     ``home`` the child runs under that home instead: ``CLAUDE_CONFIG_DIR`` set to it,
     or *unset* when it is the default home. The ``CLAUDE_PROFILE`` label and the
     :data:`CREDENTIAL_VARS` travel only with the account they belong to: they go when
