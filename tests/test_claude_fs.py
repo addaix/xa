@@ -522,7 +522,9 @@ def test_a_ps_that_does_not_answer_leaves_a_session_alive(tmp_path, monkeypatch)
     assert cfs.ephemeral_session_alive(eph, proc_root=tmp_path / "none") is True
 
 
-@pytest.mark.skipif(shutil.which("ps") is None, reason="no ps here")
+@pytest.mark.skipif(
+    os.name == "nt" or shutil.which("ps") is None, reason="no ps that takes -o"
+)
 def test_ps_gives_the_whole_command_line_in_a_narrow_terminal(monkeypatch) -> None:
     monkeypatch.setenv("COLUMNS", "40")
     long = [f"--word-{i}" for i in range(60)]

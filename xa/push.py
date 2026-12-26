@@ -20,6 +20,7 @@ say its session, whose transcript could not be left out, nor from a home without
 
 from __future__ import annotations
 
+import contextlib
 import glob
 import json
 import os
@@ -119,23 +120,18 @@ def push_commands(
     """The commands one push runs, in order. Pure apart from writing into ``staging``.
 
     Transcripts go first and the registry plus stamp last, so a fresh stamp always comes
-    with the transcripts its records name. A record that could not be read is not sent, and
-    one that is gone by now is that of an ended session. There is no prune when
-    :func:`why_no_prune` gives a reason.
+    with the transcripts its records name. A record that could not be read, or is gone by
+    now, is not sent; the transcript of one that is gone stays, for its session may run on
+    under another process. There is no prune when :func:`why_no_prune` gives a reason.
     """
     if keep_days < 0:
         raise ValueError(f"keep_days must be 0 or more, not {keep_days}")
     (staging / "sessions").mkdir(parents=True, exist_ok=True)
-    running = []
     for r in records:
-        if r.session_id is not None:
-            try:
-                record = r.record.read_bytes()
-            except FileNotFoundError:
-                continue
-            (staging / "sessions" / r.record.name).write_bytes(record)
-        running.append(r)
-    records = running
+        if r.session_id is None:
+            continue
+        with contextlib.suppress(FileNotFoundError):
+            (staging / "sessions" / r.record.name).write_bytes(r.record.read_bytes())
     (staging / MIRROR_STAMP).touch()
     files = staging.parent / f"{staging.name}.files"
     files.write_text(
@@ -185,6 +181,7 @@ def push(
             records, home=home, target=host._target, dest=dest, staging=Path(tmp) / "mirror",
             keep_days=keep_days, rsync_bin=host.rsync_bin, ssh_bin=host.ssh_bin,
         )  # fmt: skip
+        why = why_no_prune(records, home=home)
         pushed = len(os.listdir(Path(tmp) / "mirror" / "sessions"))
         for argv in cmds:
             done = run(argv, capture_output=True, text=True, timeout=timeout)
@@ -193,6 +190,6 @@ def push(
                 raise RuntimeError(
                     f"{argv[0]} failed ({done.returncode}): {done.stderr.strip()[:300]}"
                 )
-    if why := why_no_prune(records, home=home):
+    if why:
         warn(f"no old transcript was pruned: {why}")
     return pushed

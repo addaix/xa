@@ -217,10 +217,17 @@ def test_a_push_says_when_it_did_not_prune_and_why(tmp_path, monkeypatch):
 
 
 @needs_rsync
-def test_a_record_that_goes_before_it_is_copied_is_an_ended_session(tmp_path, monkeypatch):
+@pytest.mark.parametrize("record", [None, {"pid": 222}])
+def test_a_record_that_goes_before_it_is_copied_stops_no_push(
+    tmp_path, monkeypatch, record
+):
+    """Its session may run on under another process: its old transcript stays. One that did
+    not say its session keeps every transcript there, and the push says so."""
     from xa import push as module
 
     home, said, run = _home(tmp_path), [], _hub(tmp_path)
+    if record:
+        (home / "sessions" / "222.json").write_text(json.dumps(record))
     listed = module.live_records
 
     def then_gone(home, **k):
@@ -229,14 +236,21 @@ def test_a_record_that_goes_before_it_is_copied_is_an_ended_session(tmp_path, mo
         return rows
 
     monkeypatch.setattr(module, "live_records", then_gone)
-    old = run.projects / "-w" / "dead-b.jsonl"
-    old.parent.mkdir(parents=True)
-    old.write_text('{"x": 1}\n')
-    os.utime(old, (0, 0))
+    there = run.projects / "-w"
+    there.mkdir(parents=True)
+    for name in ("dead-b", "ended"):
+        (there / f"{name}.jsonl").write_text("{}\n")
+        os.utime(there / f"{name}.jsonl", (0, 0))
     os.utime(home / "projects" / "-w" / "dead-b.jsonl", (0, 0))
     pushed = _push(tmp_path, monkeypatch, home, alive=(111, 222), run=run, warn=said.append)
-    assert pushed == 1 and said == [] and not old.exists()
-    assert [p.name for p in (run.projects.parent / "sessions").iterdir()] == ["111.json"]
+    left = sorted(p.name for p in there.iterdir())
+    if record:
+        assert left == ["dead-b.jsonl", "ended.jsonl", "live-a.jsonl"]
+        assert len(said) == 1 and "222.json" in said[0]
+    else:
+        assert left == ["dead-b.jsonl", "live-a.jsonl"] and said == []
+    assert pushed == 1
+    assert "222.json" not in os.listdir(run.projects.parent / "sessions")
 
 
 @needs_rsync
