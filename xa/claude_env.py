@@ -61,9 +61,10 @@ DROPPED_VARS = ("ANTHROPIC_API_KEY",)
 #: of them because it is sent with every request and may hold a gateway's key, and
 #: ``ANTHROPIC_BASE_URL`` because a gateway is part of how one account is set up: a home that
 #: needs one has it in the ``env`` of its ``settings.json``. ``ANTHROPIC_UNIX_SOCKET`` is
-#: such an address too. A cloud is part of an account's setup in the same way, so the switch
-#: that turns one on (``CLAUDE_CODE_USE_BEDROCK`` and its like) and the address it is reached
-#: at (``ANTHROPIC_FOUNDRY_RESOURCE`` names one) are here, always both: with the switch
+#: such an address too, and ``CLAUDE_CODE_USE_GATEWAY`` says how to treat one. A cloud is
+#: part of an account's setup in the same way, so the switch that turns one on
+#: (``CLAUDE_CODE_USE_BEDROCK`` and its like) and the address it is reached at
+#: (``ANTHROPIC_FOUNDRY_RESOURCE`` names one) are here, always both: with the switch
 #: alone, a session set up for a gateway would go to that cloud directly, on the machine's own
 #: sign-in there, and be billed to it. The names are those of the 2.1.358 binary. Like
 #: ``CLAUDE_PROFILE`` they travel only with the account they belong to: a line made from an environment
@@ -90,6 +91,7 @@ CREDENTIAL_VARS = (
     "ANTHROPIC_CUSTOM_HEADERS",
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_UNIX_SOCKET",
+    "CLAUDE_CODE_USE_GATEWAY",
     "CLAUDE_CODE_USE_BEDROCK",
     "ANTHROPIC_BEDROCK_BASE_URL",
     "CLAUDE_CODE_USE_MANTLE",

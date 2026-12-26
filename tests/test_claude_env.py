@@ -160,6 +160,7 @@ def test_another_accounts_ant_profile_does_not_follow_a_switch() -> None:
         "ANTHROPIC_FOUNDRY_RESOURCE",
         "ANTHROPIC_AWS_BASE_URL",
         "ANTHROPIC_GOOGLE_CLOUD_BASE_URL",
+        "CLAUDE_CODE_USE_GATEWAY",
         "CLAUDE_CODE_USE_BEDROCK",
         "CLAUDE_CODE_USE_MANTLE",
         "CLAUDE_CODE_USE_VERTEX",
