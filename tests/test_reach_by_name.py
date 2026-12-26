@@ -144,7 +144,7 @@ def test_a_listing_gives_what_reaches_it_and_no_warning_without_a_link(
 
 
 def test_a_pane_is_listed_by_what_reaches_it(monkeypatch):
-    lines = "$3|fix: login:@1.%4|42|/dev/pts/1|claude|/w|x\n$5|plain:@2.%6|43|/dev/pts/2|zsh|/w\n"
+    lines = "$3|fix: login:@1.%4|42|claude|/w|x\n$5|plain:@2.%6|43|zsh|/w\n"
     done = SimpleNamespace(returncode=0, stdout=lines, stderr="")
     monkeypatch.setattr(tm, "_run", lambda args, **k: done)
     panes = tm.list_panes()
